@@ -2934,7 +2934,7 @@ function renderEnsemble(){
   drawn.textContent=test?test.ids.length.toLocaleString()+' randomly drawn':'';
   if(test&&!$('ensemble-size-prevalence').value){
     $('ensemble-size-prevalence').value=String(Math.round(test.prevalence*10000)/100);
-    $('ensemble-size-result').textContent=ensembleSampleSizeText(test.planned);
+    $('ensemble-size-result').textContent=ensembleSampleSizeText(test.planned,test.pool?.length??null,test.prevalence,test.eligibleTarget);
   }
   const shown=!!test||ensembleSized,missing=test?'':'Import screening records to draw the test set.';
   const downloadButton=$('ensemble-test-download');
@@ -2991,7 +2991,7 @@ async function registerEnsemble(){
     reviewers,development,eligibleTarget,prevalence,cutoffs,planned,seed,pool,ids:pool.slice(0,planned),votes:{a:{},b:{}},
     gold:{},results:{},replay:{},replayIds:null};
   await ensembleCommit(()=>{workspace.ensemble={test,archives,main:null};},()=>{workspace.ensemble=previous;});
-  $('ensemble-size-result').textContent=ensembleSampleSizeText(planned);
+  $('ensemble-size-result').textContent=ensembleSampleSizeText(planned,pool.length,prevalence,eligibleTarget);
   ensembleStatus.pilot='';
   render();
 }
@@ -3288,7 +3288,13 @@ async function ensembleAction(action,id){
   render();
 }
 
-function ensembleSampleSizeText(planned){
+// A test set can never exceed the pool. When it would, every available record is
+// drawn and the expected number of eligible records shows the design cannot be met.
+function ensembleSampleSizeText(planned,total=null,prevalence=null,target=PILOT_ELIGIBLE_TARGET){
+  if(total!==null&&prevalence&&planned>total){
+    return 'Test set: all '+total.toLocaleString()+' available records. At '+Math.round(prevalence*10000)/100+'%, they contain about '+
+      Math.round(total*prevalence).toLocaleString()+' eligible records, fewer than the '+target+' needed to show 95% sensitivity.';
+  }
   return 'Required test set: '+planned.toLocaleString()+' records.';
 }
 function bindEnsemble(){
@@ -3316,9 +3322,8 @@ function bindEnsemble(){
           ensemblePool([],ensemblePriorTests(ensembleState())).length;
       }catch(error){sizeResult.textContent=error.message;return;}
     }
-    const result=ensembleSampleSizeText(planned);
-    const shortage=total!==null&&planned>total?' Available pool: '+(planned-total).toLocaleString()+' records short.':'';
-    sizeResult.textContent=result+shortage;
+    const result=ensembleSampleSizeText(planned,total,prevalence/100,target);
+    sizeResult.textContent=result;
     ensembleSized=true;
     if(current||!ensembleCanDraw()){renderEnsemble();return;}
     ensembleStatus.pilot='';
