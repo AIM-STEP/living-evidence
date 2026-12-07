@@ -46,7 +46,7 @@ const html=fs.readFileSync(path.join(__dirname,'../title-abstract-screening.html
 const elements=new Map();
 function el(id){
   if(!elements.has(id))elements.set(id,{value:'',innerHTML:'',textContent:'',hidden:id==='ensemble-size-form'||id==='ensemble-test-download',dataset:{},style:{},handlers:{},attributes:{},
-    setAttribute(key,value){this.attributes[key]=value;},removeAttribute(key){delete this[key];delete this.attributes[key];},classList:{toggle(){}},closest(){return this},focus(){this.focused=true;},
+    setAttribute(key,value){this.attributes[key]=value;},removeAttribute(key){delete this[key];delete this.attributes[key];},classList:{toggle(){}},closest(){return this},focus(){this.focused=true;},click(){this.clicked=true;},
     addEventListener(type,handler){this.handlers[type]=handler;},querySelector(selector){
       if(selector==='.sr-only')return {};
       if(selector==='form'&&this.innerHTML.includes('<form'))return {};
@@ -66,11 +66,15 @@ vm.runInNewContext(code.replace(/\ninit\(\);/, `
   globalThis.workflow={setup(records,protocol,api){
     workspace=defaults();source={records,sourceSig:'test-source',criteriaSig:'test-criteria',runs:[]};
     for(const record of records)recordById.set(record.uid,record);
-    ensembleProtocol=()=>protocol;readySource=()=>true;save=async()=>{};publishSummary=()=>{};
+    let modelReady=true;
+    ensembleProtocol=()=>modelReady?protocol:null;
+    ensembleCriteria=()=>modelReady?{question:'',criteria:protocol.criteria}:null;
+    readySource=()=>modelReady;save=async()=>{};publishSummary=()=>{};
     render=renderEnsemble;updateExportCount=()=>{};findTypesafeBackend=async()=>'/mock';
     typesafeRequest=api;
+    this.allowModels=allowed=>{modelReady=allowed;};
+    this.useRecords=available=>{source.records=available?records:[];};
   },registerEnsemble,ensembleState,ensembleAction,ensembleAudit,ensembleTestReport,ensembleCurrent,importEnsembleReference,
-    allowDrawing(allowed){readySource=()=>allowed},
     restoreLegacyResults(id){
       screeningStagesReady=()=>true;
       workspace.pilot.rounds=[{ids:[id]}];
@@ -104,11 +108,12 @@ for(const [suffix,value] of Object.entries({'reviewer-a':'A','reviewer-b':'B','s
   assert.equal(el('legacy-pilot').hidden,true);
   assert.equal(el('legacy-full').hidden,false);
   assert.equal(w.summary().yes,1,'A legacy Main decision is still in the project summary');
-  w.allowDrawing(false);
+  w.useRecords(false);
+  w.allowModels(false);
   el('ensemble-size-total').value='3000';
   el('ensemble-size-prevalence').value='5';
   await calculator.handlers.submit({preventDefault(){}});
-  assert.equal(answer.textContent,'Required test set: '+(1860).toLocaleString()+' records.');
+  assert.match(answer.textContent,/^Required test set: 1,860 records\. Import screening records/);
   assert.equal(link.hidden,true);
   el('ensemble-size-total').value='1000';
   await calculator.handlers.submit({preventDefault(){}});
@@ -116,7 +121,7 @@ for(const [suffix,value] of Object.entries({'reviewer-a':'A','reviewer-b':'B','s
   calculator.handlers.input();
   assert.equal(answer.textContent,'');
   assert.equal(requests,0);
-  w.allowDrawing(true);
+  w.useRecords(true);
   el('ensemble-size-prevalence').value='100';
   await calculator.handlers.submit({preventDefault(){}});
   const test=w.ensembleState().test;
@@ -125,9 +130,16 @@ for(const [suffix,value] of Object.entries({'reviewer-a':'A','reviewer-b':'B','s
   assert(!test.ids.includes('r0')&&!test.ids.includes('r1'));
   assert.equal(requests,0,'Drawing does not call the model service');
   assert.equal(test.models,null);
+  assert.equal(test.protocol,null);
   assert.equal(w.summary().yes,1,'Drawing a new test keeps the legacy Main results available');
   assert.match(el('ensemble-pilot').innerHTML,/Run round 1/);
   assert.equal(link.hidden,false);
+  const upload=el('ensemble-reference-import'),fileInput=el('ensemble-reference-file');
+  assert.equal(upload.hidden,false);
+  assert.equal(upload.disabled,false);
+  assert.equal(upload.textContent,'Upload gold standard (CSV)');
+  upload.handlers.click();
+  assert.equal(fileInput.clicked,true);
   assert.match(link.download,/^pilot-test-set-.*\.csv$/);
   const csv=await (await fetch(link.href)).text();
   await calculator.handlers.submit({preventDefault(){}});
@@ -142,19 +154,24 @@ for(const [suffix,value] of Object.entries({'reviewer-a':'A','reviewer-b':'B','s
   await assert.rejects(w.importEnsembleReference([header,fill(rows[0],''),...completed.slice(1)].join('\r\n')),/agreed gold-standard decision/);
   assert.equal(Object.keys(test.gold).length,0);
   assert.match(el('ensemble-pilot').innerHTML,/Run round 1/);
-  await w.ensembleAction('validate');
-  assert.equal(requests,93);
-  assert.equal(test.models.jev,models.jev);
-  assert.equal(w.ensembleTestReport(test),null);
-  assert.match(el('ensemble-pilot').innerHTML,/Awaiting gold standard/);
-  assert.doesNotMatch(el('ensemble-pilot').innerHTML,/One-sided 95% lower bound/);
-  await w.ensembleAction('main');
-  assert.equal(requests,93,'Main screening requires a reference and a passing pilot');
-  await w.importEnsembleReference([header,...completed].join('\r\n'));
+  const referenceCsv=[header,...completed].join('\r\n');
+  fileInput.files=[{text:async()=>referenceCsv}];
+  await fileInput.handlers.change();
   assert.equal(Object.keys(test.gold).length,93);
   assert.equal(test.votes.a[test.ids[0]],'yes');
   assert.equal(test.votes.b[test.ids[0]],'no');
   assert.equal(test.gold[test.ids[0]],'yes');
+  assert.equal(upload.disabled,true);
+  assert.equal(upload.textContent,'Gold standard uploaded');
+  await w.ensembleAction('validate');
+  assert.equal(requests,0,'Gold can be uploaded before the prompt is configured');
+  w.allowModels(true);
+  await w.ensembleAction('main');
+  assert.equal(requests,0,'Main screening requires a passing pilot');
+  await w.ensembleAction('validate');
+  assert.equal(requests,93);
+  assert.equal(test.models.jev,models.jev);
+  assert.equal(test.protocol.prompt,protocol.prompt);
   assert.match(el('ensemble-pilot').innerHTML,/One-sided 95% lower bound/);
   assert.match(el('ensemble-pilot').innerHTML,/Start round 2/);
   const report=w.ensembleTestReport(test);
@@ -228,5 +245,14 @@ for(const [suffix,value] of Object.entries({'reviewer-a':'A','reviewer-b':'B','s
   assert.equal(link.hidden,true);
   assert.equal(link.href,undefined);
   assert.equal(w.selectedExportRecords().length,0);
+  w.setup(records.slice(0,10),protocol,async()=>{throw new Error('The downloader must work offline.');});
+  w.allowModels(false);
+  el('ensemble-size-total').value='10';
+  await calculator.handlers.submit({preventDefault(){}});
+  assert.equal(w.ensembleState().test.ids.length,8);
+  assert.equal(answer.textContent,'Required test set: 93 records.');
+  assert.match(el('ensemble-pilot-status').textContent,/smaller than the calculated test set/);
+  assert.equal(link.hidden,false);
+  assert.equal(upload.disabled,false);
   console.log('PASS sample calculator, three-model routing, quotes, exact thresholds, offline test-set draw, export and gold-standard import, round history for existing projects, sensitivity gate, optional repeats, and Main audit failover/export');
 })().catch(error=>{console.error(error);process.exitCode=1;});

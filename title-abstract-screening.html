@@ -288,6 +288,13 @@ th{background:#f4f4f4}
     <label>Estimated eligible proportion (%) <input class="input compact" id="ensemble-size-prevalence" type="number" min="0.01" max="100" step="0.01" required></label>
     <button class="btn small primary" type="submit" id="ensemble-calculate">Calculate</button>
   </div>
+  <div class="toolbar">
+    <strong id="ensemble-size-result" role="status"></strong>
+    <span id="ensemble-size-drawn" hidden></span>
+    <a id="ensemble-test-download" hidden download>Download test set (CSV)</a>
+    <button class="btn small" type="button" id="ensemble-reference-import" hidden>Upload gold standard (CSV)</button>
+    <input id="ensemble-reference-file" type="file" accept=".csv,text/csv" hidden>
+  </div>
   <label>Development-set record numbers <input class="input" id="ensemble-development" placeholder="e.g. 1, 4, 10–20"></label>
   <details><summary>Reviewers and training cutoff years (optional)</summary><div class="pilot-controls">
     <label>Reviewer 1 <input class="input" id="ensemble-reviewer-a" maxlength="100"></label>
@@ -297,13 +304,6 @@ th{background:#f4f4f4}
     <label>JEV cutoff year <input class="input compact" type="number" min="1800" max="2200" id="ensemble-cutoff-jev"></label>
   </div></details>
   <p class="hint">Draws use the imported, deduplicated records after removing development records and earlier test sets.</p>
-  <p id="ensemble-size-result" role="status"></p>
-  <div class="toolbar">
-    <span id="ensemble-size-drawn" hidden></span>
-    <a id="ensemble-test-download" hidden download>Download test set (CSV)</a>
-    <button class="btn small" type="button" id="ensemble-reference-import" hidden>Import gold standard</button>
-    <input id="ensemble-reference-file" type="file" accept=".csv,text/csv" hidden>
-  </div>
 </form>
 <div id="ensemble-pilot-content" hidden><div id="ensemble-pilot"></div><p class="hint" id="ensemble-pilot-status" role="status"></p></div>
 <div id="legacy-pilot">
@@ -2748,18 +2748,30 @@ function ensembleActive(){
   const state=ensembleState();
   return !!state?.main||!!state?.archives?.some(round=>round.main)||!previous;
 }
-function ensembleProtocol(){
-  const prompt=currentScreeningPrompt();
-  if(!prompt?.current||!screeningStagesReady())return null;
+function ensembleCriteria(){
+  if(!screeningStagesReady())return null;
   const criteria=activeScreeningCriteria();
-  return {prompt:prompt.text,promptHash:prompt.hash,question:criteria.question||'',criteria:criteria.rows.map(row=>({
+  return {question:criteria.question||'',criteria:criteria.rows.map(row=>({
     dimension:row.title,inclusionRule:[row.condition,row.definition].filter(Boolean).join('\n'),exclusionRule:row.uncertain
   }))};
 }
+function ensembleProtocol(){
+  const prompt=currentScreeningPrompt(),criteria=ensembleCriteria();
+  return prompt?.current&&criteria?{prompt:prompt.text,promptHash:prompt.hash,...criteria}:null;
+}
 function ensembleCurrent(){
   const test=ensembleState()?.test;
-  const protocol=ensembleProtocol();
-  return !!test&&!!protocol&&test.sourceSig===source.sourceSig&&test.protocolSig===fingerprint(protocol);
+  if(!test||test.sourceSig!==source.sourceSig)return false;
+  if(test.protocolSig){
+    const protocol=ensembleProtocol();
+    return !!protocol&&test.protocolSig===fingerprint(protocol);
+  }
+  if(!test.referenceCriteriaSig)return true;
+  const criteria=ensembleCriteria();
+  return !!criteria&&test.referenceCriteriaSig===fingerprint(criteria);
+}
+function ensembleCanDraw(){
+  return !!workspace&&!sourceError&&source.records.length>0;
 }
 function ensembleReferenceEligible(test){
   return Object.values(test.gold).filter(decision=>decision!=='no').length;
@@ -2880,7 +2892,7 @@ function renderEnsemblePilot(){
   const index=rounds.findIndex(round=>round.test===test);
   let content='<h3 class="sub-head">Pilot rounds</h3>';
   if(!test){
-    content+='<p class="hint">'+(!readySource()?'Import records and save the screening criteria and prompt before drawing the test set.':
+    content+='<p class="hint">'+(!ensembleCanDraw()?'Import screening records to draw and download the test set.':
       'Use the test set calculator above to start Round 1.')+'</p>';
   }else{
     const reports=rounds.map(round=>ensembleTestReport(round.test)),report=reports[index];
@@ -2897,8 +2909,9 @@ function renderEnsemblePilot(){
     if(test===active&&!report){
       if(assessed<test.ids.length){
         content+='<div class="pilot-controls"><button class="btn primary" type="button" data-ensemble="validate"'+
-          (locked?' disabled':'')+'>'+(assessed?'Resume':'Run')+' round '+(index+1)+'</button>'+
+          (locked||!readySource()?' disabled':'')+'>'+(assessed?'Resume':'Run')+' round '+(index+1)+'</button>'+
           (busy==='ensemble-pilot'?ensembleButton('stop','Stop'):'')+'</div>';
+        if(!readySource())content+='<p class="hint">Save the screening criteria and prompt before running the models.</p>';
       }
       if(reference<test.ids.length){
         content+='<p class="hint">Give each reviewer a separate copy of the CSV. After independent screening, combine their decisions in the two reviewer columns. For disagreements, enter the agreed decision in gold_standard and import the completed CSV.</p>';
@@ -2982,8 +2995,10 @@ function renderEnsemble(){
     $('ensemble-size-result').textContent=ensembleSampleSizeText(test.planned);
   }
   renderEnsembleDownload(test);
-  $('ensemble-reference-import').hidden=!test||ensembleReferenceComplete(test);
-  $('ensemble-reference-import').disabled=!!busy;
+  const uploaded=ensembleReferenceComplete(test),upload=$('ensemble-reference-import');
+  upload.hidden=!test;
+  upload.disabled=!!busy||uploaded;
+  upload.textContent=uploaded?'Gold standard uploaded':'Upload gold standard (CSV)';
   $('ensemble-pilot-content').hidden=false;
   $('legacy-pilot').hidden=true;
   $('ensemble-full-content').hidden=false;
@@ -3028,8 +3043,8 @@ function ensemblePriorTests(state){
   return [...(state?.archives||[]),...(state?.test?[{test:state.test,main:state.main}]:[])];
 }
 async function registerEnsemble(){
-  if(busy||ensembleSaving||!readySource())return;
-  const previous=ensembleState(),protocol=ensembleProtocol();
+  if(busy||ensembleSaving||!ensembleCanDraw())return;
+  const previous=ensembleState(),protocol=ensembleProtocol(),criteria=ensembleCriteria();
   const nameA=$('ensemble-reviewer-a').value.trim(),nameB=$('ensemble-reviewer-b').value.trim();
   const reviewers={a:nameA||'Reviewer 1',b:nameB||'Reviewer 2'};
   if(reviewers.a.toLowerCase()===reviewers.b.toLowerCase())throw new Error('Enter two distinct reviewer names.');
@@ -3041,8 +3056,9 @@ async function registerEnsemble(){
   const cutoffs=Object.fromEntries(ensembleMethod.roles.map(role=>[role,Number($('ensemble-cutoff-'+role).value)||null]));
   const archives=ensemblePriorTests(previous);
   const seed=ensembleSeed(),pool=ensembleMethod.shuffle(ensemblePool(development,archives),seed);
-  if(pool.length<eligibleTarget)throw new Error('The remaining random-sample pool is smaller than the required eligible count.');
-  const test={at:now(),sourceSig:source.sourceSig,protocolSig:fingerprint(protocol),protocol,version:ensembleMethod.version,models:null,
+  if(!pool.length)throw new Error('No unused records are available for this test set.');
+  const test={at:now(),sourceSig:source.sourceSig,protocolSig:protocol?fingerprint(protocol):null,protocol,
+    referenceCriteriaSig:criteria?fingerprint(criteria):null,version:ensembleMethod.version,models:null,
     reviewers,development,eligibleTarget,prevalence,cutoffs,planned,seed,pool,ids:pool.slice(0,planned),votes:{a:{},b:{}},
     gold:{},results:{},replay:{},replayIds:null};
   await ensembleCommit(()=>{workspace.ensemble={test,archives,main:null};},()=>{workspace.ensemble=previous;});
@@ -3103,8 +3119,9 @@ async function importEnsembleReference(contents){
     votes.a[id]=first;votes.b[id]=second;gold[id]=decision;
   }
   if([...pending].some(id=>!seen.has(id)))throw new Error('The CSV is missing one or more records awaiting gold-standard decisions.');
-  const previous={votes:test.votes,gold:test.gold,referenceImportedAt:test.referenceImportedAt};
-  await ensembleCommit(()=>Object.assign(test,{votes,gold,referenceImportedAt:now()}),()=>Object.assign(test,previous));
+  const previous={votes:test.votes,gold:test.gold,referenceImportedAt:test.referenceImportedAt,referenceCriteriaSig:test.referenceCriteriaSig};
+  const criteria=ensembleCriteria(),referenceCriteriaSig=test.referenceCriteriaSig||(criteria?fingerprint(criteria):null);
+  await ensembleCommit(()=>Object.assign(test,{votes,gold,referenceImportedAt:now(),referenceCriteriaSig}),()=>Object.assign(test,previous));
   ensemblePilotRound=test;
   ensembleStatus.pilot='Gold standard saved for '+pending.size.toLocaleString()+' records.';
   render();
@@ -3119,6 +3136,8 @@ function ensembleInitializeAudit(main){
 async function ensembleRun(kind){
   const state=ensembleState(),test=state?.test;
   if(busy||!ensembleCurrent()||!readySource())return;
+  const protocol=test.protocol||ensembleProtocol();
+  if(!protocol)return;
   const isMain=kind==='main',isRepeat=kind==='repeat';
   if(isMain&&!ensembleTestReport(test)?.passed)return;
   if(isRepeat&&!ensembleTestReport(test))return;
@@ -3131,9 +3150,14 @@ async function ensembleRun(kind){
     if(config.version!==test.version||!ensembleMethod.roles.every(role=>typeof config.models?.[role]==='string'&&config.models[role])){
       throw new Error('Update the AIM-STEP model service to use three-model screening.');
     }
-    if(!test.models)await ensembleCommit(()=>{test.models=config.models;},()=>{test.models=null;});
-    else if(ensembleMethod.roles.some(role=>config.models[role]!==test.models[role])){
+    if(!ensembleCurrent()||signal.aborted)throw new DOMException('Stopped','AbortError');
+    if(test.models&&ensembleMethod.roles.some(role=>config.models[role]!==test.models[role])){
       throw new Error('The pinned model versions changed. Draw a fresh test set.');
+    }
+    if(!test.models||!test.protocolSig){
+      const previous={models:test.models,protocol:test.protocol,protocolSig:test.protocolSig};
+      const settings={models:config.models,protocol,protocolSig:fingerprint(protocol)};
+      await ensembleCommit(()=>Object.assign(test,settings),()=>Object.assign(test,previous));
     }
     if(isMain&&!state.main){
       await ensembleCommit(()=>{state.main={at:now(),results:{},human:{},auditVotes:{},seed:ensembleSeed(),audit:null};},()=>{state.main=null;});
@@ -3258,7 +3282,11 @@ function bindEnsemble(){
     const result=ensembleSampleSizeText(planned);
     const shortage=total!==null&&planned>total?' Available pool: '+(planned-total).toLocaleString()+' records short.':'';
     sizeResult.textContent=result+shortage;
-    if(current||!readySource())return;
+    if(current)return;
+    if(!ensembleCanDraw()){
+      sizeResult.textContent+=' Import screening records to draw and download the test set.';
+      return;
+    }
     ensembleStatus.pilot='';
     try{await registerEnsemble();}
     catch(error){sizeResult.textContent=result+' '+error.message;}

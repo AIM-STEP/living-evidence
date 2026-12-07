@@ -3544,7 +3544,7 @@ body.project-page-mode .toolset-layout { display: none; }
             // Refresh internal tool documents without changing public links.
             var release = window.AIMSTEPCriteriaRelease, tool = frameTarget.pathname.split("/").pop();
             if (release?.tool(tool)) frameTarget = release.editorURL(frameTarget.href,
-              tool === "title-abstract-screening.html" ? "20261207-criteria-release-61" : undefined);
+              tool === "title-abstract-screening.html" ? "20261207-criteria-release-62" : undefined);
             else if (tool.endsWith(".html")) frameTarget.searchParams.set("appVersion", "20261120-workflow-time-1");
             // Keep proposal documents mounted so in-flight generation survives tool navigation.
             var selectedFrame = defaultFrame;
