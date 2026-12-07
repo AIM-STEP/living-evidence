@@ -90,12 +90,10 @@ w.setup(records,protocol,async (_base,request)=>{
   if(!main)return readings('maybe','maybe','maybe');
   return Number(request.record.title.split(' ').at(-1))>=220?readings('no','no','no'):readings('yes','yes','yes');
 });
-for(const [suffix,value] of Object.entries({'reviewer-a':'A','reviewer-b':'B','size-prevalence':'100',development:'1-2'})){
-  el('ensemble-'+suffix).value=value;
-}
+el('ensemble-size-prevalence').value='100';
 (async()=>{
   const calculator=el('ensemble-size-form'),answer=el('ensemble-size-result'),link=el('ensemble-test-download');
-  const run=el('ensemble-run-pilot'),resultDetails=el('ensemble-pilot-results'),metrics=el('ensemble-pilot-results-body');
+  const run=el('ensemble-run-pilot');
   const runPilot=()=>el('pilot-body').handlers.click({target:run});
   assert.match(html,/<\/form>\s*<div id="ensemble-pilot-content" hidden>\s*<button[^>]+id="ensemble-run-pilot"[^>]*>Run pilot screening<\/button>\s*<\/div>/);
   assert(!html.includes('data-ensemble="round-'));
@@ -104,6 +102,9 @@ for(const [suffix,value] of Object.entries({'reviewer-a':'A','reviewer-b':'B','s
   const form=html.match(/<form[^>]+id="ensemble-size-form"[\s\S]*?<\/form>/)[0];
   assert.equal([...form.matchAll(/type="submit"/g)].length,1);
   assert(!form.includes('ensemble-size-target'));
+  const belowTestSet=form.slice(form.indexOf('</div>',form.indexOf('ensemble-reference-file')));
+  assert.doesNotMatch(belowTestSet,/<input|<details|<label/,'Nothing but the status line sits below the Test set row');
+  assert(!html.includes('ensemble-pilot-results'));
   assert.equal(calculator.hidden,false);
   assert.equal(link.hidden,true);
   w.restoreLegacyResults('r0');
@@ -131,7 +132,6 @@ for(const [suffix,value] of Object.entries({'reviewer-a':'A','reviewer-b':'B','s
   const test=w.ensembleState().test;
   assert.equal(test.eligibleTarget,93);
   assert.equal(test.ids.length,93);
-  assert(!test.ids.includes('r0')&&!test.ids.includes('r1'));
   assert.equal(requests,0,'Drawing does not call the model service');
   assert.equal(test.models,null);
   assert.equal(test.protocol,null);
@@ -178,11 +178,8 @@ for(const [suffix,value] of Object.entries({'reviewer-a':'A','reviewer-b':'B','s
   assert.equal(requests,93);
   assert.equal(run.textContent,'Pilot screening complete');
   assert.equal(run.disabled,true);
-  assert.equal(resultDetails.hidden,false);
   assert.equal(test.models.jev,models.jev);
   assert.equal(test.protocol.prompt,protocol.prompt);
-  assert.match(metrics.innerHTML,/One-sided 95% lower bound/);
-  assert.match(metrics.innerHTML,/Start next round/);
   const report=w.ensembleTestReport(test);
   assert.equal(report.workloadSaved,.5);
   assert.equal(report.replay.n,0);
@@ -228,14 +225,13 @@ for(const [suffix,value] of Object.entries({'reviewer-a':'A','reviewer-b':'B','s
   assert(w.summary().completed);
   assert.equal(w.selectedExportRecords().length,59);
   const archivedMain=w.ensembleState().main;
-  await w.ensembleAction('next-round');
+  await calculator.handlers.submit({preventDefault(){}});
   const second=w.ensembleState().test;
   assert.equal(second.ids.length,93);
   assert(second.ids.every(id=>!test.ids.includes(id)));
   assert.equal(w.ensembleState().archives[0].test,test);
   assert.equal(w.ensembleState().archives[0].main,archivedMain);
   assert.equal(run.textContent,'Run pilot screening');
-  assert.equal(resultDetails.hidden,true);
   assert.doesNotMatch(el('ensemble-main').innerHTML,/Start main screening/);
   assert.equal(w.summary().yes,0,'A later modern round does not reactivate older legacy results');
   const [secondHeader,...secondRows]=(await (await fetch(link.href)).text()).trimEnd().split('\r\n');
@@ -244,7 +240,6 @@ for(const [suffix,value] of Object.entries({'reviewer-a':'A','reviewer-b':'B','s
   assert.equal(run.textContent,'Run pilot screening');
   main=false;
   await runPilot();
-  assert.match(metrics.innerHTML,/Start next round/);
   assert(w.ensembleTestReport(second).passed);
   w.changeSource();
   assert(!w.ensembleCurrent());
@@ -256,9 +251,10 @@ for(const [suffix,value] of Object.entries({'reviewer-a':'A','reviewer-b':'B','s
   w.allowModels(false);
   el('ensemble-size-total').value='10';
   await calculator.handlers.submit({preventDefault(){}});
-  assert.equal(w.ensembleState().test.ids.length,8);
+  assert.equal(w.ensembleState().test.ids.length,10);
   assert.equal(answer.textContent,'Required test set: 93 records.');
-  assert.match(el('ensemble-pilot-status').textContent,/smaller than the calculated test set/);
+  assert.match(el('ensemble-size-drawn').textContent,/10/);
+  assert.equal(el('ensemble-pilot-status').hidden,true,'No notes appear below the Test set row');
   assert.equal(link.hidden,false);
   assert.equal(upload.disabled,false);
   console.log('PASS sample calculator, three-model routing, quotes, exact thresholds, offline test-set draw, export and gold-standard import, round history for existing projects, sensitivity gate, optional repeats, and Main audit failover/export');

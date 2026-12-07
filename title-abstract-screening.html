@@ -295,20 +295,7 @@ th{background:#f4f4f4}
     <button class="btn small" type="button" id="ensemble-reference-import" hidden>Upload gold standard (CSV)</button>
     <input id="ensemble-reference-file" type="file" accept=".csv,text/csv" hidden>
   </div>
-  <label>Development-set record numbers <input class="input" id="ensemble-development" placeholder="e.g. 1, 4, 10–20"></label>
-  <details><summary>Reviewers and training cutoff years (optional)</summary><div class="pilot-controls">
-    <label>Reviewer 1 <input class="input" id="ensemble-reviewer-a" maxlength="100"></label>
-    <label>Reviewer 2 <input class="input" id="ensemble-reviewer-b" maxlength="100"></label>
-    <label>GPT cutoff year <input class="input compact" type="number" min="1800" max="2200" id="ensemble-cutoff-gpt"></label>
-    <label>DeepSeek cutoff year <input class="input compact" type="number" min="1800" max="2200" id="ensemble-cutoff-deepseek"></label>
-    <label>JEV cutoff year <input class="input compact" type="number" min="1800" max="2200" id="ensemble-cutoff-jev"></label>
-  </div></details>
-  <p class="hint">Draws use the imported, deduplicated records after removing development records and earlier test sets.</p>
   <p class="hint" id="ensemble-pilot-status" role="status" hidden></p>
-  <details id="ensemble-pilot-results" hidden>
-    <summary>Pilot screening results</summary>
-    <div id="ensemble-pilot-results-body"></div>
-  </details>
 </form>
 <div id="ensemble-pilot-content" hidden>
   <button class="btn primary" id="ensemble-run-pilot" type="button" data-ensemble="validate">Run pilot screening</button>
@@ -2900,25 +2887,6 @@ function renderEnsemblePilot(test){
   button.textContent=running?'Stop pilot screening · '+assessed+'/'+test.ids.length:
     test&&ensemblePilotAssessed(test)?'Pilot screening complete':assessed?'Resume pilot screening':'Run pilot screening';
   ensemblePilotNotice(ensembleStatus.pilot);
-
-  const results=$('ensemble-pilot-results'),report=ensembleTestReport(test);
-  results.hidden=!report;
-  if(!report){results.open=false;$('ensemble-pilot-results-body').innerHTML='';return;}
-  const incomplete=report.eligible<test.eligibleTarget;
-  const metrics=[
-    ['Sensitivity',ensemblePercent(report.sensitivity)],
-    ['One-sided 95% lower bound',ensemblePercent(report.lower)],
-    ['Eligible records missed',report.missed.length+' / '+report.eligible],
-    ['Workload saved',ensemblePercent(report.workloadSaved)]
-  ];
-  $('ensemble-pilot-results-body').innerHTML='<p><strong>'+(incomplete?'Reference sample incomplete':
-    report.passed?'Passed':'Below sensitivity threshold')+'</strong></p>'+
-    '<div class="source-summary">'+metrics.map(([name,value])=>'<div><strong>'+value+'</strong><span>'+name+'</span></div>').join('')+'</div>'+
-    '<div class="toolbar">'+
-    (incomplete?ensembleButton('append','Randomly draw more records',!!busy):'')+
-    ensembleButton('next-round','Start next round',!!busy)+
-    ensembleButton('report','Download validation report',!!busy)+
-    (report.replay.n<report.replay.planned?ensembleButton('repeat',report.replay.n?'Resume stability check':'Run stability check',!!busy):'')+'</div>';
 }
 function ensembleMainQueue(main,audit){
   if(!main)return [];
@@ -2986,22 +2954,6 @@ function renderEnsemble(){
   renderEnsembleMain();
 }
 
-function ensembleDevelopment(input){
-  assignSourceNumbers();
-  const byNumber=new Map(source.records.map(r=>[workspace.sourceNumbers.byUid['uid:'+r.uid],r.uid]));
-  const ids=new Set();
-  for(const part of input.split(/[,，\s]+/).filter(Boolean)){
-    const match=/^#?(\d+)(?:[-–]#?(\d+))?$/.exec(part);
-    if(!match)throw new Error('Enter development-set record numbers or ranges.');
-    const start=Number(match[1]),end=Number(match[2]||match[1]);
-    if(end<start||end-start>=byNumber.size)throw new Error('Check the development-set range '+part+'.');
-    for(let number=start;number<=end;number++){
-      if(!byNumber.has(number))throw new Error('Development-set record #'+number+' is missing from the source.');
-      ids.add(byNumber.get(number));
-    }
-  }
-  return [...ids];
-}
 async function ensembleCommit(apply,undo){
   ensembleSaving=true;
   try{apply();await save();}
@@ -3018,15 +2970,12 @@ function ensemblePriorTests(state){
 async function registerEnsemble(){
   if(busy||ensembleSaving||!ensembleCanDraw())return;
   const previous=ensembleState(),protocol=ensembleProtocol(),criteria=ensembleCriteria();
-  const nameA=$('ensemble-reviewer-a').value.trim(),nameB=$('ensemble-reviewer-b').value.trim();
-  const reviewers={a:nameA||'Reviewer 1',b:nameB||'Reviewer 2'};
-  if(reviewers.a.toLowerCase()===reviewers.b.toLowerCase())throw new Error('Enter two distinct reviewer names.');
-  const development=ensembleDevelopment($('ensemble-development').value);
+  const reviewers={a:'Reviewer 1',b:'Reviewer 2'},development=[];
   const eligibleTarget=PILOT_ELIGIBLE_TARGET,prevalencePercent=Number($('ensemble-size-prevalence').value);
   const planned=ensembleMethod.plannedTestSize(eligibleTarget,prevalencePercent);
   if(!planned)throw new Error('Enter a valid estimated eligible proportion.');
   const prevalence=prevalencePercent/100;
-  const cutoffs=Object.fromEntries(ensembleMethod.roles.map(role=>[role,Number($('ensemble-cutoff-'+role).value)||null]));
+  const cutoffs=Object.fromEntries(ensembleMethod.roles.map(role=>[role,null]));
   const archives=ensemblePriorTests(previous);
   const seed=ensembleSeed(),pool=ensembleMethod.shuffle(ensemblePool(development,archives),seed);
   if(!pool.length)throw new Error('No unused records are available for this test set.');
@@ -3036,7 +2985,7 @@ async function registerEnsemble(){
     gold:{},results:{},replay:{},replayIds:null};
   await ensembleCommit(()=>{workspace.ensemble={test,archives,main:null};},()=>{workspace.ensemble=previous;});
   $('ensemble-size-result').textContent=ensembleSampleSizeText(planned);
-  ensembleStatus.pilot=test.ids.length<planned?'All available records were drawn. The pool is smaller than the calculated test set.':'Test set ready to download for independent screening.';
+  ensembleStatus.pilot='';
   render();
 }
 function ensembleSampleToken(test){
@@ -3094,7 +3043,7 @@ async function importEnsembleReference(contents){
   const previous={votes:test.votes,gold:test.gold,referenceImportedAt:test.referenceImportedAt,referenceCriteriaSig:test.referenceCriteriaSig};
   const criteria=ensembleCriteria(),referenceCriteriaSig=test.referenceCriteriaSig||(criteria?fingerprint(criteria):null);
   await ensembleCommit(()=>Object.assign(test,{votes,gold,referenceImportedAt:now(),referenceCriteriaSig}),()=>Object.assign(test,previous));
-  ensembleStatus.pilot='Gold standard saved for '+pending.size.toLocaleString()+' records.';
+  ensembleStatus.pilot='';
   render();
 }
 function ensembleInitializeAudit(main){
@@ -3233,7 +3182,9 @@ function bindEnsemble(){
   sizeForm.addEventListener('submit',async event=>{
     event.preventDefault();
     if(busy||ensembleSaving)return;
-    const current=ensembleCurrent()?ensembleState().test:null;
+    const active=ensembleCurrent()?ensembleState().test:null;
+    // A completed round (model run plus gold standard) lets Calculate draw the next round.
+    const current=active&&!ensembleTestReport(active)?active:null;
     const totalText=$('ensemble-size-total').value;
     let total=totalText?Number(totalText):null;
     const target=current?.eligibleTarget??PILOT_ELIGIBLE_TARGET,prevalence=Number($('ensemble-size-prevalence').value);
@@ -3245,7 +3196,7 @@ function bindEnsemble(){
     if(total===null&&source.records.length){
       try{
         total=current?current.pool.length:
-          ensemblePool(ensembleDevelopment($('ensemble-development').value),ensemblePriorTests(ensembleState())).length;
+          ensemblePool([],ensemblePriorTests(ensembleState())).length;
       }catch(error){sizeResult.textContent=error.message;return;}
     }
     const result=ensembleSampleSizeText(planned);
