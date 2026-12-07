@@ -69,7 +69,8 @@ vm.runInNewContext(code.replace(/\ninit\(\);/, `
     ensembleProtocol=()=>protocol;readySource=()=>true;save=async()=>{};publishSummary=()=>{};
     render=renderEnsemble;updateExportCount=()=>{};findTypesafeBackend=async()=>'/mock';
     typesafeRequest=api;
-  },registerEnsemble,ensembleState,ensembleAction,ensembleAudit,ensembleTestReport,ensembleCurrent,
+  },registerEnsemble,ensembleState,ensembleAction,ensembleAudit,ensembleTestReport,ensembleCurrent,importEnsembleReference,
+    bindDownload(fn){download=fn},
     finalDecision,summary,selectedExportRecords,renderEnsemble,changeSource(){source.sourceSig='new-source';}};
 `),context);
 const w=context.workflow;
@@ -80,7 +81,7 @@ w.setup(records,protocol,async (_base,request)=>{
   if(!main)return readings('maybe','maybe','maybe');
   return Number(request.record.title.split(' ').at(-1))>=120?readings('no','no','no'):readings('yes','yes','yes');
 });
-for(const [suffix,value] of Object.entries({'reviewer-a':'A','reviewer-b':'B',eligible:'59',prevalence:'100',development:'1-2'})){
+for(const [suffix,value] of Object.entries({'reviewer-a':'A','reviewer-b':'B','size-target':'59','size-prevalence':'100',development:'1-2'})){
   el('ensemble-'+suffix).value=value;
 }
 (async()=>{
@@ -94,34 +95,46 @@ for(const [suffix,value] of Object.entries({'reviewer-a':'A','reviewer-b':'B',el
   el('ensemble-size-prevalence').value='5';
   el('ensemble-size-target').value='93';
   calculator.handlers.submit({preventDefault(){}});
-  assert.equal(answer.textContent,'Recommended test set: '+(1860).toLocaleString()+' records.');
+  assert.equal(answer.textContent,'Required test set: '+(1860).toLocaleString()+' records.');
   el('ensemble-size-total').value='1000';
   calculator.handlers.submit({preventDefault(){}});
   assert.match(answer.textContent,/860 records short/);
   calculator.handlers.input();
-  assert.equal(answer.textContent,'');
+  assert.equal(answer.textContent,'Sample size pending');
   assert.equal(requests,0);
-  await w.registerEnsemble();
+  el('ensemble-size-target').value='59';
+  el('ensemble-size-prevalence').value='100';
+  await calculator.handlers.submit({preventDefault(){},submitter:{value:'draw'}});
   const test=w.ensembleState().test;
   assert.equal(test.ids.length,59);
   assert(!test.ids.includes('r0')&&!test.ids.includes('r1'));
+  assert.equal(requests,0,'Drawing does not call the model service');
+  assert.equal(test.models,null);
+  let csv;
+  w.bindDownload((_name,_mime,contents)=>{csv=contents;});
+  el('ensemble-test-download').handlers.click();
+  const [header,...rows]=csv.trimEnd().split('\r\n');
+  assert.match(header,/reviewer_1.*reviewer_2.*gold_standard/);
+  assert.equal(rows.length,59);
+  assert(!csv.includes('model assessments'));
+  const fill=(row,decision)=>row.replace(',"","","",',',"Include","Exclude","'+decision+'",');
+  const completed=rows.map(row=>fill(row,'Include'));
+  await assert.rejects(w.importEnsembleReference([header,...completed.slice(1)].join('\r\n')),/missing/i);
+  await assert.rejects(w.importEnsembleReference([header,fill(rows[0],''),...completed.slice(1)].join('\r\n')),/agreed gold-standard decision/);
+  assert.equal(Object.keys(test.gold).length,0);
+  await w.ensembleAction('validate');
+  assert.equal(requests,0,'Model validation waits for the imported gold standard');
+  await w.importEnsembleReference([header,...completed].join('\r\n'));
+  assert.equal(Object.keys(test.gold).length,59);
+  assert.equal(test.votes.a[test.ids[0]],'yes');
+  assert.equal(test.votes.b[test.ids[0]],'no');
+  assert.equal(test.gold[test.ids[0]],'yes');
+  assert.equal(w.ensembleTestReport(test),null);
   await w.ensembleAction('main');
   assert.equal(requests,0,'Main screening requires a reference and a passing pilot');
-  await w.ensembleAction('test-yes',test.ids[0]);
-  assert.equal(Object.keys(test.votes.a).length,0);
   await w.ensembleAction('validate');
-  assert.equal(requests,59,'The models screen the sample before human review');
-  assert.equal(w.ensembleTestReport(test),null);
-  assert(!el('ensemble-pilot').innerHTML.includes('Test passed'));
-  assert(!el('ensemble-pilot').innerHTML.includes('Model decisions and evidence'));
-  for(const id of test.ids)await w.ensembleAction('test-yes',id);
-  await w.ensembleAction('reviewer-b');
-  for(const id of test.ids)await w.ensembleAction(id===test.ids[0]?'test-no':'test-yes',id);
-  assert(!test.gold[test.ids[0]]);
-  await w.ensembleAction('main');
-  assert.equal(requests,59,'A reference disagreement still blocks Main screening');
-  assert.equal(w.ensembleTestReport(test),null);
-  await w.ensembleAction('consensus-yes',test.ids[0]);
+  assert.equal(requests,59);
+  assert.equal(test.models.jev,models.jev);
   const report=w.ensembleTestReport(test);
   assert.equal(report.workloadSaved,.5);
   assert.equal(report.replay.n,0);
@@ -165,5 +178,5 @@ for(const [suffix,value] of Object.entries({'reviewer-a':'A','reviewer-b':'B',el
   w.changeSource();
   assert(!w.ensembleCurrent());
   assert.equal(w.selectedExportRecords().length,0);
-  console.log('PASS sample calculator, three-model routing, quotes, exact thresholds, model-first pilot with blinded reference, sensitivity-only gate, optional repeats, and Main audit failover/export');
+  console.log('PASS sample calculator, three-model routing, quotes, exact thresholds, offline test-set draw, export and gold-standard import, sensitivity-only gate, optional repeats, and Main audit failover/export');
 })().catch(error=>{console.error(error);process.exitCode=1;});
