@@ -102,6 +102,7 @@ el('ensemble-size-prevalence').value='100';
   const form=html.match(/<form[^>]+id="ensemble-size-form"[\s\S]*?<\/form>/)[0];
   assert.equal([...form.matchAll(/type="submit"/g)].length,1);
   assert(!form.includes('ensemble-size-target'));
+  assert.match(form,/id="ensemble-size-prevalence"[^>]*value="8"/,'The eligible proportion defaults to the 8% empirical median');
   const controls=form.slice(form.indexOf('<div class="pilot-controls">'),form.indexOf('id="ensemble-reference-file"'));
   controls.length&&assert.match(controls,/id="ensemble-calculate"[\s\S]*id="ensemble-test-download"[\s\S]*id="ensemble-reference-import"/,'Download and upload follow Calculate in the same row');
   const belowTestSet=form.slice(form.indexOf('</div>',form.indexOf('id="ensemble-reference-file"')));
