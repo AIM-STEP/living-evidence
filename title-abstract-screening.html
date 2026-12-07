@@ -304,8 +304,15 @@ th{background:#f4f4f4}
     <label>JEV cutoff year <input class="input compact" type="number" min="1800" max="2200" id="ensemble-cutoff-jev"></label>
   </div></details>
   <p class="hint">Draws use the imported, deduplicated records after removing development records and earlier test sets.</p>
+  <p class="hint" id="ensemble-pilot-status" role="status" hidden></p>
+  <details id="ensemble-pilot-results" hidden>
+    <summary>Pilot screening results</summary>
+    <div id="ensemble-pilot-results-body"></div>
+  </details>
 </form>
-<div id="ensemble-pilot-content" hidden><div id="ensemble-pilot"></div><p class="hint" id="ensemble-pilot-status" role="status"></p></div>
+<div id="ensemble-pilot-content" hidden>
+  <button class="btn primary" id="ensemble-run-pilot" type="button" data-ensemble="validate">Run pilot screening</button>
+</div>
 <div id="legacy-pilot">
 <button class="btn small" type="button" id="screen-model-archives" hidden data-ui-localize>Download previous screening runs</button>
 
@@ -2734,7 +2741,7 @@ const PILOT_ELIGIBLE_TARGET=93;
 const ensembleStatus={pilot:'',full:''};
 const ensembleFastReport=new WeakMap(),ensembleAuditCache=new WeakMap();
 let ensembleSaving=false;
-let ensembleBrowse='',ensembleLimit=20,ensembleDownload=null,ensemblePilotRound=null;
+let ensembleBrowse='',ensembleLimit=20,ensembleDownload=null;
 const ensembleLabels={yes:'Include',no:'Exclude',maybe:'Uncertain',human:'Human review',include:'Include',exclude:'Exclude'};
 const ensembleNames={gpt:'GPT',deepseek:'DeepSeek',jev:'JEV'};
 const ensemblePercent=value=>value==null?'—':(100*value).toFixed(2)+'%';
@@ -2879,72 +2886,39 @@ function ensembleVote(action,id){
 function ensembleReferenceComplete(test){
   return !!test?.ids.length&&test.ids.every(id=>test.gold[id]);
 }
-function ensembleRoundStatus(test,report,archived){
-  if(report)return report.eligible<test.eligibleTarget?'Reference sample incomplete':report.passed?'Passed':'Below sensitivity threshold';
-  if(archived)return 'Archived';
-  if(ensemblePilotAssessed(test))return 'Awaiting gold standard';
-  return Object.keys(test.results).length?'In progress':'Ready to run';
+function ensemblePilotNotice(message){
+  const notice=$('ensemble-pilot-status');
+  notice.textContent=message;
+  notice.hidden=!message;
 }
-function renderEnsemblePilot(){
-  const panel=$('ensemble-pilot'),state=ensembleState(),rounds=ensemblePriorTests(state),locked=!!busy;
-  const active=ensembleCurrent()?state.test:null;
-  const test=rounds.some(round=>round.test===ensemblePilotRound)?ensemblePilotRound:rounds.at(-1)?.test;
-  const index=rounds.findIndex(round=>round.test===test);
-  let content='<h3 class="sub-head">Pilot rounds</h3>';
-  if(!test){
-    content+='<p class="hint">'+(!ensembleCanDraw()?'Import screening records to draw and download the test set.':
-      'Use the test set calculator above to start Round 1.')+'</p>';
-  }else{
-    const reports=rounds.map(round=>ensembleTestReport(round.test)),report=reports[index];
-    content+='<div class="rounds pilot-rounds" aria-label="Pilot rounds">'+rounds.map(({test:round},i)=>{
-      const status=ensembleRoundStatus(round,reports[i],round!==active);
-      return '<button type="button" class="round'+(i===index?' current':'')+(reports[i]?' done':'')+'" data-ensemble="round-'+i+
-        '" aria-pressed="'+(i===index)+'"'+(locked?' disabled':'')+'><b>Round '+(i+1)+'</b><span>'+status+'</span></button>';
-    }).join('')+'</div>';
-    const assessed=test.ids.filter(id=>test.results[id]).length;
-    const reference=test.ids.filter(id=>test.gold[id]).length;
-    content+='<p class="hint">'+test.ids.length.toLocaleString()+' randomly drawn · '+assessed.toLocaleString()+
-      ' model assessments · '+reference.toLocaleString()+' gold-standard decisions</p>';
-    if(test.models)content+='<p class="hint">'+ensembleMethod.roles.map(role=>ensembleNames[role]+' '+esc(test.models[role])).join(' · ')+'</p>';
-    if(test===active&&!report){
-      if(assessed<test.ids.length){
-        content+='<div class="pilot-controls"><button class="btn primary" type="button" data-ensemble="validate"'+
-          (locked||!readySource()?' disabled':'')+'>'+(assessed?'Resume':'Run')+' round '+(index+1)+'</button>'+
-          (busy==='ensemble-pilot'?ensembleButton('stop','Stop'):'')+'</div>';
-        if(!readySource())content+='<p class="hint">Save the screening criteria and prompt before running the models.</p>';
-      }
-      if(reference<test.ids.length){
-        content+='<p class="hint">Give each reviewer a separate copy of the CSV. After independent screening, combine their decisions in the two reviewer columns. For disagreements, enter the agreed decision in gold_standard and import the completed CSV.</p>';
-      }
-    }else if(report){
-      const missed=report.missed;
-      const metrics=[
-        ['Sensitivity',ensemblePercent(report.sensitivity)],
-        ['One-sided 95% lower bound',ensemblePercent(report.lower)],
-        ['Eligible records missed',missed.length+' / '+report.eligible],
-        ['Workload saved',ensemblePercent(report.workloadSaved)]
-      ];
-      content+='<p><strong>'+ensembleRoundStatus(test,report,test!==active)+'</strong></p>'+
-        '<div class="source-summary">'+metrics.map(([name,value])=>
-          '<div><strong>'+value+'</strong><span>'+name+'</span></div>').join('')+'</div>';
-      if(missed.length)content+='<details><summary>Missed eligible records</summary><ul>'+missed.map(record=>
-        '<li>'+esc(record.title||record.id)+'</li>').join('')+'</ul></details>';
-      if(report.eligible<test.eligibleTarget){
-        content+='<p class="hint">The reference set contains '+report.eligible+' eligible records. The planned design requires '+test.eligibleTarget+'.</p>';
-      }
-      if(test===active){
-        content+='<div class="toolbar">'+
-          (report.eligible<test.eligibleTarget?ensembleButton('append','Randomly draw more records for this round',locked):'')+
-          ensembleButton('next-round','Start round '+(index+2),locked)+
-          ensembleButton('report','Download validation report',locked)+
-          (report.replay.n<report.replay.planned?ensembleButton('repeat',report.replay.n?'Resume stability check':'Run stability check',locked):'')+
-          (busy==='ensemble-pilot'?ensembleButton('stop','Stop'):'')+'</div>';
-      }
-    }
-    if(!active)content+='<p class="hint">The source, criteria or prompt changed. Draw a new test set to start the next round.</p>';
-  }
-  panel.innerHTML=content;
-  $('ensemble-pilot-status').textContent=ensembleStatus.pilot;
+function renderEnsemblePilot(test){
+  const button=$('ensemble-run-pilot'),running=!!test&&busy==='ensemble-pilot';
+  $('ensemble-pilot-content').hidden=!test;
+  button.disabled=!test||!!busy&&!running||!running&&ensemblePilotAssessed(test);
+  button.dataset.ensemble=running?'stop':'validate';
+  const assessed=test?.ids.filter(id=>test.results[id]).length||0;
+  button.textContent=running?'Stop pilot screening · '+assessed+'/'+test.ids.length:
+    test&&ensemblePilotAssessed(test)?'Pilot screening complete':assessed?'Resume pilot screening':'Run pilot screening';
+  ensemblePilotNotice(ensembleStatus.pilot);
+
+  const results=$('ensemble-pilot-results'),report=ensembleTestReport(test);
+  results.hidden=!report;
+  if(!report){results.open=false;$('ensemble-pilot-results-body').innerHTML='';return;}
+  const incomplete=report.eligible<test.eligibleTarget;
+  const metrics=[
+    ['Sensitivity',ensemblePercent(report.sensitivity)],
+    ['One-sided 95% lower bound',ensemblePercent(report.lower)],
+    ['Eligible records missed',report.missed.length+' / '+report.eligible],
+    ['Workload saved',ensemblePercent(report.workloadSaved)]
+  ];
+  $('ensemble-pilot-results-body').innerHTML='<p><strong>'+(incomplete?'Reference sample incomplete':
+    report.passed?'Passed':'Below sensitivity threshold')+'</strong></p>'+
+    '<div class="source-summary">'+metrics.map(([name,value])=>'<div><strong>'+value+'</strong><span>'+name+'</span></div>').join('')+'</div>'+
+    '<div class="toolbar">'+
+    (incomplete?ensembleButton('append','Randomly draw more records',!!busy):'')+
+    ensembleButton('next-round','Start next round',!!busy)+
+    ensembleButton('report','Download validation report',!!busy)+
+    (report.replay.n<report.replay.planned?ensembleButton('repeat',report.replay.n?'Resume stability check':'Run stability check',!!busy):'')+'</div>';
 }
 function ensembleMainQueue(main,audit){
   if(!main)return [];
@@ -2984,7 +2958,7 @@ function renderEnsembleMain(){
   updateExportCount();
 }
 function renderEnsemble(){
-  if(!workspace||!$('ensemble-pilot'))return;
+  if(!workspace||!$('ensemble-run-pilot'))return;
   const mainActive=ensembleActive(),test=ensembleCurrent()?ensembleState().test:null;
   $('ensemble-calculate').disabled=!!busy;
   const drawn=$('ensemble-size-drawn');
@@ -2999,7 +2973,6 @@ function renderEnsemble(){
   upload.hidden=!test;
   upload.disabled=!!busy||uploaded;
   upload.textContent=uploaded?'Gold standard uploaded':'Upload gold standard (CSV)';
-  $('ensemble-pilot-content').hidden=false;
   $('legacy-pilot').hidden=true;
   $('ensemble-full-content').hidden=false;
   $('legacy-full').hidden=mainActive;
@@ -3009,7 +2982,7 @@ function renderEnsemble(){
   $('stop-full').hidden=mainActive||busy!=='full';
   $('pilot-help-button').hidden=true;
   $('full-help-button').hidden=true;
-  renderEnsemblePilot();
+  renderEnsemblePilot(test);
   renderEnsembleMain();
 }
 
@@ -3063,7 +3036,6 @@ async function registerEnsemble(){
     gold:{},results:{},replay:{},replayIds:null};
   await ensembleCommit(()=>{workspace.ensemble={test,archives,main:null};},()=>{workspace.ensemble=previous;});
   $('ensemble-size-result').textContent=ensembleSampleSizeText(planned);
-  ensemblePilotRound=test;
   ensembleStatus.pilot=test.ids.length<planned?'All available records were drawn. The pool is smaller than the calculated test set.':'Test set ready to download for independent screening.';
   render();
 }
@@ -3122,7 +3094,6 @@ async function importEnsembleReference(contents){
   const previous={votes:test.votes,gold:test.gold,referenceImportedAt:test.referenceImportedAt,referenceCriteriaSig:test.referenceCriteriaSig};
   const criteria=ensembleCriteria(),referenceCriteriaSig=test.referenceCriteriaSig||(criteria?fingerprint(criteria):null);
   await ensembleCommit(()=>Object.assign(test,{votes,gold,referenceImportedAt:now(),referenceCriteriaSig}),()=>Object.assign(test,previous));
-  ensemblePilotRound=test;
   ensembleStatus.pilot='Gold standard saved for '+pending.size.toLocaleString()+' records.';
   render();
 }
@@ -3135,7 +3106,8 @@ function ensembleInitializeAudit(main){
 }
 async function ensembleRun(kind){
   const state=ensembleState(),test=state?.test;
-  if(busy||!ensembleCurrent()||!readySource())return;
+  if(busy||!ensembleCurrent())return;
+  if(!readySource())throw new Error('Save the screening criteria and prompt before running pilot screening.');
   const protocol=test.protocol||ensembleProtocol();
   if(!protocol)return;
   const isMain=kind==='main',isRepeat=kind==='repeat';
@@ -3200,9 +3172,7 @@ async function ensembleAction(action,id){
   if(action==='stop'){controller?.abort();return;}
   if(busy||ensembleSaving)return;
   const state=ensembleState(),test=state?.test,main=state?.main;
-  if(action.startsWith('round-')){
-    ensemblePilotRound=ensemblePriorTests(state)[Number(action.slice(6))]?.test||null;
-  }else if(action==='next-round'){
+  if(action==='next-round'){
     if(!ensembleCurrent()||!ensembleTestReport(test))return;
     await registerEnsemble();
     return;
@@ -3213,7 +3183,6 @@ async function ensembleAction(action,id){
     if(available.length<test.eligibleTarget-eligible)throw new Error('The remaining pool cannot supply enough eligible records for this test.');
     const next=available.slice(0,ensembleMethod.plannedTestSize(test.eligibleTarget-eligible,test.prevalence*100));
     await ensembleCommit(()=>{test.ids.push(...next);},()=>{test.ids.splice(-next.length);});
-    ensemblePilotRound=test;
   }else if(action==='validate'||action==='main'||action==='repeat'){await ensembleRun(action);return;}
   else if(action==='report'||action==='main-report'){
     if(!ensembleCurrent())return;
@@ -3257,7 +3226,7 @@ function ensembleSampleSizeText(planned){
   return 'Required test set: '+planned.toLocaleString()+' records.';
 }
 function bindEnsemble(){
-  if(!ensembleMethod||!$('ensemble-pilot'))return;
+  if(!ensembleMethod||!$('ensemble-run-pilot'))return;
   const sizeForm=$('ensemble-size-form'),sizeResult=$('ensemble-size-result');
   sizeForm.hidden=false;
   sizeForm.addEventListener('input',()=>{sizeResult.textContent='';});
@@ -3298,16 +3267,22 @@ function bindEnsemble(){
     referenceFile.value='';
     if(!file)return;
     try{await importEnsembleReference(await file.text());}
-    catch(error){$('ensemble-pilot-status').textContent=error.message;}
+    catch(error){ensemblePilotNotice(error.message);}
   });
-  for(const stage of ['pilot','full']){
-    $('ensemble-'+stage+'-content').addEventListener('click',async event=>{
+  for(const [stage,id] of [['pilot','pilot-body'],['full','ensemble-full-content']]){
+    $(id).addEventListener('click',async event=>{
       const button=event.target.closest('[data-ensemble]');
       if(!button)return;
-      button.disabled=true;ensembleStatus[stage]='';
+      const runButton=button===$('ensemble-run-pilot');
+      if(!runButton)button.disabled=true;
+      ensembleStatus[stage]='';
       try{await ensembleAction(button.dataset.ensemble,button.closest('[data-ensemble-id]')?.dataset.ensembleId);}
-      catch(error){ensembleStatus[stage]=error.message;$('ensemble-'+stage+'-status').textContent=error.message;}
-      finally{button.disabled=false;}
+      catch(error){
+        ensembleStatus[stage]=error.message;
+        if(stage==='pilot')ensemblePilotNotice(error.message);
+        else $('ensemble-full-status').textContent=error.message;
+      }
+      finally{if(!runButton)button.disabled=false;}
     });
   }
 }
