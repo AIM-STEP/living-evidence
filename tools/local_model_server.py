@@ -46,6 +46,7 @@ from __future__ import annotations
 
 import argparse
 import api_model
+import screening_ensemble
 import typesafe_model
 import eligibility_hybrid_review
 import eligibility_hybrid_answer
@@ -528,6 +529,8 @@ class Handler(SimpleHTTPRequestHandler):
     def _typesafe(self, payload):
         try:
             action = payload.get('action', 'screen')
+            if action in ('screening-ensemble-config', 'screening-ensemble-run'):
+                return self._send_json(200, screening_ensemble.handle(payload))
             if action == 'models':
                 result = typesafe_model.models(payload.get('apiKey'))
             elif action == 'screen':

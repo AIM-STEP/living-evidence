@@ -281,6 +281,9 @@ th{background:#f4f4f4}
 <section class="panel">
 <div class="panel-head pilot-panel-head"><div class="pilot-heading"><div class="pilot-title-actions"><h2 data-ui-localize>Pilot screening</h2><button class="pilot-help-button" id="pilot-help-button" type="button" aria-label="How pilot screening works" aria-describedby="pilot-help-tooltip"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v5"/><circle class="pilot-help-dot" cx="10" cy="6" r=".8"/></svg></button></div><div class="toolbar pilot-criteria-actions" id="pilot-criteria-actions"><button class="btn small pilot-criteria-button" id="open-criteria" type="button" aria-haspopup="dialog" aria-controls="criteria-dialog" data-ui-localize><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5h10v15H5V5h4m0-2h6v4H9zM8 11l1 1 2-2m2 1h3M8 16l1 1 2-2m2 1h3"/></svg>Eligibility criteria</button><button class="btn small pilot-criteria-button" id="open-screening-criteria" type="button" aria-haspopup="dialog" aria-controls="screening-stages-dialog" data-ui-localize><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16M8 3v4M16 10v4M10 17v4"/></svg>Screening criteria</button><button class="btn small pilot-criteria-button" id="open-screening-prompt" type="button" aria-haspopup="dialog" aria-controls="screening-prompt-dialog" data-ui-localize><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H5v18h14V8l-5-5Zm0 0v5h5M8 12l2 2-2 2m4 0h4"/></svg>Screening prompt</button></div></div><div class="toolbar"><button class="btn small gate" id="approve-pilot" type="button" aria-pressed="false" disabled title="Available after at least one completed pilot round" data-ui-localize>Approve pilot</button><button class="btn small clear-action" id="clear-pilot" type="button" aria-label="Clear pilot screening" data-ui-localize><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V4h6v2M5 6l1 14h12l1-14M10 10v6M14 10v6"/></svg>Clear</button><button class="collapse-toggle" type="button" id="toggle-pilot" aria-expanded="true" aria-controls="pilot-body" title="Collapse Pilot screening"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.4 15.4 12 10.8l4.6 4.6L18 14l-6-6-6 6z"/></svg><span class="sr-only" data-ui-localize>Collapse Pilot screening</span></button></div></div>
 <div class="panel-body" id="pilot-body">
+<div id="ensemble-pilot-content" hidden><div id="ensemble-pilot"></div><p class="hint" id="ensemble-pilot-status" role="status"></p></div>
+<button class="btn small" type="button" id="ensemble-switch" hidden>Start three-model validation</button>
+<div id="legacy-pilot">
 <button class="btn small" type="button" id="screen-model-archives" hidden data-ui-localize>Download previous screening runs</button>
 
 
@@ -289,12 +292,14 @@ th{background:#f4f4f4}
 <div class="notice" id="pilot-message" hidden role="status"></div>
 <p class="hint pilot-detail" id="pilot-detail" hidden></p>
 <div class="toolbar pilot-filter" id="pilot-filter" hidden><button class="pilot-filter-tab" type="button" data-filter="agreed" aria-pressed="true" data-ui-localize>Agreed <span class="count" id="pilot-agreed-count">0</span></button><button class="pilot-filter-tab" type="button" data-filter="differ" aria-pressed="false" data-ui-localize>Mistakes <span class="count" id="pilot-mistake-count">0</span></button></div>
-<div class="pilot-list" id="pilot-list"></div>
+<div class="pilot-list" id="pilot-list"></div></div>
 </div>
 </section>
 <section class="panel">
 <div class="panel-head pilot-panel-head"><div class="pilot-title-actions"><h2 data-ui-localize>Main screening</h2><button class="pilot-help-button" id="full-help-button" type="button" aria-label="How main screening works" aria-describedby="full-help-tooltip"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v5"/><circle class="pilot-help-dot" cx="10" cy="6" r=".8"/></svg></button></div><div class="toolbar"><button class="btn small" id="stop-full" type="button" hidden data-ui-localize>Stop</button><button class="btn small primary" id="start-screening" type="button" disabled title="Approve the pilot first." data-ui-localize>Start</button><button class="btn small clear-action" id="clear-full" type="button" aria-label="Clear main screening" data-ui-localize><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V4h6v2M5 6l1 14h12l1-14M10 10v6M14 10v6"/></svg>Clear</button><button class="collapse-toggle" type="button" id="toggle-full" aria-expanded="true" aria-controls="full-body" title="Collapse Main screening"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.4 15.4 12 10.8l4.6 4.6L18 14l-6-6-6 6z"/></svg><span class="sr-only" data-ui-localize>Collapse Main screening</span></button></div></div>
 <div class="panel-body" id="full-body">
+<div id="ensemble-full-content" hidden><div id="ensemble-main"></div><p class="hint" id="ensemble-full-status" role="status"></p></div>
+<div id="legacy-full">
 
 <div class="source-summary pilot-summary full-summary" id="full-categories"><div><strong id="full-screened">0 / 0</strong><span data-ui-localize>Completed</span></div><div><button class="full-category" type="button" data-full-category="yes" aria-pressed="false" aria-expanded="false" aria-controls="check-list"><strong id="full-yes">0</strong><span data-ui-localize>Yes</span></button></div><div><button class="full-category" type="button" data-full-category="maybe" aria-pressed="false" aria-expanded="false" aria-controls="check-list"><strong id="full-maybe">0</strong><span data-ui-localize>Maybe</span></button></div><div><button class="full-category" type="button" data-full-category="no" aria-pressed="false" aria-expanded="false" aria-controls="check-list"><strong id="full-no">0</strong><span data-ui-localize>No</span></button></div><div><button class="full-category" type="button" data-full-category="conflicts" aria-pressed="false" aria-expanded="false" aria-controls="check-list"><strong id="full-conflicts">0</strong><span data-ui-localize>Conflicts</span></button></div><div><button class="full-category" type="button" data-full-category="check" aria-pressed="false" aria-expanded="false" aria-controls="check-list"><strong id="full-check">0</strong><span data-ui-localize>Check</span></button></div></div>
 <p id="screening-timing" class="workflow-time" role="timer" hidden></p>
@@ -302,7 +307,7 @@ th{background:#f4f4f4}
 <p class="full-now" id="full-now" hidden></p>
 <div class="notice" id="full-message" hidden role="status"></div>
 <div id="full-feed-wrap" hidden><h3 class="sub-head" data-ui-localize>Latest AI readings</h3><ol class="full-feed" id="full-feed"></ol></div>
-<div class="pilot-list" id="check-list" hidden></div>
+<div class="pilot-list" id="check-list" hidden></div></div>
 </div>
 <div class="panel-footer toolbar between"><div class="export-results"><label class="label inline" for="export-option" data-ui-localize>Records</label><select class="select compact" id="export-option"><option value="include" data-ui-localize>Include (Yes and Maybe)</option><option value="exclude" data-ui-localize>Exclude (No)</option></select><button class="btn small" type="button" id="export-results" aria-haspopup="menu" aria-expanded="false" aria-controls="results-export-menu"><span data-ui-localize>Export</span><span aria-hidden="true"> ▾</span></button><div id="results-export-menu" class="source-export-menu" role="menu" aria-labelledby="export-results" hidden><button type="button" role="menuitem" data-results-export="ris">RIS (EndNote, Zotero, Mendeley, RefWorks)</button><button type="button" role="menuitem" data-results-export="revman">RevMan (RIS)</button><button type="button" role="menuitem" data-results-export="csv">CSV (Excel, with screening decisions)</button><button type="button" role="menuitem" data-results-export="bib">BibTeX</button><button type="button" role="menuitem" data-results-export="json">JSON (with screening decisions)</button></div><span class="hint" id="export-count" role="status" aria-live="polite"></span></div></div>
 </section>
@@ -373,6 +378,7 @@ th{background:#f4f4f4}
 <script src="app/extraction-results.js?v=20261116-study-links"></script>
 <script src="app/screening-dedup-export.js?v=duplicates-five-columns-v2"></script>
 <script src="app/screening-dedup.js?v=report-dedup-v3"></script>
+<script src="app/screening-ensemble.js?v=2"></script>
 <script src="app/screening-stages.js?v=framework-editor-v3"></script>
 <script src="app/screening-criteria-suggestions.js?v=1"></script>
 <script src="app/screening-calibration.js?v=20261116-feedback-prompt-v2"></script>
@@ -1260,6 +1266,7 @@ function captureExclusionReason(event){
   }
 }
 function exclusionDetails(id){
+  if(globalThis.AimstepScreeningEnsemble&&ensembleActive())return ensembleExclusion(id);
   if(finalDecision(id)!=='no')return {reason:'',criteria:[],evidence:[],source:''};
   const human=workspace.full.human[id]||pilotVoteOf(id);
   if(human){
@@ -1302,6 +1309,7 @@ function pilotCard(rec,st,index){
   return '<article id="pilot-record-'+esc(id)+'" class="record'+(saved&&h.review==='mistake'?' differ':'')+'"><div class="record-head"><div><div class="source-record-number">'+esc(recordHeadingMeta(rec))+'</div><h3>'+excerpt(rec.title,quotes)+'</h3><div class="meta">'+esc([rec.authors.slice(0,3).join(', '),rec.year,rec.journal,rec.doi?'DOI: '+rec.doi:''].filter(Boolean).join(' · '))+'</div></div>'+(saved?'<button type="button" class="badge pilot-review-toggle" data-toggle-assessment="'+esc(id)+'" aria-expanded="'+!collapsed+'" aria-controls="'+esc(assessmentId)+'">'+(h.review==='agree'?'Agreed':'Corrected')+'<span class="review-chevron" aria-hidden="true">⌄</span></button>':'')+'</div>'+abstractBlock(id,rec.abstract,quotes)+'<div id="'+esc(assessmentId)+'" data-pilot-assessment'+(collapsed?' hidden':'')+'>'+ai+buttons+correction+(pilotReviewErrors.has(id)?'<p class="notice error" role="alert">'+esc(pilotReviewErrors.get(id))+'</p>':'')+'</div></article>';
 }
 function renderPilot(){
+  if(globalThis.AimstepScreeningEnsemble&&ensembleActive()){if(globalThis.AimstepScreeningPrompt)$('open-screening-prompt').disabled=clearActionsBlocked();renderEnsemble();return;}
   if(!workspace?.pilot)return;
   const p=workspace.pilot,last=p.rounds.length-1;
   if(pilotView<0||pilotView>last)pilotView=last;
@@ -1381,8 +1389,8 @@ function aiPair(id){
 }
 const isConflict=id=>!pilotVoteOf(id)&&aiPair(id)==='conflict';
 // The reviewer's decision wins: Human check, then the pilot vote, then the AI.
-function finalDecision(id){if(!screeningStagesReady())return '';const h=workspace.full.human[id]?.decision||pilotVoteOf(id)?.decision;if(h)return h;const p=aiPair(id);return p==='conflict'?'':p}
-function decisionSource(id){return workspace.full.human[id]?(isConflict(id)?'Conflict resolved by reviewer':'Human check'):pilotVoteOf(id)?'Pilot reviewer vote':aiPair(id)==='conflict'?'Conflict, not resolved':aiPair(id)==='no'?'AI: at least one criterion not met with source evidence':aiPair(id)==='yes'?'AI: both readings support every criterion':aiPair(id)==='maybe'?'AI: insufficient or uncertain evidence':''}
+function finalDecision(id){if(globalThis.AimstepScreeningEnsemble&&ensembleActive())return ensembleFinal(id);if(!screeningStagesReady())return '';const h=workspace.full.human[id]?.decision||pilotVoteOf(id)?.decision;if(h)return h;const p=aiPair(id);return p==='conflict'?'':p}
+function decisionSource(id){if(globalThis.AimstepScreeningEnsemble&&ensembleActive())return ensembleDecisionSource(id);return workspace.full.human[id]?(isConflict(id)?'Conflict resolved by reviewer':'Human check'):pilotVoteOf(id)?'Pilot reviewer vote':aiPair(id)==='conflict'?'Conflict, not resolved':aiPair(id)==='no'?'AI: at least one criterion not met with source evidence':aiPair(id)==='yes'?'AI: both readings support every criterion':aiPair(id)==='maybe'?'AI: insufficient or uncertain evidence':''}
 const unit=key=>parseInt(fingerprint(key),16)/4294967296;
 const aiRecords=()=>source.records.filter(r=>!pilotVoteOf(r.uid));
 function aiFinished(){return aiRecords().every(r=>fullAI(r.uid)&&fullAI2(r.uid))}
@@ -1409,6 +1417,7 @@ function auditStats(){
   return {n,wrong,upper,exclusions};
 }
 function summary(){
+  if(globalThis.AimstepScreeningEnsemble&&ensembleActive())return ensembleSummary();
   let yes=0,maybe=0,no=0,ai=0,human=0;
   for(const r of source.records){
     const d=finalDecision(r.uid);if(d==='yes')yes++;else if(d==='maybe')maybe++;else if(d==='no')no++;
@@ -1519,6 +1528,7 @@ function fullCard(id){
 }
 function fmtDuration(ms){const m=Math.round(ms/60000);return m<1?'under a minute':m<60?m+' min':Math.floor(m/60)+' h '+(m%60)+' min'}
 function renderFull(){
+  if(globalThis.AimstepScreeningEnsemble&&ensembleActive()){renderEnsembleMain();return;}
   if(!workspace?.full)return;
   const s=summary(),valid=approvalsValid()&&!stale(),calls=remainingCalls();
   $('full-screened').textContent=s.done.toLocaleString()+' / '+s.sourceCount.toLocaleString();
@@ -1565,7 +1575,10 @@ function renderFull(){
 function approvalsValid(){return pilotApprovalValid()}
 function render(){
   if(!workspace)return;
-  renderModelSelection();renderSource();renderPilot();renderFull();renderClearActions();renderStageButton();
+  renderModelSelection();renderSource();renderPilot();
+  if(!globalThis.AimstepScreeningEnsemble||!ensembleActive())renderFull();
+  renderClearActions();renderStageButton();
+  if(globalThis.AimstepScreeningEnsemble&&!ensembleActive())renderEnsemble();
 }
 function download(name,mime,body){
   const url=URL.createObjectURL(new Blob([body],{type:mime}));
@@ -1600,7 +1613,9 @@ function risSafe(v){return String(v??'').replace(/\s+/g,' ').trim()}
 // full text), Exclude is No; only records with a final decision are included.
 function selectedExportRecords(){
   const option=$('export-option').value;
-  return source.records.filter(r=>{const d=finalDecision(r.uid);return option==='exclude'?d==='no':d==='yes'||d==='maybe'});
+  const ensemble=globalThis.AimstepScreeningEnsemble&&ensembleActive(),audit=ensemble?ensembleAudit():null;
+  const main=ensemble&&ensembleCurrent()?ensembleState().main:null;
+  return source.records.filter(r=>{const d=ensemble?ensembleFinal(r.uid,audit,main):finalDecision(r.uid);return option==='exclude'?d==='no':d==='yes'||d==='maybe'});
 }
 function updateExportCount(){
   const n=selectedExportRecords().length,pending=summary().pending;
@@ -1614,7 +1629,7 @@ function exportResults(format='ris'){
   if(!records.length){toast('No records with this decision yet.');return}
   if(format==='csv')downloadCSV(records,option);
   else if(format==='bib')download('title-abstract-'+option+'-'+stamp()+'.bib','application/x-bibtex;charset=utf-8',sourceBibTeX(records,true));
-  else if(format==='json')download('title-abstract-'+option+'-'+stamp()+'.json','application/json;charset=utf-8',JSON.stringify({format:'aimstep-title-abstract-results/v1',project:projectId,option,exportedAt:now(),model:workspace.pilot?.approved?.model||'',calibration:workspace.pilot?.approved?.calibration||null,screeningStages:workspace.screeningStages||null,screeningPrompt:workspace.screeningPromptSnapshot||null,screeningPromptArchives:workspace.screeningPromptArchives||[],decisionPolicyArchives:workspace.decisionPolicyArchives||[],records:records.map(r=>({...r,databases:sourceDatabases(r),finalDecision:finalDecision(r.uid),exclusionReason:exclusionDetails(r.uid).reason,exclusionDetails:exclusionDetails(r.uid),decisionSource:decisionSource(r.uid),conflict:isConflict(r.uid),aiPass1:fullAI(r.uid)||null,aiPass2:fullAI2(r.uid)||null,human:workspace.full.human[r.uid]||null,pilotVote:pilotVoteOf(r.uid)}))},null,2));
+  else if(format==='json')download('title-abstract-'+option+'-'+stamp()+'.json','application/json;charset=utf-8',JSON.stringify({format:'aimstep-title-abstract-results/v1',project:projectId,option,exportedAt:now(),model:workspace.pilot?.approved?.model||'',calibration:workspace.pilot?.approved?.calibration||null,screeningStages:workspace.screeningStages||null,screeningPrompt:workspace.screeningPromptSnapshot||null,screeningPromptArchives:workspace.screeningPromptArchives||[],decisionPolicyArchives:workspace.decisionPolicyArchives||[],records:records.map(r=>({...r,databases:sourceDatabases(r),finalDecision:finalDecision(r.uid),exclusionReason:exclusionDetails(r.uid).reason,exclusionDetails:exclusionDetails(r.uid),decisionSource:decisionSource(r.uid),conflict:isConflict(r.uid),...(globalThis.AimstepScreeningEnsemble&&ensembleActive()?{ensemble:ensembleResults(r.uid),human:ensembleState()?.main?.human[r.uid]||ensembleState()?.main?.auditVotes[r.uid]||null}:{aiPass1:fullAI(r.uid)||null,aiPass2:fullAI2(r.uid)||null,human:workspace.full.human[r.uid]||null,pilotVote:pilotVoteOf(r.uid)})}))},null,2));
   else downloadRIS(records,option,format==='revman'?'revman':'ris');
   log('results-exported',{option,format,records:records.length});save().catch(()=>{});
   toast(records.length.toLocaleString()+' '+option+' records exported.');
@@ -2003,7 +2018,7 @@ function validCriteriaUpload(u){
   if(!u||typeof u!=='object'||typeof u.name!=='string'||!Array.isArray(u.snapshot?.rows)||(!u.snapshot.rows.length&&u.cleared!==true))return null;
   return {name:text(u.name,200),edited:!!u.edited,cleared:u.cleared===true,size:Number(u.size)||0,uploadedAt:text(u.uploadedAt,40),snapshot:{framework:text(u.snapshot.framework,100),reviewType:text(u.snapshot.reviewType,150),question:text(u.snapshot.question,20000),...(u.cleared===true?{cleared:true}:{}),rows:u.snapshot.rows.slice(0,60).map(row)}};
 }
-function screeningHasProgress(){return pilotHasProgress()||Object.keys(workspace.full?.ai||{}).length>0||Object.keys(workspace.full?.ai2||{}).length>0||Object.keys(workspace.full?.human||{}).length>0||workspace.approved.some(Boolean)||Object.keys(workspace.predictions).length||Object.keys(workspace.pilotSecondPredictions).length||Object.keys(workspace.fullPredictions).length||Object.keys(workspace.secondPredictions).length||Object.keys(workspace.reviews).length}
+function screeningHasProgress(){return !!workspace.ensemble?.test||pilotHasProgress()||Object.keys(workspace.full?.ai||{}).length>0||Object.keys(workspace.full?.ai2||{}).length>0||Object.keys(workspace.full?.human||{}).length>0||workspace.approved.some(Boolean)||Object.keys(workspace.predictions).length||Object.keys(workspace.pilotSecondPredictions).length||Object.keys(workspace.fullPredictions).length||Object.keys(workspace.secondPredictions).length||Object.keys(workspace.reviews).length}
 function renderCriteriaFile(){
   $('crit-restore').disabled=!!busy||pilotReviewSaving||!validCriteriaUpload(workspace?.criteriaUpload);
   $('crit-import').disabled=!!busy||pilotReviewSaving;$('edit-criteria').disabled=!!busy||pilotReviewSaving;
@@ -2506,7 +2521,7 @@ const screeningPromptEditor=globalThis.AimstepScreeningPrompt&&globalThis.Aimste
   notice:message=>showNotice('pilot-message',message,'warning'),
   download:file=>download('screening-prompt-'+stamp()+'.'+file.extension,file.mime,file.contents)
 }):null;
-function clearActionsBlocked(){return !workspace||!!busy||(globalThis.AimstepScreeningPrompt&&pilotStarting)||importing||pilotReviewSaving||fullReviewSaving}
+function clearActionsBlocked(){return !workspace||!!busy||(globalThis.AimstepScreeningPrompt&&pilotStarting)||importing||pilotReviewSaving||fullReviewSaving||!!(globalThis.AimstepScreeningEnsemble&&ensembleSaving)}
 function renderClearActions(){
   const blocked=clearActionsBlocked();
   for(const kind of ['source','pilot','full'])$('clear-'+kind).disabled=blocked;
@@ -2515,8 +2530,8 @@ async function clearScreeningSection(kind){
   if(clearActionsBlocked())return;
   const messages={
     source:'Clear all imported screening records, pilot rounds and formal screening results? Search strategy results and eligibility criteria are kept. This cannot be undone.',
-    pilot:'Clear all pilot rounds, corrections and approval, and reset the formal screening results that depend on them? Imported records and eligibility criteria are kept. This cannot be undone.',
-    full:'Clear formal screening assessments and reviewer decisions? Imported records, pilot rounds and pilot approval are kept. This cannot be undone.'
+    pilot:globalThis.AimstepScreeningEnsemble&&ensembleActive()?'Clear the validation test and its Main screening results? This cannot be undone.':'Clear all pilot rounds, corrections and approval, and reset the formal screening results that depend on them? Imported records and eligibility criteria are kept. This cannot be undone.',
+    full:globalThis.AimstepScreeningEnsemble&&ensembleActive()?'Clear Main screening model assessments, human decisions and the exclusion audit? This cannot be undone.':'Clear formal screening assessments and reviewer decisions? Imported records, pilot rounds and pilot approval are kept. This cannot be undone.'
   };
   if(!messages[kind]||!confirm(messages[kind]))return;
   const before=structuredClone(workspace),previousSource=source,previousStats=dedupStats;
@@ -2529,6 +2544,10 @@ async function clearScreeningSection(kind){
       source={...source,records:[],dedup:null,runs:[],sourceSig:fingerprint([])};
       dedupStats={byImport:new Map(),total:0,possible:0};recordById.clear();
       workspace.sourceSig=source.sourceSig;workspace.criteriaSig=source.criteriaSig;
+    }
+    if(workspace.ensemble){
+      if(kind==='full')workspace.ensemble.main=null;
+      else workspace.ensemble={test:null,main:null,archives:[]};
     }
     if(kind==='full'){
       workspace.full=newFull();workspace.fullPredictions={};workspace.secondPredictions={};workspace.resolutions={};workspace.reviews={};workspace.fullStartedAt='';workspace.completedAt='';
@@ -2684,6 +2703,440 @@ async function init(){
     showNotice('source-notice','Screening workspace could not be opened: '+e.message+'. Use a supported browser with local storage enabled.','error');
   }
 }
+const ensembleMethod=globalThis.AimstepScreeningEnsemble;
+const ensembleStatus={pilot:'',full:''};
+const ensembleFastReport=new WeakMap(),ensembleAuditCache=new WeakMap();
+let ensembleSaving=false;
+let ensembleReviewer='a',ensembleBrowse='',ensembleLimit=20;
+const ensembleLabels={yes:'Include',no:'Exclude',maybe:'Uncertain',human:'Human review',include:'Include',exclude:'Exclude'};
+const ensembleNames={gpt:'GPT',deepseek:'DeepSeek',jev:'JEV'};
+const ensemblePercent=value=>value==null?'—':(100*value).toFixed(2)+'%';
+const ensembleSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
+const ensembleState=()=>workspace?.ensemble;
+function ensembleActive(){
+  return !!ensembleMethod&&!!workspace&&(!!ensembleState()||!(pilotHasProgress()||
+    Object.keys(workspace.full.ai).length||Object.keys(workspace.full.ai2).length||Object.keys(workspace.full.human).length));
+}
+function ensembleProtocol(){
+  const prompt=currentScreeningPrompt();
+  if(!prompt?.current||!screeningStagesReady())return null;
+  const criteria=activeScreeningCriteria();
+  return {prompt:prompt.text,promptHash:prompt.hash,question:criteria.question||'',criteria:criteria.rows.map(row=>({
+    dimension:row.title,inclusionRule:[row.condition,row.definition].filter(Boolean).join('\n'),exclusionRule:row.uncertain
+  }))};
+}
+function ensembleCurrent(){
+  const test=ensembleState()?.test;
+  const protocol=ensembleProtocol();
+  return !!test&&!!protocol&&test.sourceSig===source.sourceSig&&test.protocolSig===fingerprint(protocol);
+}
+function ensembleReferenceEligible(test){
+  return Object.values(test.gold).filter(decision=>decision!=='no').length;
+}
+function ensemblePilotAssessed(test){
+  return test.ids.length>0&&test.ids.every(id=>test.results[id]);
+}
+function ensembleTestReport(test){
+  if(!test||!ensembleCurrent()||!ensemblePilotAssessed(test)||test.ids.some(id=>!test.gold[id])||
+    ensembleReferenceEligible(test)<test.eligibleTarget)return null;
+  const replayCount=Object.keys(test.replay).length;
+  const cached=ensembleFastReport.get(test);
+  if(cached?.replay.n===replayCount)return cached;
+  const report=ensembleMethod.report(test,recordById);
+  ensembleFastReport.set(test,report);
+  return report;
+}
+function ensembleResults(id){
+  const main=ensembleState()?.main;
+  return ensembleCurrent()?main?.results[id]:null;
+}
+function ensembleAudit(){
+  const main=ensembleState()?.main;
+  if(!main?.audit||!ensembleCurrent())return null;
+  const audit=main.audit,cached=ensembleAuditCache.get(audit);
+  if(cached?.votes===main.auditVotes)return cached.result;
+  const checked=Object.values(main.auditVotes);
+  const misses=checked.filter(v=>v.decision!=='no').length;
+  const n=checked.length;
+  const p=ensembleMethod.auditProbability(audit.N,audit.minimum,n);
+  const result={...audit,n,misses,p,conclusion:misses?'stopped-on-miss':audit.manual?'manual-review':p<=.05?'passed':'sampling'};
+  ensembleAuditCache.set(audit,{votes:main.auditVotes,result});
+  return result;
+}
+function ensembleFinal(id,audit=ensembleAudit(),main=ensembleCurrent()?ensembleState()?.main:null){
+  const result=main?.results[id];
+  if(!result)return '';
+  const human=main.human[id]||main.auditVotes[id];
+  if(human)return human.decision==='no'?'no':'yes';
+  if(result.route==='include')return 'yes';
+  if(result.route==='exclude'&&audit?.conclusion==='passed')return 'no';
+  return '';
+}
+function ensembleDecisionSource(id){
+  const main=ensembleState()?.main;
+  return main?.auditVotes[id]?'Statistical audit':main?.human[id]?'Independent human review':
+    ensembleFinal(id)==='no'?'GPT, DeepSeek and JEV agreed to exclude; abstract evidence and audit passed':
+      ensembleFinal(id)==='yes'?'Three-model routing: include':'';
+}
+function ensembleExclusion(id){
+  if(ensembleFinal(id)!=='no')return {reason:'',criteria:[],evidence:[],source:''};
+  const main=ensembleState().main,human=main.human[id]||main.auditVotes[id];
+  if(human)return {reason:human.reason,criteria:[],evidence:[],source:'reviewer'};
+  const evidence=main.results[id].evidence.filter(item=>item.type==='direct_no'&&item.verified).map(item=>({
+    criterion:item.dimension,quote:item.quote
+  }));
+  return {evidence,criteria:evidence.map(item=>item.criterion),source:'AI',
+    reason:evidence.map(item=>item.criterion+' — '+item.quote).join(' | ')};
+}
+function ensembleSummary(){
+  const main=ensembleCurrent()?ensembleState()?.main:null,audit=ensembleAudit();
+  let yes=0,no=0,aiScreened=0,humanReviewed=0,humanCheck=0,humanChecked=0;
+  if(main)for(const {uid:id} of source.records){
+    const decision=ensembleFinal(id,audit,main),result=main.results[id];
+    if(decision==='yes')yes++;
+    if(decision==='no')no++;
+    if(result)aiScreened++;
+    if(main.human[id]||main.auditVotes[id])humanReviewed++;
+    if(result?.route==='human'||result?.route==='exclude'&&(audit?.manual||audit?.misses)&&!main.auditVotes[id]){
+      humanCheck++;if(main.human[id])humanChecked++;
+    }
+  }
+  const sourceCount=source.records.length,done=yes+no;
+  return {version:3,projectId,sourceCount,done,screened:done,yes,no,maybe:0,forward:yes,pending:sourceCount-done,
+    conflicts:0,conflictsPending:0,conflictsResolved:0,humanCheck,humanChecked,humanReviewed,aiScreened,
+    model:ensembleState()?.test?Object.values(ensembleState().test.models).join(' / '):'',
+    completed:sourceCount>0&&sourceCount===done,updatedAt:now()};
+}
+function ensembleRecord(id,assessment=null){
+  const record=recordById.get(id);
+  if(!record)return '';
+  return '<article class="record"><div class="source-record-number">'+esc(recordHeadingMeta(record))+'</div><h3>'+
+    esc(record.title||'(untitled record)')+'</h3><p class="abstract">'+esc(record.abstract||'No abstract available.')+'</p>'+
+    (assessment?ensembleAssessment(assessment):'')+'</article>';
+}
+function ensembleAssessment(result){
+  return '<details><summary>Model decisions and evidence</summary>'+ensembleMethod.roles.map(role=>{
+    const model=result.raw[role];
+    return '<p><strong>'+ensembleNames[role]+'</strong> · '+esc(ensembleLabels[result.votes[role]])+
+      (model?.invalid?' · unreadable output':'')+(model?.reason?' · '+esc(model.reason):'')+'</p>';
+  }).join('')+'<p>JEV independent decision · '+esc(ensembleLabels[result.raw.jev.independent]||'Unavailable')+
+    ' · exclusion confidence '+esc(result.confidence)+'</p>'+
+    (result.raw.jev.checks?'<p>Reason verification · GPT '+esc(result.raw.jev.checks.gpt)+' · DeepSeek '+esc(result.raw.jev.checks.deepseek)+'</p>':'')+
+    '<ul>'+result.evidence.map(item=>'<li>'+esc(item.dimension)+
+    ' · '+esc(item.type.replaceAll('_',' '))+(item.quote?' · '+esc(item.quote):'')+'</li>').join('')+'</ul></details>';
+}
+function ensembleButton(action,label,disabled=false){
+  return '<button class="btn small" type="button" data-ensemble="'+action+'"'+(disabled?' disabled':'')+'>'+label+'</button>';
+}
+function ensembleVote(action,id){
+  return '<div class="decision-buttons" data-ensemble-id="'+esc(id)+'">'+ensembleMethod.decisions.map(value=>
+    ensembleButton(action+'-'+value,ensembleLabels[value])).join('')+'</div>';
+}
+function ensembleRegistration(test,locked){
+  const cutoff=(role)=>'<label>'+ensembleNames[role]+' training cutoff year (optional) <input class="input compact" type="number" min="1800" max="2200" id="ensemble-cutoff-'+role+'"></label>';
+  return '<form id="ensemble-register"><div class="pilot-controls">'+
+    '<label>Reviewer 1 <input class="input" id="ensemble-reviewer-a" required maxlength="100"></label>'+
+    '<label>Reviewer 2 <input class="input" id="ensemble-reviewer-b" required maxlength="100"></label>'+
+    '<label>Eligible records required <select class="select" id="ensemble-eligible"><option value="93">93 · allows one miss</option><option value="59">59 · allows zero misses</option></select></label>'+
+    '<label>Conservative eligible proportion from the development set (%) <input class="input compact" type="number" id="ensemble-prevalence" min="0.01" max="100" step="0.01" required></label></div>'+
+    '<label>Development-set record numbers <input class="input" id="ensemble-development" placeholder="e.g. 1, 4, 10–20"></label>'+
+    '<details><summary>Training cutoff years</summary><div class="pilot-controls">'+ensembleMethod.roles.map(cutoff).join('')+'</div></details>'+
+    '<p class="hint">Enter all records used to develop the prompt. Model decisions stay hidden while the two reviewers screen independently and resolve disagreements.</p>'+
+    '<p class="hint">Workload is measured in reviewer decisions. The baseline is two decisions per record; each human-route record requires one decision.</p>'+
+    '<button class="btn primary" type="submit"'+(locked?' disabled':'')+'>'+(test?'Register a fresh test':'Register test and draw sample')+'</button>'+
+    (ensembleCurrent()?ensembleButton('back','Return to current test',locked):'')+'</form>';
+}
+function renderEnsemblePilot(){
+  const panel=$('ensemble-pilot'),test=ensembleState()?.test,locked=!!busy;
+  const form=panel.querySelector('form');
+  if(!test||!ensembleCurrent()||ensembleState().registering===true){
+    if(!form)panel.innerHTML=ensembleRegistration(test,locked||!readySource()||!ensembleProtocol());
+    panel.querySelector('button[type="submit"]').disabled=locked||!readySource()||!ensembleProtocol();
+    $('ensemble-pilot-status').textContent=ensembleStatus.pilot||(!ensembleProtocol()?'Save the screening criteria and prompt before registering.':test&&!ensembleCurrent()?'The source, criteria or prompt changed. Register a fresh test.':'');
+    return;
+  }
+  const report=ensembleTestReport(test),a=test.votes.a,b=test.votes.b,gold=test.gold;
+  const aCount=Object.keys(a).length,bCount=Object.keys(b).length;
+  let content='<p class="hint">'+test.ids.length.toLocaleString()+' randomly drawn · '+Object.keys(gold).length.toLocaleString()+' final reference decisions · '+ensembleReferenceEligible(test)+' / '+test.eligibleTarget+' eligible required</p>'+
+    '<p class="hint">'+ensembleMethod.roles.map(role=>ensembleNames[role]+' '+esc(test.models[role])).join(' · ')+'</p>';
+  if(!ensemblePilotAssessed(test)){
+    const count=Object.keys(test.results).length;
+    content+='<p>'+count+' / '+test.ids.length+' model assessments</p>'+
+      ensembleButton('validate',count?'Resume pilot models':'Run GPT, DeepSeek and JEV',locked)+
+      (busy==='ensemble-pilot'?ensembleButton('stop','Stop'):ensembleButton('fresh','Register a fresh test',locked));
+  }else if(report){
+    content+='<p><strong>'+(report.passed?'Test passed':'Test did not pass')+'</strong> · sensitivity '+ensemblePercent(report.sensitivity)+
+      ' · one-sided 95% lower bound '+ensemblePercent(report.lower)+' · evidence loss '+ensemblePercent(report.loss)+
+      ' · workload saved '+ensemblePercent(report.workloadSaved)+'</p>'+
+      '<p class="hint">'+report.replay.n+' / '+report.replay.planned+' repeat assessments</p>'+
+      (report.replay.n<report.replay.planned?ensembleButton('repeat',report.replay.n?'Resume stability check':'Run stability check (10% sample)',locked):'')+
+      (busy==='ensemble-pilot'?ensembleButton('stop','Stop'):'')+
+      ensembleButton('report','Download validation report',locked)+ensembleButton('fresh','Register a fresh test',locked);
+  }else if(aCount<test.ids.length||bCount<test.ids.length){
+    const slot=ensembleReviewer==='b'?'b':'a',id=test.ids.find(id=>!test.votes[slot][id]);
+    content+='<div class="toolbar">'+ensembleButton('reviewer-a',esc(test.reviewers.a)+' · '+aCount+'/'+test.ids.length,locked)+
+      ensembleButton('reviewer-b',esc(test.reviewers.b)+' · '+bCount+'/'+test.ids.length,locked)+'</div>'+
+      (locked?'':id?'<h3>Independent decision · '+esc(test.reviewers[slot])+'</h3>'+ensembleRecord(id)+ensembleVote('test',id):
+        '<p class="hint">This reviewer’s decisions are complete. Select the other reviewer to continue.</p>');
+  }else{
+    const id=test.ids.find(id=>!gold[id]);
+    if(id&&!locked)content+='<h3>Resolve disagreement</h3>'+ensembleRecord(id)+
+      '<p>'+esc(test.reviewers.a)+' · '+ensembleLabels[a[id]]+' / '+esc(test.reviewers.b)+' · '+ensembleLabels[b[id]]+'</p>'+ensembleVote('consensus',id);
+    else if(!id&&ensembleReferenceEligible(test)<test.eligibleTarget){
+      content+=ensembleButton('append','Randomly sample more records',locked)+ensembleButton('fresh','Register a fresh test',locked);
+    }
+  }
+  panel.innerHTML=content;
+  $('ensemble-pilot-status').textContent=ensembleStatus.pilot;
+}
+function ensembleMainQueue(main,audit){
+  if(!main)return [];
+  return Object.keys(main.results).filter(id=>!main.human[id]&&!main.auditVotes[id]&&
+    (main.results[id].route==='human'||main.results[id].route==='exclude'&&(audit?.manual||audit?.misses)));
+}
+function renderEnsembleMain(){
+  const panel=$('ensemble-main'),test=ensembleState()?.test,main=ensembleCurrent()?ensembleState()?.main:null;
+  const passed=!!ensembleCurrent()&&!!ensembleTestReport(test)?.passed,s=ensembleSummary(),audit=ensembleAudit();
+  const locked=!!busy,queue=ensembleMainQueue(main,audit);
+  let content='<div class="toolbar"><span>'+s.aiScreened+' / '+s.sourceCount+' assessed</span><span>'+
+    s.yes+' included · '+s.no+' excluded · '+s.pending+' pending</span>'+
+    (passed?ensembleButton('main',main?'Resume model screening':'Start main screening',locked||s.aiScreened===s.sourceCount):'')+
+    (busy==='ensemble-full'?ensembleButton('stop','Stop'):'')+'</div>';
+  if(!passed)content+='<p class="hint">Main screening opens once the one-sided 95% lower confidence bound for pilot sensitivity reaches 95%.</p>';
+  if(main&&!locked){
+    const next=queue[0]||(audit?.conclusion==='sampling'&&audit.order.find(id=>!main.auditVotes[id]));
+    if(audit)content+='<p class="hint">Exclusion audit · '+audit.N+' candidates · '+audit.R+' included through other routes · '+audit.n+' / '+audit.required+' sampled · '+(
+      audit.misses?'A missed eligible record triggered human review of remaining candidates.':
+      audit.manual?'The required sample exceeds half the candidates. Review all candidates.':
+      audit.conclusion==='passed'?'Recall threshold met.':'Automatic exclusions are pending audit.')+'</p>';
+    if(queue.length)content+='<p class="hint">'+queue.length+' records awaiting human review.</p>';
+    if(next)content+='<h3>'+(queue[0]?'Independent human review':'Random exclusion audit')+'</h3>'+
+      ensembleRecord(next)+'<label>Reason for exclusion <input id="ensemble-human-reason" class="input" maxlength="2000"></label>'+
+      ensembleVote(queue[0]?'human':'audit',next);
+    if(Object.keys(main.human).length||Object.keys(main.auditVotes).length||s.yes||s.no){
+      content+='<div class="toolbar">'+ensembleButton('show-yes','Included')+ensembleButton('show-no','Excluded')+
+        ensembleButton('show-reviewed','Human decisions and model reasons')+ensembleButton('main-report','Download screening report')+'</div>';
+      const ids=ensembleBrowse==='reviewed'?[...Object.keys(main.human),...Object.keys(main.auditVotes)].reverse():
+        ensembleBrowse?source.records.filter(r=>ensembleFinal(r.uid,audit,main)===ensembleBrowse).map(r=>r.uid):[];
+      if(ensembleBrowse)content+=ids.slice(0,ensembleLimit).map(id=>ensembleRecord(id,main.results[id])).join('')+
+        (ids.length>ensembleLimit?ensembleButton('more','Show more'):'');
+    }
+  }
+  panel.innerHTML=content;
+  $('ensemble-full-status').textContent=ensembleStatus.full;
+  updateExportCount();
+}
+function renderEnsemble(){
+  if(!$('ensemble-pilot'))return;
+  const active=ensembleActive();
+  for(const stage of ['pilot','full']){
+    $('ensemble-'+stage+'-content').hidden=!active;
+    $('legacy-'+stage).hidden=active;
+  }
+  $('ensemble-switch').hidden=active;
+  $('approve-pilot').hidden=active;
+  $('start-screening').hidden=active;
+  $('stop-full').hidden=active||busy!=='full';
+  $('pilot-help-button').hidden=active;
+  $('full-help-button').hidden=active;
+  if(active){renderEnsemblePilot();renderEnsembleMain();}
+}
+
+function ensembleDevelopment(input){
+  assignSourceNumbers();
+  const byNumber=new Map(source.records.map(r=>[workspace.sourceNumbers.byUid['uid:'+r.uid],r.uid]));
+  const ids=new Set();
+  for(const part of input.split(/[,，\s]+/).filter(Boolean)){
+    const match=/^#?(\d+)(?:[-–]#?(\d+))?$/.exec(part);
+    if(!match)throw new Error('Enter development-set record numbers or ranges.');
+    const start=Number(match[1]),end=Number(match[2]||match[1]);
+    if(end<start||end-start>=byNumber.size)throw new Error('Check the development-set range '+part+'.');
+    for(let number=start;number<=end;number++){
+      if(!byNumber.has(number))throw new Error('Development-set record #'+number+' is missing from the source.');
+      ids.add(byNumber.get(number));
+    }
+  }
+  return [...ids];
+}
+async function ensembleCommit(apply,undo){
+  ensembleSaving=true;
+  try{apply();await save();}
+  catch(error){undo();publishSummary();throw error;}
+  finally{ensembleSaving=false;}
+}
+async function registerEnsemble(){
+  if(busy||ensembleSaving||!readySource())return;
+  const previous=ensembleState(),protocol=ensembleProtocol();
+  const reviewers={a:$('ensemble-reviewer-a').value.trim(),b:$('ensemble-reviewer-b').value.trim()};
+  if(!reviewers.a||!reviewers.b||reviewers.a.toLowerCase()===reviewers.b.toLowerCase())throw new Error('Enter two distinct reviewer names.');
+  const development=ensembleDevelopment($('ensemble-development').value);
+  const eligibleTarget=Number($('ensemble-eligible').value),prevalence=Number($('ensemble-prevalence').value)/100;
+  const cutoffs=Object.fromEntries(ensembleMethod.roles.map(role=>[role,Number($('ensemble-cutoff-'+role).value)||null]));
+  const archives=[...(previous?.archives||[]),...(previous?.test?[{test:previous.test,main:previous.main}]:[])];
+  const used=new Set([...development,...archives.flatMap(a=>[...a.test.ids,...a.test.development])]);
+  const seed=ensembleSeed(),pool=ensembleMethod.shuffle(source.records.map(r=>r.uid).filter(id=>!used.has(id)),seed);
+  if(pool.length<eligibleTarget)throw new Error('The remaining random-sample pool is smaller than the required eligible count.');
+  const planned=Math.ceil(eligibleTarget/prevalence),sourceSig=source.sourceSig;
+  busy='ensemble-register';controller=new AbortController();render();
+  try{
+    const base=await findTypesafeBackend(controller.signal);
+    const config=await typesafeRequest(base,{action:'screening-ensemble-config'},controller.signal);
+    if(config.version!==ensembleMethod.version||!ensembleMethod.roles.every(role=>typeof config.models?.[role]==='string'&&config.models[role])){
+      throw new Error('Update the AIM-STEP model service to use three-model screening.');
+    }
+    if(source.sourceSig!==sourceSig)throw new Error('The screening source changed. Register the test again.');
+    const test={at:now(),sourceSig,protocolSig:fingerprint(protocol),protocol,version:config.version,models:config.models,
+      reviewers,development,eligibleTarget,prevalence,cutoffs,planned,seed,pool,ids:pool.slice(0,planned),votes:{a:{},b:{}},
+      gold:{},results:{},replay:{},replayIds:null};
+    await ensembleCommit(()=>{workspace.ensemble={test,archives,main:null};},()=>{workspace.ensemble=previous;});
+    ensembleReviewer='a';
+  }finally{busy='';controller=null;render();}
+}
+function ensembleInitializeAudit(main){
+  if(main.audit||Object.keys(main.results).length!==source.records.length||ensembleMainQueue(main,null).length)return;
+  const ids=source.records.map(r=>r.uid);
+  const no=ids.filter(id=>main.results[id].route==='exclude');
+  const R=ids.filter(id=>main.results[id].route==='include'||main.human[id]&&main.human[id].decision!=='no').length;
+  main.audit={...ensembleMethod.recallAudit(no.length,R),seed:main.seed,order:ensembleMethod.shuffle(no,main.seed)};
+}
+async function ensembleRun(kind){
+  const state=ensembleState(),test=state?.test;
+  if(busy||!ensembleCurrent()||!readySource())return;
+  const isMain=kind==='main',isRepeat=kind==='repeat';
+  if(isMain&&!ensembleTestReport(test)?.passed)return;
+  if(isRepeat&&!ensembleTestReport(test))return;
+  if(!isMain&&!isRepeat&&ensemblePilotAssessed(test))return;
+  busy=isMain?'ensemble-full':'ensemble-pilot';controller=new AbortController();render();
+  const status=isMain?'full':'pilot',signal=controller.signal;
+  try{
+    const base=await findTypesafeBackend(signal);
+    const config=await typesafeRequest(base,{action:'screening-ensemble-config'},signal);
+    if(config.version!==test.version||ensembleMethod.roles.some(role=>config.models?.[role]!==test.models[role])){
+      throw new Error('The pinned model versions changed. Register a fresh validation test.');
+    }
+    if(isMain&&!state.main){
+      await ensembleCommit(()=>{state.main={at:now(),results:{},human:{},auditVotes:{},seed:ensembleSeed(),audit:null};},()=>{state.main=null;});
+    }
+    const main=state.main;
+    const results=isMain?main.results:test.results;
+    const ids=isMain?source.records.map(r=>r.uid):test.ids;
+    const request=async id=>{
+      const record=recordById.get(id),input={title:record.title,abstract:record.abstract||''};
+      const raw=await typesafeRequest(base,{action:'screening-ensemble-run',version:test.version,models:test.models,protocol:test.protocol,record:input},signal);
+      if(!ensembleCurrent()||signal.aborted)throw new DOMException('Stopped','AbortError');
+      return {...ensembleMethod.assess(raw,input,test.protocol.criteria),at:now()};
+    };
+    const run=async(pending,target)=>{
+      for(let i=0;i<pending.length;i+=AI_WORKERS){
+        if(signal.aborted)throw new DOMException('Stopped','AbortError');
+        const batch=pending.slice(i,i+AI_WORKERS);
+        const settled=await Promise.allSettled(batch.map(request)),priorAudit=main?.audit;
+        await ensembleCommit(()=>{
+          settled.forEach((result,index)=>{if(result.status==='fulfilled')target[batch[index]]=result.value;});
+          if(isMain)ensembleInitializeAudit(main);
+        },()=>{batch.forEach(id=>delete target[id]);if(isMain)main.audit=priorAudit;});
+        safely(renderEnsemble);
+        const rejected=settled.find(result=>result.status==='rejected');
+        if(rejected)throw rejected.reason;
+      }
+    };
+    if(isRepeat){
+      if(!test.replayIds)await ensembleCommit(()=>{
+        test.replaySeed=ensembleSeed();
+        test.replayIds=ensembleMethod.shuffle(test.ids,test.replaySeed).slice(0,Math.ceil(test.ids.length*.1));
+      },()=>{test.replayIds=null;delete test.replaySeed;});
+      await run(test.replayIds.filter(id=>!test.replay[id]),test.replay);
+    }else await run(ids.filter(id=>!results[id]),results);
+  }catch(error){
+    ensembleStatus[status]=signal.aborted?'Stopped. Saved assessments are ready to resume.':error.message;
+  }finally{busy='';controller=null;render();}
+}
+async function ensembleAction(action,id){
+  if(action==='stop'){controller?.abort();return;}
+  if(busy||ensembleSaving)return;
+  const state=ensembleState(),test=state?.test,main=state?.main;
+  if(action==='switch'){
+    await ensembleCommit(()=>{workspace.ensemble={test:null,main:null,archives:[]};},()=>{delete workspace.ensemble;});
+  }else if(action==='reviewer-a'||action==='reviewer-b'){ensembleReviewer=action.at(-1);}
+  else if(action==='back'){state.registering=false;}
+  else if(action==='fresh'){
+    if(main&&!confirm('Archive this validation test and its Main screening results to register a fresh test?'))return;
+    state.registering=true;
+    $('ensemble-pilot').innerHTML='';
+  }else if(action==='append'){
+    if(!ensembleCurrent()||!ensemblePilotAssessed(test)||test.ids.some(id=>!test.gold[id]))return;
+    const available=test.pool.slice(test.ids.length),eligible=ensembleReferenceEligible(test);
+    if(eligible>=test.eligibleTarget)return;
+    if(available.length<test.eligibleTarget-eligible)throw new Error('The remaining pool cannot supply enough eligible records for this test.');
+    const next=available.slice(0,Math.ceil((test.eligibleTarget-eligible)/test.prevalence));
+    await ensembleCommit(()=>{test.ids.push(...next);},()=>{test.ids.splice(-next.length);});
+  }else if(action==='validate'||action==='main'||action==='repeat'){await ensembleRun(action);return;}
+  else if(action==='report'||action==='main-report'){
+    const validation=ensembleTestReport(test);
+    if(!validation||action==='main-report'&&!main)return;
+    const report={projectId,exportedAt:now(),policy:test.version,models:test.models,protocol:test.protocol,
+      registration:{at:test.at,sourceSig:test.sourceSig,reviewers:test.reviewers,development:test.development,prevalence:test.prevalence,
+        eligibleTarget:test.eligibleTarget,planned:test.planned,seed:test.seed,cutoffs:test.cutoffs,replaySeed:test.replaySeed},
+      validation,reference:{ids:test.ids,reviewers:test.votes,gold:test.gold},testResults:test.results,repeatResults:test.replay,
+      archivedTests:state.archives,method:{weightedMcc:'False negatives carry weight 10 to reflect evidence loss.',
+        workload:'Reviewer decisions saved against two per record. One decision per human-route record.',
+        resampling:'Ranges across 200 reproducible 80% subsamples drawn without replacement.',
+        cutoff:'Post-cutoff analysis uses publication years strictly after each registered cutoff year.'}};
+    if(action==='main-report'){const audit=ensembleAudit();report.main={startedAt:main.at,audit,summary:ensembleSummary(),
+      records:source.records.map(r=>({id:r.uid,title:r.title,assessment:main.results[r.uid],human:main.human[r.uid],
+        auditVote:main.auditVotes[r.uid],decision:ensembleFinal(r.uid,audit,main)}))};}
+    download('title-abstract-'+action+'-'+stamp()+'.json','application/json',JSON.stringify(report,null,2));
+  }else if(action.startsWith('show-')||action==='more'){
+    if(action==='more')ensembleLimit+=20;
+    else{ensembleBrowse=action.slice(5);ensembleLimit=20;}
+  }else if(id&&ensembleCurrent()){
+    const [kind,decision]=action.split('-');
+    if(!ensembleMethod.decisions.includes(decision))return;
+    if(kind==='test'){
+      const other=ensembleReviewer==='a'?'b':'a',votes=test.votes[ensembleReviewer];
+      if(!ensemblePilotAssessed(test)||test.ids.find(i=>!votes[i])!==id)return;
+      await ensembleCommit(()=>{votes[id]=decision;if(test.votes[other][id]===decision)test.gold[id]=decision;},
+        ()=>{delete votes[id];delete test.gold[id];});
+    }else if(kind==='consensus'){
+      if(!ensemblePilotAssessed(test)||test.ids.some(i=>!test.votes.a[i]||!test.votes.b[i])||test.ids.find(i=>!test.gold[i])!==id)return;
+      await ensembleCommit(()=>{test.gold[id]=decision;},()=>{delete test.gold[id];});
+    }else if(kind==='audit'||kind==='human'){
+      const audit=ensembleAudit();
+      const next=kind==='human'?ensembleMainQueue(main,audit)[0]:audit?.conclusion==='sampling'&&audit.order.find(i=>!main.auditVotes[i]);
+      if(next!==id)return;
+      const reason=$('ensemble-human-reason').value.trim();
+      if(decision==='no'&&!reason)throw new Error('Enter the reason for exclusion.');
+      const field=kind==='audit'?'auditVotes':'human',priorVotes=main[field],priorAudit=main.audit;
+      await ensembleCommit(()=>{
+        main[field]={...priorVotes,[id]:{decision,reason:decision==='no'?reason:'',at:now()}};
+        ensembleInitializeAudit(main);
+      },()=>{main[field]=priorVotes;main.audit=priorAudit;});
+    }
+  }
+  render();
+}
+
+function bindEnsemble(){
+  if(!ensembleMethod||!$('ensemble-pilot'))return;
+  for(const stage of ['pilot','full']){
+    $('ensemble-'+stage+'-content').addEventListener('click',async event=>{
+      const button=event.target.closest('[data-ensemble]');
+      if(!button)return;
+      button.disabled=true;ensembleStatus[stage]='';
+      try{await ensembleAction(button.dataset.ensemble,button.closest('[data-ensemble-id]')?.dataset.ensembleId);}
+      catch(error){ensembleStatus[stage]=error.message;$('ensemble-'+stage+'-status').textContent=error.message;}
+      finally{button.disabled=false;}
+    });
+  }
+  $('ensemble-pilot').addEventListener('submit',async event=>{
+    event.preventDefault();ensembleStatus.pilot='';
+    try{await registerEnsemble();}
+    catch(error){ensembleStatus.pilot=error.message;$('ensemble-pilot-status').textContent=error.message;}
+  });
+  $('ensemble-switch').addEventListener('click',()=>ensembleAction('switch').catch(error=>showNotice('pilot-message',error.message,'error')));
+}
+
+bindEnsemble();
 init();
 })();
 
