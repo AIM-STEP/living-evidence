@@ -111,6 +111,7 @@ p{margin:8px 0}
 .badge.no{background:#f0f3fe;color:var(--red)}
 .badge.error{background:#f0f3fe;color:var(--red)}
 .audit{border-top:1px solid var(--line);padding-top:11px;margin-top:12px}
+.pilot-results{margin-top:12px}.pilot-results .verdict{margin:0 0 8px;font-weight:700}.pilot-results .verdict.pass{color:var(--green)}.pilot-results .verdict.fail{color:var(--red)}.pilot-results .toolbar{margin-top:8px}.pilot-results details{margin-top:8px;font-size:12px}
 #ensemble-size-form{border-top:0;padding-top:0;margin-top:0}
 .evidence-list{margin:8px 0;padding-left:19px}
 .evidence-list li{margin:5px 0}
@@ -297,6 +298,7 @@ th{background:#f4f4f4}
   </div>
   <div id="ensemble-pilot-content">
     <button class="btn primary" id="ensemble-run-pilot" type="button" data-ensemble="validate" disabled>Run pilot screening</button>
+    <div id="ensemble-pilot-results" class="pilot-results" role="status" aria-live="polite" hidden></div>
   </div>
   <p class="hint" id="ensemble-pilot-status" role="status" hidden></p>
 </form>
@@ -2887,6 +2889,44 @@ function renderEnsemblePilot(test){
   button.textContent=running?'Stop pilot screening · '+assessed+'/'+test.ids.length:
     test&&ensemblePilotAssessed(test)?'Pilot screening complete':assessed?'Resume pilot screening':'Run pilot screening';
   ensemblePilotNotice(ensembleStatus.pilot);
+  renderEnsemblePilotResults(test);
+}
+// Test results judged against the registered pass criterion: the one-sided 95%
+// Clopper-Pearson lower bound for sensitivity must reach 95%, with the planned
+// number of eligible records in the reference set.
+function renderEnsemblePilotResults(test){
+  const panel=$('ensemble-pilot-results');
+  const assessed=!!test&&ensemblePilotAssessed(test),referenced=!!test&&ensembleReferenceComplete(test);
+  const report=ensembleTestReport(test);
+  panel.hidden=!test||!assessed&&!referenced;
+  if(panel.hidden){panel.innerHTML='';return;}
+  if(!report){
+    panel.innerHTML='<p class="hint">'+(assessed?'Upload the human screening results to calculate the test results.':
+      'Human screening results saved. Run pilot screening to calculate the test results.')+'</p>';
+    return;
+  }
+  const incomplete=report.eligible<test.eligibleTarget;
+  const verdict=report.passed?'Passed. Main screening is open.':incomplete?
+    'Not yet assessable. The reference set has '+report.eligible+' eligible records; '+test.eligibleTarget+' are required.':
+    'Not passed. The one-sided 95% lower bound for sensitivity is below 95%.';
+  const ci=report.ci?' (95% CI '+ensemblePercent(report.ci[0])+'–'+ensemblePercent(report.ci[1])+')':'';
+  const metrics=[
+    ['Sensitivity'+ci,ensemblePercent(report.sensitivity)],
+    ['One-sided 95% lower bound (pass ≥ 95%)',ensemblePercent(report.lower)],
+    ['Eligible records missed',report.missed.length+' / '+report.eligible],
+    ['Workload saved vs double screening',ensemblePercent(report.workloadSaved)]
+  ];
+  let content='<p class="verdict '+(report.passed?'pass':'fail')+'">'+esc(verdict)+'</p>'+
+    '<div class="source-summary">'+metrics.map(([name,value])=>'<div><strong>'+value+'</strong><span title="'+esc(name)+'">'+esc(name)+'</span></div>').join('')+'</div>';
+  if(report.missed.length){
+    content+='<details><summary>Missed eligible records ('+report.missed.length+')</summary><ul>'+report.missed.map(record=>
+      '<li>'+esc(record.title||record.id)+' · GPT/DeepSeek/JEV: '+esc(record.combo)+'</li>').join('')+'</ul></details>';
+  }
+  content+='<div class="toolbar">'+
+    (incomplete?ensembleButton('append','Randomly draw more records',!!busy):'')+
+    ensembleButton('report','Download validation report',!!busy)+
+    (report.replay.n<report.replay.planned?ensembleButton('repeat',report.replay.n?'Resume stability check':'Run stability check (10%)',!!busy):'')+'</div>';
+  panel.innerHTML=content;
 }
 function ensembleMainQueue(main,audit){
   if(!main)return [];
