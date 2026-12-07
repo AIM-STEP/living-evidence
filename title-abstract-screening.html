@@ -111,7 +111,7 @@ p{margin:8px 0}
 .badge.no{background:#f0f3fe;color:var(--red)}
 .badge.error{background:#f0f3fe;color:var(--red)}
 .audit{border-top:1px solid var(--line);padding-top:11px;margin-top:12px}
-.pilot-results{margin-top:12px}.pilot-results .verdict{margin:0 0 8px;font-weight:700}.pilot-results .verdict.pass{color:var(--green)}.pilot-results .verdict.fail{color:var(--red)}.pilot-results .toolbar{margin-top:8px}.pilot-results details{margin-top:8px;font-size:12px}
+.pilot-results{margin-top:12px}.pilot-results .verdict{margin:0 0 8px;font-weight:700}.pilot-results .verdict.pass{color:var(--green)}.pilot-results .verdict.fail{color:var(--red)}.pilot-results .toolbar{margin-top:8px}.pilot-results details{margin-top:8px;font-size:12px}.pilot-results .pilot-steps{list-style:none;padding-left:0}.pilot-results .pilot-steps .pass{color:var(--green)}
 #ensemble-size-form{border-top:0;padding-top:0;margin-top:0}
 .evidence-list{margin:8px 0;padding-left:19px}
 .evidence-list li{margin:5px 0}
@@ -2906,11 +2906,15 @@ function renderEnsemblePilotResults(test){
   const panel=$('ensemble-pilot-results');
   const assessed=!!test&&ensemblePilotAssessed(test),referenced=!!test&&ensembleReferenceComplete(test);
   const report=ensembleTestReport(test);
-  panel.hidden=!test||!assessed&&!referenced;
-  if(panel.hidden){panel.innerHTML='';return;}
+  panel.hidden=!test;
+  if(!test){panel.innerHTML='';return;}
+  const done=test.ids.filter(id=>test.results[id]).length,gold=test.ids.filter(id=>test.gold[id]).length;
+  const step=(ok,label,detail)=>'<li class="'+(ok?'pass':'')+'">'+(ok?'✓ ':'○ ')+esc(label)+' · '+esc(detail)+'</li>';
+  const heading='<h3 class="sub-head">Test-set results</h3><ul class="pilot-steps">'+
+    step(assessed,'Pilot screening',done.toLocaleString()+' / '+test.ids.length.toLocaleString()+' records')+
+    step(referenced,'Human screening results (gold standard)',referenced?'uploaded':gold.toLocaleString()+' / '+test.ids.length.toLocaleString()+' records')+'</ul>';
   if(!report){
-    panel.innerHTML='<p class="hint">'+(assessed?'Upload the human screening results to calculate the test results.':
-      'Human screening results saved. Run pilot screening to calculate the test results.')+'</p>';
+    panel.innerHTML=heading+'<p class="hint">The test result appears when both steps are complete.</p>';
     return;
   }
   const incomplete=report.eligible<test.eligibleTarget;
@@ -2924,7 +2928,7 @@ function renderEnsemblePilotResults(test){
     ['Eligible records missed',report.missed.length+' / '+report.eligible],
     ['Workload saved vs double screening',ensemblePercent(report.workloadSaved)]
   ];
-  let content='<p class="verdict '+(report.passed?'pass':'fail')+'">'+esc(verdict)+'</p>'+
+  let content=heading+'<p class="verdict '+(report.passed?'pass':'fail')+'">'+esc(verdict)+'</p>'+
     '<div class="source-summary">'+metrics.map(([name,value])=>'<div><strong>'+value+'</strong><span title="'+esc(name)+'">'+esc(name)+'</span></div>').join('')+'</div>';
   if(report.missed.length){
     content+='<details><summary>Missed eligible records ('+report.missed.length+')</summary><ul>'+report.missed.map(record=>
