@@ -87,6 +87,9 @@ for(const [suffix,value] of Object.entries({'reviewer-a':'A','reviewer-b':'B','s
 (async()=>{
   const calculator=el('ensemble-size-form'),answer=el('ensemble-size-result'),link=el('ensemble-test-download');
   assert.match(html,/<h3 class="sub-head">Test set<\/h3>\s*<p id="ensemble-size-formula">/);
+  assert(!html.includes('Calculate and draw'));
+  const form=html.match(/<form[^>]+id="ensemble-size-form"[\s\S]*?<\/form>/)[0];
+  assert.equal([...form.matchAll(/type="submit"/g)].length,1);
   assert.equal(calculator.hidden,false);
   assert.equal(link.hidden,true);
   w.allowDrawing(false);

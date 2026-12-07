@@ -289,7 +289,6 @@ th{background:#f4f4f4}
     <label>Estimated eligible proportion (%) <input class="input compact" id="ensemble-size-prevalence" type="number" min="0.01" max="100" step="0.01" required></label>
     <label>Eligible records required <select class="select" id="ensemble-size-target"><option value="93">93 · allows one miss</option><option value="59">59 · allows zero misses</option></select></label>
     <button class="btn small primary" type="submit" id="ensemble-calculate">Calculate</button>
-    <button class="btn small" type="submit" id="ensemble-draw-fresh" value="fresh" hidden>Calculate and draw a fresh test set</button>
   </div>
   <label>Development-set record numbers <input class="input" id="ensemble-development" placeholder="e.g. 1, 4, 10–20"></label>
   <details><summary>Reviewers and training cutoff years (optional)</summary><div class="pilot-controls">
@@ -2891,6 +2890,7 @@ function renderEnsemblePilot(){
         (busy==='ensemble-pilot'?ensembleButton('stop','Stop'):'')+
         ensembleButton('report','Download validation report',locked);
     }
+    content+=ensembleButton('fresh','Draw a fresh test set',locked);
   }
   panel.innerHTML=content;
   $('ensemble-pilot-status').textContent=ensembleStatus.pilot;
@@ -2935,8 +2935,6 @@ function renderEnsembleMain(){
 function renderEnsemble(){
   if(!$('ensemble-pilot'))return;
   const active=ensembleActive(),test=active&&ensembleCurrent()?ensembleState().test:null;
-  $('ensemble-draw-fresh').hidden=!test;
-  $('ensemble-draw-fresh').disabled=!!busy||!readySource();
   $('ensemble-calculate').disabled=!!busy;
   const drawn=$('ensemble-size-drawn');
   drawn.hidden=!test;
@@ -3010,6 +3008,7 @@ async function registerEnsemble(){
     reviewers,development,eligibleTarget,prevalence,cutoffs,planned,seed,pool,ids:pool.slice(0,planned),votes:{a:{},b:{}},
     gold:{},results:{},replay:{},replayIds:null};
   await ensembleCommit(()=>{workspace.ensemble={test,archives,main:null};},()=>{workspace.ensemble=previous;});
+  $('ensemble-size-result').textContent=ensembleCalculation(eligibleTarget,prevalencePercent,planned);
   ensembleStatus.pilot=test.ids.length<planned?'All available records were drawn. The pool is smaller than the calculated test set.':'Test set ready to download for independent screening.';
   render();
 }
@@ -3139,6 +3138,9 @@ async function ensembleAction(action,id){
   const state=ensembleState(),test=state?.test,main=state?.main;
   if(action==='switch'){
     await ensembleCommit(()=>{workspace.ensemble={test:null,main:null,archives:[]};},()=>{delete workspace.ensemble;});
+  }else if(action==='fresh'){
+    await registerEnsemble();
+    return;
   }else if(action==='append'){
     if(!ensembleCurrent()||!ensembleReferenceComplete(test))return;
     const available=test.pool.slice(test.ids.length),eligible=ensembleReferenceEligible(test);
@@ -3184,6 +3186,9 @@ async function ensembleAction(action,id){
   render();
 }
 
+function ensembleCalculation(target,prevalence,planned){
+  return '⌈'+target.toLocaleString()+' ÷ ('+prevalence.toLocaleString()+' ÷ 100)⌉ = '+planned.toLocaleString()+' records.';
+}
 function bindEnsemble(){
   if(!ensembleMethod||!$('ensemble-pilot'))return;
   const sizeForm=$('ensemble-size-form'),sizeResult=$('ensemble-size-result');
@@ -3193,7 +3198,6 @@ function bindEnsemble(){
     event.preventDefault();
     if(busy||ensembleSaving)return;
     const current=ensembleCurrent()?ensembleState().test:null;
-    const drawFresh=event.submitter?.value==='fresh';
     const totalText=$('ensemble-size-total').value;
     let total=totalText?Number(totalText):null;
     const target=Number($('ensemble-size-target').value),prevalence=Number($('ensemble-size-prevalence').value);
@@ -3204,14 +3208,14 @@ function bindEnsemble(){
     }
     if(total===null&&source.records.length){
       try{
-        total=current&&!drawFresh?current.pool.length:
+        total=current?current.pool.length:
           ensemblePool(ensembleDevelopment($('ensemble-development').value),ensemblePriorTests(ensembleState())).length;
       }catch(error){sizeResult.textContent=error.message;return;}
     }
-    const calculation='⌈'+target.toLocaleString()+' ÷ ('+prevalence.toLocaleString()+' ÷ 100)⌉ = '+planned.toLocaleString()+' records.';
+    const calculation=ensembleCalculation(target,prevalence,planned);
     const shortage=total!==null&&planned>total?' Available pool: '+(planned-total).toLocaleString()+' records short.':'';
     sizeResult.textContent=calculation+shortage;
-    if((current&&!drawFresh)||!ensembleActive()||!readySource())return;
+    if(current||!ensembleActive()||!readySource())return;
     ensembleStatus.pilot='';
     try{await registerEnsemble();}
     catch(error){sizeResult.textContent=calculation+' '+error.message;}
