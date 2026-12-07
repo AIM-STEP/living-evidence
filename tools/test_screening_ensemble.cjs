@@ -81,7 +81,7 @@ w.setup(records,protocol,async (_base,request)=>{
   if(!main)return readings('maybe','maybe','maybe');
   return Number(request.record.title.split(' ').at(-1))>=120?readings('no','no','no'):readings('yes','yes','yes');
 });
-for(const [suffix,value] of Object.entries({'reviewer-a':'A','reviewer-b':'B','size-target':'59','size-prevalence':'100',development:'1-2'})){
+for(const [suffix,value] of Object.entries({'reviewer-a':'A','reviewer-b':'B','size-prevalence':'100',development:'1-2'})){
   el('ensemble-'+suffix).value=value;
 }
 (async()=>{
@@ -90,12 +90,12 @@ for(const [suffix,value] of Object.entries({'reviewer-a':'A','reviewer-b':'B','s
   assert(!html.includes('Calculate and draw'));
   const form=html.match(/<form[^>]+id="ensemble-size-form"[\s\S]*?<\/form>/)[0];
   assert.equal([...form.matchAll(/type="submit"/g)].length,1);
+  assert(!form.includes('ensemble-size-target'));
   assert.equal(calculator.hidden,false);
   assert.equal(link.hidden,true);
   w.allowDrawing(false);
   el('ensemble-size-total').value='3000';
   el('ensemble-size-prevalence').value='5';
-  el('ensemble-size-target').value='93';
   await calculator.handlers.submit({preventDefault(){}});
   assert.equal(answer.textContent,'⌈93 ÷ (5 ÷ 100)⌉ = '+(1860).toLocaleString()+' records.');
   assert.equal(link.hidden,true);
@@ -106,11 +106,11 @@ for(const [suffix,value] of Object.entries({'reviewer-a':'A','reviewer-b':'B','s
   assert.equal(answer.textContent,'');
   assert.equal(requests,0);
   w.allowDrawing(true);
-  el('ensemble-size-target').value='59';
   el('ensemble-size-prevalence').value='100';
   await calculator.handlers.submit({preventDefault(){}});
   const test=w.ensembleState().test;
-  assert.equal(test.ids.length,59);
+  assert.equal(test.eligibleTarget,93);
+  assert.equal(test.ids.length,93);
   assert(!test.ids.includes('r0')&&!test.ids.includes('r1'));
   assert.equal(requests,0,'Drawing does not call the model service');
   assert.equal(test.models,null);
@@ -121,7 +121,7 @@ for(const [suffix,value] of Object.entries({'reviewer-a':'A','reviewer-b':'B','s
   assert.equal(w.ensembleState().test,test,'Recalculating keeps the existing sample');
   const [header,...rows]=csv.trimEnd().split('\r\n');
   assert.match(header,/reviewer_1.*reviewer_2.*gold_standard/);
-  assert.equal(rows.length,59);
+  assert.equal(rows.length,93);
   assert(!csv.includes('model assessments'));
   const fill=(row,decision)=>row.replace(',"","","",',',"Include","Exclude","'+decision+'",');
   const completed=rows.map(row=>fill(row,'Include'));
@@ -131,7 +131,7 @@ for(const [suffix,value] of Object.entries({'reviewer-a':'A','reviewer-b':'B','s
   await w.ensembleAction('validate');
   assert.equal(requests,0,'Model validation waits for the imported gold standard');
   await w.importEnsembleReference([header,...completed].join('\r\n'));
-  assert.equal(Object.keys(test.gold).length,59);
+  assert.equal(Object.keys(test.gold).length,93);
   assert.equal(test.votes.a[test.ids[0]],'yes');
   assert.equal(test.votes.b[test.ids[0]],'no');
   assert.equal(test.gold[test.ids[0]],'yes');
@@ -139,7 +139,7 @@ for(const [suffix,value] of Object.entries({'reviewer-a':'A','reviewer-b':'B','s
   await w.ensembleAction('main');
   assert.equal(requests,0,'Main screening requires a reference and a passing pilot');
   await w.ensembleAction('validate');
-  assert.equal(requests,59);
+  assert.equal(requests,93);
   assert.equal(test.models.jev,models.jev);
   const report=w.ensembleTestReport(test);
   assert.equal(report.workloadSaved,.5);
@@ -147,12 +147,14 @@ for(const [suffix,value] of Object.entries({'reviewer-a':'A','reviewer-b':'B','s
   assert(report.passed);
   const oneMiss=structuredClone(test);
   oneMiss.results[test.ids[0]]=method.assess(readings('no','no','no'),records[0],protocol.criteria);
+  assert.equal(method.report(oneMiss,new Map()).passed,true);
+  oneMiss.results[test.ids[1]]=oneMiss.results[test.ids[0]];
   assert.equal(method.report(oneMiss,new Map()).passed,false);
   main=true;
   await w.ensembleAction('main');
   assert.equal(w.summary().yes,120);
   await w.ensembleAction('repeat');
-  assert.equal(w.ensembleTestReport(test).replay.n,6);
+  assert.equal(w.ensembleTestReport(test).replay.n,10);
   assert(w.ensembleTestReport(test).passed);
   assert.equal(w.summary().no,0,'Pending automatic exclusions cannot be exported');
   assert.equal(w.ensembleAudit().conclusion,'sampling');
