@@ -10,7 +10,7 @@ const calibration=require('../app/screening-calibration.js');
 
 const protocol={prompt:'Synthetic prompt',criteria:[{dimension:'Population'}]};
 const quote='All participants were children.';
-const records=Array.from({length:180},(_,i)=>({uid:'r'+i,title:'Synthetic record '+i,abstract:quote,
+const records=Array.from({length:280},(_,i)=>({uid:'r'+i,title:'Synthetic record '+i,abstract:quote,
   year:'2026',authors:[],dedup:{memberIds:[]}}));
 const models={gpt:'gpt-pinned',deepseek:'deepseek-pinned',jev:'jev-pinned'};
 function readings(a,b,c){
@@ -79,7 +79,7 @@ w.setup(records,protocol,async (_base,request)=>{
   if(request.action==='screening-ensemble-config')return {version:method.version,models};
   requests++;
   if(!main)return readings('maybe','maybe','maybe');
-  return Number(request.record.title.split(' ').at(-1))>=120?readings('no','no','no'):readings('yes','yes','yes');
+  return Number(request.record.title.split(' ').at(-1))>=220?readings('no','no','no'):readings('yes','yes','yes');
 });
 for(const [suffix,value] of Object.entries({'reviewer-a':'A','reviewer-b':'B','size-prevalence':'100',development:'1-2'})){
   el('ensemble-'+suffix).value=value;
@@ -128,19 +128,22 @@ for(const [suffix,value] of Object.entries({'reviewer-a':'A','reviewer-b':'B','s
   await assert.rejects(w.importEnsembleReference([header,...completed.slice(1)].join('\r\n')),/missing/i);
   await assert.rejects(w.importEnsembleReference([header,fill(rows[0],''),...completed.slice(1)].join('\r\n')),/agreed gold-standard decision/);
   assert.equal(Object.keys(test.gold).length,0);
+  assert.match(el('ensemble-pilot').innerHTML,/Run round 1/);
   await w.ensembleAction('validate');
-  assert.equal(requests,0,'Model validation waits for the imported gold standard');
+  assert.equal(requests,93);
+  assert.equal(test.models.jev,models.jev);
+  assert.equal(w.ensembleTestReport(test),null);
+  assert.match(el('ensemble-pilot').innerHTML,/Awaiting gold standard/);
+  assert.doesNotMatch(el('ensemble-pilot').innerHTML,/One-sided 95% lower bound/);
+  await w.ensembleAction('main');
+  assert.equal(requests,93,'Main screening requires a reference and a passing pilot');
   await w.importEnsembleReference([header,...completed].join('\r\n'));
   assert.equal(Object.keys(test.gold).length,93);
   assert.equal(test.votes.a[test.ids[0]],'yes');
   assert.equal(test.votes.b[test.ids[0]],'no');
   assert.equal(test.gold[test.ids[0]],'yes');
-  assert.equal(w.ensembleTestReport(test),null);
-  await w.ensembleAction('main');
-  assert.equal(requests,0,'Main screening requires a reference and a passing pilot');
-  await w.ensembleAction('validate');
-  assert.equal(requests,93);
-  assert.equal(test.models.jev,models.jev);
+  assert.match(el('ensemble-pilot').innerHTML,/One-sided 95% lower bound/);
+  assert.match(el('ensemble-pilot').innerHTML,/Start round 2/);
   const report=w.ensembleTestReport(test);
   assert.equal(report.workloadSaved,.5);
   assert.equal(report.replay.n,0);
@@ -152,7 +155,7 @@ for(const [suffix,value] of Object.entries({'reviewer-a':'A','reviewer-b':'B','s
   assert.equal(method.report(oneMiss,new Map()).passed,false);
   main=true;
   await w.ensembleAction('main');
-  assert.equal(w.summary().yes,120);
+  assert.equal(w.summary().yes,220);
   await w.ensembleAction('repeat');
   assert.equal(w.ensembleTestReport(test).replay.n,10);
   assert(w.ensembleTestReport(test).passed);
@@ -183,11 +186,31 @@ for(const [suffix,value] of Object.entries({'reviewer-a':'A','reviewer-b':'B','s
   }
   assert(w.summary().completed);
   assert.equal(w.selectedExportRecords().length,59);
+  const archivedMain=w.ensembleState().main;
+  await w.ensembleAction('next-round');
+  const second=w.ensembleState().test;
+  assert.equal(second.ids.length,93);
+  assert(second.ids.every(id=>!test.ids.includes(id)));
+  assert.equal(w.ensembleState().archives[0].test,test);
+  assert.equal(w.ensembleState().archives[0].main,archivedMain);
+  assert.match(el('ensemble-pilot').innerHTML,/Run round 2/);
+  await w.ensembleAction('round-0');
+  assert.match(el('ensemble-pilot').innerHTML,/One-sided 95% lower bound/);
+  assert.doesNotMatch(el('ensemble-main').innerHTML,/Start main screening/);
+  await w.ensembleAction('round-1');
+  const [secondHeader,...secondRows]=(await (await fetch(link.href)).text()).trimEnd().split('\r\n');
+  await w.importEnsembleReference([secondHeader,...secondRows.map(row=>fill(row,'Include'))].join('\r\n'));
+  assert.equal(w.ensembleTestReport(second),null);
+  assert.match(el('ensemble-pilot').innerHTML,/Run round 2/);
+  main=false;
+  await w.ensembleAction('validate');
+  assert.match(el('ensemble-pilot').innerHTML,/Start round 3/);
+  assert(w.ensembleTestReport(second).passed);
   w.changeSource();
   assert(!w.ensembleCurrent());
   w.renderEnsemble();
   assert.equal(link.hidden,true);
   assert.equal(link.href,undefined);
   assert.equal(w.selectedExportRecords().length,0);
-  console.log('PASS sample calculator, three-model routing, quotes, exact thresholds, offline test-set draw, export and gold-standard import, sensitivity-only gate, optional repeats, and Main audit failover/export');
+  console.log('PASS sample calculator, three-model routing, quotes, exact thresholds, offline test-set draw, export and gold-standard import, round history, sensitivity gate, optional repeats, and Main audit failover/export');
 })().catch(error=>{console.error(error);process.exitCode=1;});
