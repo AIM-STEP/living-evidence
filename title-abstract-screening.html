@@ -283,7 +283,6 @@ th{background:#f4f4f4}
 <div class="panel-body" id="pilot-body">
 <form class="audit" id="ensemble-size-form" hidden>
   <h3 class="sub-head">Test set</h3>
-  <p id="ensemble-size-formula"><strong>Required test-set records</strong> = ⌈eligible records required ÷ (estimated eligible percentage ÷ 100)⌉</p>
   <div class="pilot-controls">
     <label>Total available records <input class="input compact" id="ensemble-size-total" type="number" min="1" max="9007199254740991" step="1"></label>
     <label>Estimated eligible proportion (%) <input class="input compact" id="ensemble-size-prevalence" type="number" min="0.01" max="100" step="0.01" required></label>
@@ -297,7 +296,7 @@ th{background:#f4f4f4}
     <label>DeepSeek cutoff year <input class="input compact" type="number" min="1800" max="2200" id="ensemble-cutoff-deepseek"></label>
     <label>JEV cutoff year <input class="input compact" type="number" min="1800" max="2200" id="ensemble-cutoff-jev"></label>
   </div></details>
-  <p class="hint">The result is rounded up. Draws use the imported, deduplicated records after removing development records and earlier test sets.</p>
+  <p class="hint">Draws use the imported, deduplicated records after removing development records and earlier test sets.</p>
   <p id="ensemble-size-result" role="status"></p>
   <div class="toolbar">
     <span id="ensemble-size-drawn" hidden></span>
@@ -2942,7 +2941,7 @@ function renderEnsemble(){
   drawn.textContent=test?test.ids.length.toLocaleString()+' randomly drawn':'';
   if(test&&!$('ensemble-size-prevalence').value){
     $('ensemble-size-prevalence').value=String(Math.round(test.prevalence*10000)/100);
-    $('ensemble-size-result').textContent='Required test set: '+test.planned.toLocaleString()+' records.';
+    $('ensemble-size-result').textContent=ensembleSampleSizeText(test.planned);
   }
   renderEnsembleDownload(test);
   $('ensemble-reference-import').hidden=!test||ensembleReferenceComplete(test);
@@ -3008,7 +3007,7 @@ async function registerEnsemble(){
     reviewers,development,eligibleTarget,prevalence,cutoffs,planned,seed,pool,ids:pool.slice(0,planned),votes:{a:{},b:{}},
     gold:{},results:{},replay:{},replayIds:null};
   await ensembleCommit(()=>{workspace.ensemble={test,archives,main:null};},()=>{workspace.ensemble=previous;});
-  $('ensemble-size-result').textContent=ensembleCalculation(eligibleTarget,prevalencePercent,planned);
+  $('ensemble-size-result').textContent=ensembleSampleSizeText(planned);
   ensembleStatus.pilot=test.ids.length<planned?'All available records were drawn. The pool is smaller than the calculated test set.':'Test set ready to download for independent screening.';
   render();
 }
@@ -3186,8 +3185,8 @@ async function ensembleAction(action,id){
   render();
 }
 
-function ensembleCalculation(target,prevalence,planned){
-  return '⌈'+target.toLocaleString()+' ÷ ('+prevalence.toLocaleString()+' ÷ 100)⌉ = '+planned.toLocaleString()+' records.';
+function ensembleSampleSizeText(planned){
+  return 'Required test set: '+planned.toLocaleString()+' records.';
 }
 function bindEnsemble(){
   if(!ensembleMethod||!$('ensemble-pilot'))return;
@@ -3212,13 +3211,13 @@ function bindEnsemble(){
           ensemblePool(ensembleDevelopment($('ensemble-development').value),ensemblePriorTests(ensembleState())).length;
       }catch(error){sizeResult.textContent=error.message;return;}
     }
-    const calculation=ensembleCalculation(target,prevalence,planned);
+    const result=ensembleSampleSizeText(planned);
     const shortage=total!==null&&planned>total?' Available pool: '+(planned-total).toLocaleString()+' records short.':'';
-    sizeResult.textContent=calculation+shortage;
+    sizeResult.textContent=result+shortage;
     if(current||!ensembleActive()||!readySource())return;
     ensembleStatus.pilot='';
     try{await registerEnsemble();}
-    catch(error){sizeResult.textContent=calculation+' '+error.message;}
+    catch(error){sizeResult.textContent=result+' '+error.message;}
   });
   const referenceFile=$('ensemble-reference-file');
   $('ensemble-reference-import').addEventListener('click',()=>referenceFile.click());

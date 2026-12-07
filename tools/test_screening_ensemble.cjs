@@ -86,7 +86,7 @@ for(const [suffix,value] of Object.entries({'reviewer-a':'A','reviewer-b':'B','s
 }
 (async()=>{
   const calculator=el('ensemble-size-form'),answer=el('ensemble-size-result'),link=el('ensemble-test-download');
-  assert.match(html,/<h3 class="sub-head">Test set<\/h3>\s*<p id="ensemble-size-formula">/);
+  assert(!html.includes('ensemble-size-formula'));
   assert(!html.includes('Calculate and draw'));
   const form=html.match(/<form[^>]+id="ensemble-size-form"[\s\S]*?<\/form>/)[0];
   assert.equal([...form.matchAll(/type="submit"/g)].length,1);
@@ -97,7 +97,7 @@ for(const [suffix,value] of Object.entries({'reviewer-a':'A','reviewer-b':'B','s
   el('ensemble-size-total').value='3000';
   el('ensemble-size-prevalence').value='5';
   await calculator.handlers.submit({preventDefault(){}});
-  assert.equal(answer.textContent,'⌈93 ÷ (5 ÷ 100)⌉ = '+(1860).toLocaleString()+' records.');
+  assert.equal(answer.textContent,'Required test set: '+(1860).toLocaleString()+' records.');
   assert.equal(link.hidden,true);
   el('ensemble-size-total').value='1000';
   await calculator.handlers.submit({preventDefault(){}});
