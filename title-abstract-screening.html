@@ -281,6 +281,17 @@ th{background:#f4f4f4}
 <section class="panel">
 <div class="panel-head pilot-panel-head"><div class="pilot-heading"><div class="pilot-title-actions"><h2 data-ui-localize>Pilot screening</h2><button class="pilot-help-button" id="pilot-help-button" type="button" aria-label="How pilot screening works" aria-describedby="pilot-help-tooltip"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v5"/><circle class="pilot-help-dot" cx="10" cy="6" r=".8"/></svg></button></div><div class="toolbar pilot-criteria-actions" id="pilot-criteria-actions"><button class="btn small pilot-criteria-button" id="open-criteria" type="button" aria-haspopup="dialog" aria-controls="criteria-dialog" data-ui-localize><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5h10v15H5V5h4m0-2h6v4H9zM8 11l1 1 2-2m2 1h3M8 16l1 1 2-2m2 1h3"/></svg>Eligibility criteria</button><button class="btn small pilot-criteria-button" id="open-screening-criteria" type="button" aria-haspopup="dialog" aria-controls="screening-stages-dialog" data-ui-localize><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16M8 3v4M16 10v4M10 17v4"/></svg>Screening criteria</button><button class="btn small pilot-criteria-button" id="open-screening-prompt" type="button" aria-haspopup="dialog" aria-controls="screening-prompt-dialog" data-ui-localize><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H5v18h14V8l-5-5Zm0 0v5h5M8 12l2 2-2 2m4 0h4"/></svg>Screening prompt</button></div></div><div class="toolbar"><button class="btn small gate" id="approve-pilot" type="button" aria-pressed="false" disabled title="Available after at least one completed pilot round" data-ui-localize>Approve pilot</button><button class="btn small clear-action" id="clear-pilot" type="button" aria-label="Clear pilot screening" data-ui-localize><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V4h6v2M5 6l1 14h12l1-14M10 10v6M14 10v6"/></svg>Clear</button><button class="collapse-toggle" type="button" id="toggle-pilot" aria-expanded="true" aria-controls="pilot-body" title="Collapse Pilot screening"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.4 15.4 12 10.8l4.6 4.6L18 14l-6-6-6 6z"/></svg><span class="sr-only" data-ui-localize>Collapse Pilot screening</span></button></div></div>
 <div class="panel-body" id="pilot-body">
+<button class="btn small" type="button" id="ensemble-size-toggle" aria-expanded="false" aria-controls="ensemble-size-form" hidden>Calculate test-set size</button>
+<form class="audit" id="ensemble-size-form" hidden>
+  <div class="pilot-controls">
+    <label>Total available records <input class="input compact" id="ensemble-size-total" type="number" min="1" max="9007199254740991" step="1" required></label>
+    <label>Estimated eligible proportion (%) <input class="input compact" id="ensemble-size-prevalence" type="number" min="0.01" max="100" step="0.01" required></label>
+    <label>Eligible records required <select class="select" id="ensemble-size-target"><option value="93">93 · allows one miss</option><option value="59">59 · allows zero misses</option></select></label>
+    <button class="btn small" type="submit">Calculate</button>
+  </div>
+  <p class="hint">Use the number of deduplicated records available for testing after removing the development set and any previous test sets.</p>
+  <output id="ensemble-size-result" for="ensemble-size-total ensemble-size-prevalence ensemble-size-target" role="status"></output>
+</form>
 <div id="ensemble-pilot-content" hidden><div id="ensemble-pilot"></div><p class="hint" id="ensemble-pilot-status" role="status"></p></div>
 <button class="btn small" type="button" id="ensemble-switch" hidden>Start three-model validation</button>
 <div id="legacy-pilot">
@@ -378,7 +389,7 @@ th{background:#f4f4f4}
 <script src="app/extraction-results.js?v=20261116-study-links"></script>
 <script src="app/screening-dedup-export.js?v=duplicates-five-columns-v2"></script>
 <script src="app/screening-dedup.js?v=report-dedup-v3"></script>
-<script src="app/screening-ensemble.js?v=2"></script>
+<script src="app/screening-ensemble.js?v=3"></script>
 <script src="app/screening-stages.js?v=framework-editor-v3"></script>
 <script src="app/screening-criteria-suggestions.js?v=1"></script>
 <script src="app/screening-calibration.js?v=20261116-feedback-prompt-v2"></script>
@@ -2970,13 +2981,16 @@ async function registerEnsemble(){
   const reviewers={a:$('ensemble-reviewer-a').value.trim(),b:$('ensemble-reviewer-b').value.trim()};
   if(!reviewers.a||!reviewers.b||reviewers.a.toLowerCase()===reviewers.b.toLowerCase())throw new Error('Enter two distinct reviewer names.');
   const development=ensembleDevelopment($('ensemble-development').value);
-  const eligibleTarget=Number($('ensemble-eligible').value),prevalence=Number($('ensemble-prevalence').value)/100;
+  const eligibleTarget=Number($('ensemble-eligible').value),prevalencePercent=Number($('ensemble-prevalence').value);
+  const planned=ensembleMethod.plannedTestSize(eligibleTarget,prevalencePercent);
+  if(!planned)throw new Error('Enter a valid estimated eligible proportion.');
+  const prevalence=prevalencePercent/100;
   const cutoffs=Object.fromEntries(ensembleMethod.roles.map(role=>[role,Number($('ensemble-cutoff-'+role).value)||null]));
   const archives=[...(previous?.archives||[]),...(previous?.test?[{test:previous.test,main:previous.main}]:[])];
   const used=new Set([...development,...archives.flatMap(a=>[...a.test.ids,...a.test.development])]);
   const seed=ensembleSeed(),pool=ensembleMethod.shuffle(source.records.map(r=>r.uid).filter(id=>!used.has(id)),seed);
   if(pool.length<eligibleTarget)throw new Error('The remaining random-sample pool is smaller than the required eligible count.');
-  const planned=Math.ceil(eligibleTarget/prevalence),sourceSig=source.sourceSig;
+  const sourceSig=source.sourceSig;
   busy='ensemble-register';controller=new AbortController();render();
   try{
     const base=await findTypesafeBackend(controller.signal);
@@ -3068,7 +3082,7 @@ async function ensembleAction(action,id){
     const available=test.pool.slice(test.ids.length),eligible=ensembleReferenceEligible(test);
     if(eligible>=test.eligibleTarget)return;
     if(available.length<test.eligibleTarget-eligible)throw new Error('The remaining pool cannot supply enough eligible records for this test.');
-    const next=available.slice(0,Math.ceil((test.eligibleTarget-eligible)/test.prevalence));
+    const next=available.slice(0,ensembleMethod.plannedTestSize(test.eligibleTarget-eligible,test.prevalence*100));
     await ensembleCommit(()=>{test.ids.push(...next);},()=>{test.ids.splice(-next.length);});
   }else if(action==='validate'||action==='main'||action==='repeat'){await ensembleRun(action);return;}
   else if(action==='report'||action==='main-report'){
@@ -3118,6 +3132,33 @@ async function ensembleAction(action,id){
 
 function bindEnsemble(){
   if(!ensembleMethod||!$('ensemble-pilot'))return;
+  const sizeToggle=$('ensemble-size-toggle'),sizeForm=$('ensemble-size-form'),sizeResult=$('ensemble-size-result');
+  sizeToggle.hidden=false;
+  sizeToggle.addEventListener('click',()=>{
+    const opening=sizeForm.hidden;
+    sizeForm.hidden=!opening;
+    sizeToggle.setAttribute('aria-expanded',String(opening));
+    if(!opening)return;
+    const test=ensembleState()?.test;
+    const prevalence=$('ensemble-size-prevalence');
+    if(!prevalence.value){
+      prevalence.value=$('ensemble-prevalence')?.value||(test?String(Math.round(test.prevalence*10000)/100):'');
+      $('ensemble-size-target').value=$('ensemble-eligible')?.value||String(test?.eligibleTarget||93);
+    }
+    $('ensemble-size-total').focus();
+  });
+  sizeForm.addEventListener('input',()=>{sizeResult.textContent='';});
+  sizeForm.addEventListener('submit',event=>{
+    event.preventDefault();
+    const total=Number($('ensemble-size-total').value);
+    const planned=ensembleMethod.plannedTestSize(Number($('ensemble-size-target').value),Number($('ensemble-size-prevalence').value));
+    if(!Number.isSafeInteger(total)||total<1||!planned){
+      sizeResult.textContent='Enter a total record count and an eligible proportion from 0.01% to 100%.';
+      return;
+    }
+    const recommendation='Recommended test set: '+planned.toLocaleString()+' records.';
+    sizeResult.textContent=planned>total?recommendation+' The available pool is '+(planned-total).toLocaleString()+' records short.':recommendation;
+  });
   for(const stage of ['pilot','full']){
     $('ensemble-'+stage+'-content').addEventListener('click',async event=>{
       const button=event.target.closest('[data-ensemble]');

@@ -69,6 +69,10 @@
     }
     return (lo+hi)/2;
   }
+  function plannedTestSize(eligibleTarget,prevalencePercent){
+    if(!Number.isSafeInteger(eligibleTarget)||eligibleTarget<1||!(prevalencePercent>=.01&&prevalencePercent<=100))return null;
+    return Math.ceil(eligibleTarget*10000/Math.round(prevalencePercent*100));
+  }
   function recallAudit(N,R){
     const minimum=Math.floor(R/19)+1;
     let p=minimum>N?0:1,required=0;
@@ -158,7 +162,7 @@
       passed:ids.length===test.ids.length&&lower!==null&&lower>=.95};
   }
 
-  const api={version,roles,decisions,assess,shuffle,exactLower,recallAudit,auditProbability,report};
+  const api={version,roles,decisions,assess,shuffle,exactLower,plannedTestSize,recallAudit,auditProbability,report};
   if(typeof module==='object'&&module.exports)module.exports=api;
   else root.AimstepScreeningEnsemble=api;
 })(globalThis);

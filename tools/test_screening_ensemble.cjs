@@ -30,6 +30,10 @@ for(const modify of [r=>{r.jev.independent='maybe';},r=>{r.jev.checks.deepseek='
   assert.equal(method.assess(r,records[0],protocol.criteria).route,'human');
 }
 assert.equal(method.assess(readings('no','no','no'),{title:quote,abstract:''},protocol.criteria).route,'human');
+assert.equal(method.plannedTestSize(93,5),1860);
+assert.equal(method.plannedTestSize(93,2),4650);
+assert.equal(method.plannedTestSize(59,3),1967);
+assert.equal(method.plannedTestSize(93,0),null);
 assert(method.exactLower(59,59)>=.95&&method.exactLower(58,58)<.95);
 assert(method.exactLower(92,93)>=.95&&method.exactLower(91,92)<.95);
 const example=method.recallAudit(1000,100);
@@ -41,8 +45,9 @@ assert(method.recallAudit(40,10).manual);
 const html=fs.readFileSync(path.join(__dirname,'../title-abstract-screening.html'),'utf8');
 const elements=new Map();
 function el(id){
-  if(!elements.has(id))elements.set(id,{value:'',innerHTML:'',textContent:'',hidden:false,dataset:{},style:{},
-    setAttribute(){},classList:{toggle(){}},closest(){return this},addEventListener(){},querySelector(selector){
+  if(!elements.has(id))elements.set(id,{value:'',innerHTML:'',textContent:'',hidden:id==='ensemble-size-form',dataset:{},style:{},handlers:{},attributes:{},
+    setAttribute(key,value){this.attributes[key]=value;},classList:{toggle(){}},closest(){return this},focus(){this.focused=true;},
+    addEventListener(type,handler){this.handlers[type]=handler;},querySelector(selector){
       if(selector==='.sr-only')return {};
       if(selector==='form'&&this.innerHTML.includes('<form'))return {};
       if(selector==='button[type="submit"]')return {};
@@ -79,6 +84,23 @@ for(const [suffix,value] of Object.entries({'reviewer-a':'A','reviewer-b':'B',el
   el('ensemble-'+suffix).value=value;
 }
 (async()=>{
+  const toggle=el('ensemble-size-toggle'),calculator=el('ensemble-size-form'),answer=el('ensemble-size-result');
+  assert.equal(calculator.hidden,true);
+  toggle.handlers.click();
+  assert.equal(calculator.hidden,false);
+  assert.equal(toggle.attributes['aria-expanded'],'true');
+  assert(el('ensemble-size-total').focused);
+  el('ensemble-size-total').value='3000';
+  el('ensemble-size-prevalence').value='5';
+  el('ensemble-size-target').value='93';
+  calculator.handlers.submit({preventDefault(){}});
+  assert.equal(answer.textContent,'Recommended test set: '+(1860).toLocaleString()+' records.');
+  el('ensemble-size-total').value='1000';
+  calculator.handlers.submit({preventDefault(){}});
+  assert.match(answer.textContent,/860 records short/);
+  calculator.handlers.input();
+  assert.equal(answer.textContent,'');
+  assert.equal(requests,0);
   await w.registerEnsemble();
   const test=w.ensembleState().test;
   assert.equal(test.ids.length,59);
@@ -143,5 +165,5 @@ for(const [suffix,value] of Object.entries({'reviewer-a':'A','reviewer-b':'B',el
   w.changeSource();
   assert(!w.ensembleCurrent());
   assert.equal(w.selectedExportRecords().length,0);
-  console.log('PASS three-model routing, quotes, exact thresholds, model-first pilot with blinded reference, sensitivity-only gate, optional repeats, and Main audit failover/export');
+  console.log('PASS sample calculator, three-model routing, quotes, exact thresholds, model-first pilot with blinded reference, sensitivity-only gate, optional repeats, and Main audit failover/export');
 })().catch(error=>{console.error(error);process.exitCode=1;});
