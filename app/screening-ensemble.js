@@ -69,6 +69,47 @@
     }
     return (lo+hi)/2;
   }
+  // Finite-population versions. The pilot result applies only to this library, which holds about E
+  // eligible records; misses in a random test set then follow a hypergeometric distribution.
+  function logChoose(a,b){
+    let sum=0;
+    for(let i=0;i<b;i++)sum+=Math.log(a-i)-Math.log(i+1);
+    return sum;
+  }
+  // P(X <= misses) when n eligible records are drawn from E, of which D would be missed.
+  function hyperLowerTail(misses,n,E,D){
+    const lowest=Math.max(0,n-(E-D)),highest=Math.min(n,D);
+    if(misses<lowest)return 0;
+    let pmf=Math.exp(logChoose(D,lowest)+logChoose(E-D,n-lowest)-logChoose(E,n)),sum=0;
+    for(let k=lowest;k<=Math.min(misses,highest);k++){
+      sum+=pmf;
+      pmf*=(D-k)*(n-k)/((k+1)*(E-D-n+k+1));
+    }
+    return Math.min(1,sum);
+  }
+  // One-sided lower confidence bound for sensitivity across the E eligible records in the library.
+  function finiteLower(successes,n,E,alpha=.05){
+    if(!n)return null;
+    if(!Number.isFinite(E))return exactLower(successes,n,alpha);
+    E=Math.max(E,n);
+    const misses=n-successes;
+    let lo=misses,hi=E-successes;
+    while(lo<hi){
+      const D=Math.ceil((lo+hi)/2);
+      if(hyperLowerTail(misses,n,E,D)>alpha)lo=D;
+      else hi=D-1;
+    }
+    return 1-lo/E;
+  }
+  // Fewest eligible test records that, with `misses` allowed, show sensitivity >= se0 in a library
+  // holding E eligible records. Without a finite E this is the binomial size (59 for no misses).
+  function finiteEligibleTarget(E,misses=0,se0=.95,alpha=.05){
+    const finite=Number.isFinite(E)&&E>0;
+    for(let n=misses+1;n<=(finite?E:100000);n++){
+      if((finite?finiteLower(n-misses,n,E,alpha):exactLower(n-misses,n,alpha))>=se0)return n;
+    }
+    return finite?E:null;
+  }
   function plannedTestSize(eligibleTarget,prevalencePercent){
     if(!Number.isSafeInteger(eligibleTarget)||eligibleTarget<1||!(prevalencePercent>=.01&&prevalencePercent<=100))return null;
     return Math.ceil(eligibleTarget*10000/Math.round(prevalencePercent*100));
@@ -155,14 +196,16 @@
     for(const [role,cutoff] of Object.entries(test.cutoffs||{})){
       if(cutoff)postCutoff[role]=basic(ids.filter(id=>Number(records.get(id)?.year)>cutoff),test);
     }
-    const lower=exactLower(tp,n),ci=n?[exactLower(tp,n,.025),1-exactLower(fn,n,.025)]:null;
-    return {...metrics,lower,ci,lossCI:ci?[1-ci[1],1-ci[0]]:null,eligible:n,missed,models,cells,confidence,years,postCutoff,ranges,
+    // With a recorded library size, judge sensitivity across the library's estimated eligible records.
+    const libraryEligible=test.libraryTotal&&ids.length?Math.max(n,Math.round(n*test.libraryTotal/ids.length)):null;
+    const lower=libraryEligible?finiteLower(tp,n,libraryEligible):exactLower(tp,n),ci=n?[exactLower(tp,n,.025),1-exactLower(fn,n,.025)]:null;
+    return {...metrics,lower,libraryEligible,ci,lossCI:ci?[1-ci[1],1-ci[0]]:null,eligible:n,missed,models,cells,confidence,years,postCutoff,ranges,
       failedQuotes,quoteFailureShare:ratio(failedQuotes,quoteAssessments),invalidRecords,invalidShare:ratio(invalidRecords,ids.length),
       replay:{n:Object.keys(test.replay).length,planned:Math.ceil(test.ids.length*.1),disagreements},
       passed:ids.length===test.ids.length&&lower!==null&&lower>=.95};
   }
 
-  const api={version,roles,decisions,assess,shuffle,exactLower,plannedTestSize,recallAudit,auditProbability,report};
+  const api={version,roles,decisions,assess,shuffle,exactLower,finiteLower,finiteEligibleTarget,plannedTestSize,recallAudit,auditProbability,report};
   if(typeof module==='object'&&module.exports)module.exports=api;
   else root.AimstepScreeningEnsemble=api;
 })(globalThis);

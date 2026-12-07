@@ -398,7 +398,7 @@ th{background:#f4f4f4}
 <script src="app/extraction-results.js?v=20261116-study-links"></script>
 <script src="app/screening-dedup-export.js?v=duplicates-five-columns-v2"></script>
 <script src="app/screening-dedup.js?v=report-dedup-v3"></script>
-<script src="app/screening-ensemble.js?v=3"></script>
+<script src="app/screening-ensemble.js?v=4"></script>
 <script src="app/screening-stages.js?v=framework-editor-v3"></script>
 <script src="app/screening-criteria-suggestions.js?v=1"></script>
 <script src="app/screening-calibration.js?v=20261116-feedback-prompt-v2"></script>
@@ -2726,8 +2726,13 @@ async function init(){
 }
 const ensembleMethod=globalThis.AimstepScreeningEnsemble;
 // The smallest eligible sample that permits one miss at the 95% exact sensitivity threshold.
-// 59 eligible records with no misses shows sensitivity >= 95% (one-sided exact alpha 0.05; protocol section 4.2).
+// In a very large library, 59 eligible records with no misses show sensitivity >= 95% (one-sided exact
+// alpha 0.05; protocol section 4.2). Smaller libraries need fewer: see ensembleEligibleTarget.
 const PILOT_ELIGIBLE_TARGET=59;
+// The library holds about total x proportion eligible records; the hypergeometric target allows no misses.
+function ensembleEligibleTarget(total,prevalence){
+  return ensembleMethod.finiteEligibleTarget(Math.max(1,Math.round(total*prevalence)));
+}
 // The estimated eligible proportion is a hidden setting (#ensemble-size-prevalence, 8%): the median
 // title/abstract inclusion rate in systematic reviews reported by Gates et al., Syst Rev 2020;9:272.
 const ensembleStatus={pilot:'',full:''};
@@ -3021,7 +3026,8 @@ async function registerEnsemble(){
   if(busy||ensembleSaving||!ensembleCanDraw())return;
   const previous=ensembleState(),protocol=ensembleProtocol(),criteria=ensembleCriteria();
   const reviewers={a:'Reviewer 1',b:'Reviewer 2'},development=[];
-  const eligibleTarget=PILOT_ELIGIBLE_TARGET,prevalencePercent=Number($('ensemble-size-prevalence').value);
+  const prevalencePercent=Number($('ensemble-size-prevalence').value),libraryTotal=source.records.length;
+  const eligibleTarget=ensembleEligibleTarget(libraryTotal,prevalencePercent/100);
   const planned=ensembleMethod.plannedTestSize(eligibleTarget,prevalencePercent);
   if(!planned)throw new Error('Enter a valid estimated eligible proportion.');
   const prevalence=prevalencePercent/100;
@@ -3031,7 +3037,7 @@ async function registerEnsemble(){
   if(!pool.length)throw new Error('No unused records are available for this test set.');
   const test={at:now(),sourceSig:source.sourceSig,protocolSig:protocol?fingerprint(protocol):null,protocol,
     referenceCriteriaSig:criteria?fingerprint(criteria):null,version:ensembleMethod.version,models:null,
-    reviewers,development,eligibleTarget,prevalence,cutoffs,planned,seed,pool,ids:pool.slice(0,planned),votes:{a:{},b:{}},
+    reviewers,development,eligibleTarget,libraryTotal,prevalence,cutoffs,planned,seed,pool,ids:pool.slice(0,planned),votes:{a:{},b:{}},
     gold:{},results:{},replay:{},replayIds:null};
   await ensembleCommit(()=>{workspace.ensemble={test,archives,main:null};},()=>{workspace.ensemble=previous;});
   $('ensemble-size-result').textContent=ensembleSampleSizeText(planned,pool.length,prevalence,eligibleTarget);
@@ -3331,13 +3337,9 @@ async function ensembleAction(action,id){
   render();
 }
 
-// A test set can never exceed the pool. When it would, every available record is
-// drawn and the expected number of eligible records shows the design cannot be met.
-function ensembleSampleSizeText(planned,total=null,prevalence=null,target=PILOT_ELIGIBLE_TARGET){
-  if(total!==null&&prevalence&&planned>total){
-    return 'Test set: all '+total.toLocaleString()+' available records. At '+Math.round(prevalence*10000)/100+'%, they contain about '+
-      Math.round(total*prevalence).toLocaleString()+' eligible records, fewer than the '+target+' needed to show 95% sensitivity.';
-  }
+// A test set can never exceed the pool; when it would, every available record is drawn.
+function ensembleSampleSizeText(planned,total=null){
+  if(total!==null&&planned>total)return 'Test set: all '+total.toLocaleString()+' available records.';
   return 'Required test set: '+planned.toLocaleString()+' records.';
 }
 function bindEnsemble(){
@@ -3353,12 +3355,14 @@ function bindEnsemble(){
     const current=active&&!ensembleTestReport(active)?active:null;
     const totalText=$('ensemble-size-total').value;
     let total=totalText?Number(totalText):null;
-    const target=current?.eligibleTarget??PILOT_ELIGIBLE_TARGET,prevalence=Number($('ensemble-size-prevalence').value);
-    const planned=ensembleMethod.plannedTestSize(target,prevalence);
-    if(!planned||totalText&&(!Number.isSafeInteger(total)||total<1)){
+    const prevalence=Number($('ensemble-size-prevalence').value);
+    const library=source.records.length||total;
+    if(totalText&&(!Number.isSafeInteger(total)||total<1)||!library){
       sizeResult.textContent='Enter a valid total number of records.';
       return;
     }
+    const target=current?.eligibleTarget??ensembleEligibleTarget(library,prevalence/100);
+    const planned=ensembleMethod.plannedTestSize(target,prevalence);
     if(total===null&&source.records.length){
       try{
         total=current?current.pool.length:
