@@ -4,6 +4,7 @@ import json
 import os
 import re
 import urllib.request
+from pathlib import Path
 from urllib.parse import urlsplit
 
 from api_model import NoRedirect, clean_key
@@ -21,21 +22,43 @@ CHECKS = {'supported': 'Material factual claims are supported by the abstract',
           'unclear': 'At least one material claim cannot be verified'}
 
 
+# Server-side settings live outside the site. Environment variables take precedence over this file.
+CONFIG_PATH = Path(__file__).resolve().parents[2] / 'private' / 'screening-ensemble.json'
+
+
+def file_configuration():
+    try:
+        data = json.loads(CONFIG_PATH.read_text(encoding='utf-8'))
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError):
+        raise ts.ConfigurationError('Fix the server-side screening configuration file.') from None
+    return data if isinstance(data, dict) else {}
+
+
+def setting(data, role, field):
+    value = os.environ.get('AIMSTEP_SCREENING_' + role.upper() + '_' + field.upper(), '').strip()
+    if not value:
+        value = data.get(role, {}).get(field, '') if isinstance(data.get(role), dict) else ''
+        value = value.strip() if isinstance(value, str) else ''
+    return value
+
+
 def configuration():
-    models = {}
+    models, data = {}, file_configuration()
     for role in ('gpt', 'deepseek'):
         prefix = 'AIMSTEP_SCREENING_' + role.upper() + '_'
-        model, url, key = (os.environ.get(prefix + k, '').strip() for k in ('MODEL', 'URL', 'KEY'))
+        model, url, key = (setting(data, role, k) for k in ('model', 'url', 'key'))
         endpoint = urlsplit(url)
         if not model or endpoint.scheme != 'https' or not endpoint.hostname or endpoint.username or endpoint.password or endpoint.query or endpoint.fragment:
-            raise ts.ConfigurationError('Set server-side ' + prefix + 'MODEL, URL and KEY for screening.')
+            raise ts.ConfigurationError('Set the ' + role + ' model, URL and API key in private/screening-ensemble.json on the server (or ' + prefix + '*).')
         try:
             models[role] = (model, url, clean_key(key))
         except ValueError:
-            raise ts.ConfigurationError('Set a valid server-side ' + prefix + 'KEY for screening.') from None
-    jev = os.environ.get('AIMSTEP_SCREENING_JEV_MODEL', '').strip()
+            raise ts.ConfigurationError('Add a valid ' + role + ' API key to private/screening-ensemble.json on the server (or ' + prefix + 'KEY).') from None
+    jev = setting(data, 'jev', 'model')
     if not jev:
-        raise ts.ConfigurationError('Set AIMSTEP_SCREENING_JEV_MODEL to the pinned TypeSafe Jev version.')
+        raise ts.ConfigurationError('Set the Jev model in private/screening-ensemble.json on the server (or AIMSTEP_SCREENING_JEV_MODEL).')
     return models, jev, ts.resolve_key()
 
 
