@@ -71,6 +71,11 @@ vm.runInNewContext(code.replace(/\ninit\(\);/, `
     typesafeRequest=api;
   },registerEnsemble,ensembleState,ensembleAction,ensembleAudit,ensembleTestReport,ensembleCurrent,importEnsembleReference,
     allowDrawing(allowed){readySource=()=>allowed},
+    restoreLegacyResults(id){
+      screeningStagesReady=()=>true;
+      workspace.pilot.rounds=[{ids:[id]}];
+      workspace.full.human[id]={decision:'yes'};
+    },
     finalDecision,summary,selectedExportRecords,renderEnsemble,changeSource(){source.sourceSig='new-source';}};
 `),context);
 const w=context.workflow;
@@ -93,6 +98,12 @@ for(const [suffix,value] of Object.entries({'reviewer-a':'A','reviewer-b':'B','s
   assert(!form.includes('ensemble-size-target'));
   assert.equal(calculator.hidden,false);
   assert.equal(link.hidden,true);
+  w.restoreLegacyResults('r0');
+  w.renderEnsemble();
+  assert.equal(el('ensemble-pilot-content').hidden,false,'Existing projects open with the new Pilot rounds');
+  assert.equal(el('legacy-pilot').hidden,true);
+  assert.equal(el('legacy-full').hidden,false);
+  assert.equal(w.summary().yes,1,'A legacy Main decision is still in the project summary');
   w.allowDrawing(false);
   el('ensemble-size-total').value='3000';
   el('ensemble-size-prevalence').value='5';
@@ -114,6 +125,8 @@ for(const [suffix,value] of Object.entries({'reviewer-a':'A','reviewer-b':'B','s
   assert(!test.ids.includes('r0')&&!test.ids.includes('r1'));
   assert.equal(requests,0,'Drawing does not call the model service');
   assert.equal(test.models,null);
+  assert.equal(w.summary().yes,1,'Drawing a new test keeps the legacy Main results available');
+  assert.match(el('ensemble-pilot').innerHTML,/Run round 1/);
   assert.equal(link.hidden,false);
   assert.match(link.download,/^pilot-test-set-.*\.csv$/);
   const csv=await (await fetch(link.href)).text();
@@ -156,6 +169,8 @@ for(const [suffix,value] of Object.entries({'reviewer-a':'A','reviewer-b':'B','s
   main=true;
   await w.ensembleAction('main');
   assert.equal(w.summary().yes,220);
+  assert.equal(el('legacy-full').hidden,true,'Starting the new Main run activates the new results');
+
   await w.ensembleAction('repeat');
   assert.equal(w.ensembleTestReport(test).replay.n,10);
   assert(w.ensembleTestReport(test).passed);
@@ -197,6 +212,7 @@ for(const [suffix,value] of Object.entries({'reviewer-a':'A','reviewer-b':'B','s
   await w.ensembleAction('round-0');
   assert.match(el('ensemble-pilot').innerHTML,/One-sided 95% lower bound/);
   assert.doesNotMatch(el('ensemble-main').innerHTML,/Start main screening/);
+  assert.equal(w.summary().yes,0,'A later modern round does not reactivate older legacy results');
   await w.ensembleAction('round-1');
   const [secondHeader,...secondRows]=(await (await fetch(link.href)).text()).trimEnd().split('\r\n');
   await w.importEnsembleReference([secondHeader,...secondRows.map(row=>fill(row,'Include'))].join('\r\n'));
@@ -212,5 +228,5 @@ for(const [suffix,value] of Object.entries({'reviewer-a':'A','reviewer-b':'B','s
   assert.equal(link.hidden,true);
   assert.equal(link.href,undefined);
   assert.equal(w.selectedExportRecords().length,0);
-  console.log('PASS sample calculator, three-model routing, quotes, exact thresholds, offline test-set draw, export and gold-standard import, round history, sensitivity gate, optional repeats, and Main audit failover/export');
+  console.log('PASS sample calculator, three-model routing, quotes, exact thresholds, offline test-set draw, export and gold-standard import, round history for existing projects, sensitivity gate, optional repeats, and Main audit failover/export');
 })().catch(error=>{console.error(error);process.exitCode=1;});

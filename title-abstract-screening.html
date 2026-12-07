@@ -306,7 +306,6 @@ th{background:#f4f4f4}
   </div>
 </form>
 <div id="ensemble-pilot-content" hidden><div id="ensemble-pilot"></div><p class="hint" id="ensemble-pilot-status" role="status"></p></div>
-<button class="btn small" type="button" id="ensemble-switch" hidden>Start three-model validation</button>
 <div id="legacy-pilot">
 <button class="btn small" type="button" id="screen-model-archives" hidden data-ui-localize>Download previous screening runs</button>
 
@@ -323,6 +322,7 @@ th{background:#f4f4f4}
 <div class="panel-head pilot-panel-head"><div class="pilot-title-actions"><h2 data-ui-localize>Main screening</h2><button class="pilot-help-button" id="full-help-button" type="button" aria-label="How main screening works" aria-describedby="full-help-tooltip"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v5"/><circle class="pilot-help-dot" cx="10" cy="6" r=".8"/></svg></button></div><div class="toolbar"><button class="btn small" id="stop-full" type="button" hidden data-ui-localize>Stop</button><button class="btn small primary" id="start-screening" type="button" disabled title="Approve the pilot first." data-ui-localize>Start</button><button class="btn small clear-action" id="clear-full" type="button" aria-label="Clear main screening" data-ui-localize><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V4h6v2M5 6l1 14h12l1-14M10 10v6M14 10v6"/></svg>Clear</button><button class="collapse-toggle" type="button" id="toggle-full" aria-expanded="true" aria-controls="full-body" title="Collapse Main screening"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.4 15.4 12 10.8l4.6 4.6L18 14l-6-6-6 6z"/></svg><span class="sr-only" data-ui-localize>Collapse Main screening</span></button></div></div>
 <div class="panel-body" id="full-body">
 <div id="ensemble-full-content" hidden><div id="ensemble-main"></div><p class="hint" id="ensemble-full-status" role="status"></p></div>
+<p class="hint" id="legacy-full-heading" hidden>Previous Main screening results</p>
 <div id="legacy-full">
 
 <div class="source-summary pilot-summary full-summary" id="full-categories"><div><strong id="full-screened">0 / 0</strong><span data-ui-localize>Completed</span></div><div><button class="full-category" type="button" data-full-category="yes" aria-pressed="false" aria-expanded="false" aria-controls="check-list"><strong id="full-yes">0</strong><span data-ui-localize>Yes</span></button></div><div><button class="full-category" type="button" data-full-category="maybe" aria-pressed="false" aria-expanded="false" aria-controls="check-list"><strong id="full-maybe">0</strong><span data-ui-localize>Maybe</span></button></div><div><button class="full-category" type="button" data-full-category="no" aria-pressed="false" aria-expanded="false" aria-controls="check-list"><strong id="full-no">0</strong><span data-ui-localize>No</span></button></div><div><button class="full-category" type="button" data-full-category="conflicts" aria-pressed="false" aria-expanded="false" aria-controls="check-list"><strong id="full-conflicts">0</strong><span data-ui-localize>Conflicts</span></button></div><div><button class="full-category" type="button" data-full-category="check" aria-pressed="false" aria-expanded="false" aria-controls="check-list"><strong id="full-check">0</strong><span data-ui-localize>Check</span></button></div></div>
@@ -1333,7 +1333,7 @@ function pilotCard(rec,st,index){
   return '<article id="pilot-record-'+esc(id)+'" class="record'+(saved&&h.review==='mistake'?' differ':'')+'"><div class="record-head"><div><div class="source-record-number">'+esc(recordHeadingMeta(rec))+'</div><h3>'+excerpt(rec.title,quotes)+'</h3><div class="meta">'+esc([rec.authors.slice(0,3).join(', '),rec.year,rec.journal,rec.doi?'DOI: '+rec.doi:''].filter(Boolean).join(' · '))+'</div></div>'+(saved?'<button type="button" class="badge pilot-review-toggle" data-toggle-assessment="'+esc(id)+'" aria-expanded="'+!collapsed+'" aria-controls="'+esc(assessmentId)+'">'+(h.review==='agree'?'Agreed':'Corrected')+'<span class="review-chevron" aria-hidden="true">⌄</span></button>':'')+'</div>'+abstractBlock(id,rec.abstract,quotes)+'<div id="'+esc(assessmentId)+'" data-pilot-assessment'+(collapsed?' hidden':'')+'>'+ai+buttons+correction+(pilotReviewErrors.has(id)?'<p class="notice error" role="alert">'+esc(pilotReviewErrors.get(id))+'</p>':'')+'</div></article>';
 }
 function renderPilot(){
-  if(globalThis.AimstepScreeningEnsemble&&ensembleActive()){if(globalThis.AimstepScreeningPrompt)$('open-screening-prompt').disabled=clearActionsBlocked();renderEnsemble();return;}
+  if(globalThis.AimstepScreeningEnsemble){if(globalThis.AimstepScreeningPrompt)$('open-screening-prompt').disabled=clearActionsBlocked();renderEnsemble();return;}
   if(!workspace?.pilot)return;
   const p=workspace.pilot,last=p.rounds.length-1;
   if(pilotView<0||pilotView>last)pilotView=last;
@@ -1602,7 +1602,6 @@ function render(){
   renderModelSelection();renderSource();renderPilot();
   if(!globalThis.AimstepScreeningEnsemble||!ensembleActive())renderFull();
   renderClearActions();renderStageButton();
-  if(globalThis.AimstepScreeningEnsemble&&!ensembleActive())renderEnsemble();
 }
 function download(name,mime,body){
   const url=URL.createObjectURL(new Blob([body],{type:mime}));
@@ -2552,10 +2551,12 @@ function renderClearActions(){
 }
 async function clearScreeningSection(kind){
   if(clearActionsBlocked())return;
+  const currentPilot=!!globalThis.AimstepScreeningEnsemble;
+  const currentMain=currentPilot&&ensembleActive();
   const messages={
     source:'Clear all imported screening records, pilot rounds and formal screening results? Search strategy results and eligibility criteria are kept. This cannot be undone.',
-    pilot:globalThis.AimstepScreeningEnsemble&&ensembleActive()?'Clear the validation test and its Main screening results? This cannot be undone.':'Clear all pilot rounds, corrections and approval, and reset the formal screening results that depend on them? Imported records and eligibility criteria are kept. This cannot be undone.',
-    full:globalThis.AimstepScreeningEnsemble&&ensembleActive()?'Clear Main screening model assessments, human decisions and the exclusion audit? This cannot be undone.':'Clear formal screening assessments and reviewer decisions? Imported records, pilot rounds and pilot approval are kept. This cannot be undone.'
+    pilot:currentPilot?'Clear the pilot rounds and their Main screening results? This cannot be undone.':'Clear all pilot rounds, corrections and approval, and reset the formal screening results that depend on them? Imported records and eligibility criteria are kept. This cannot be undone.',
+    full:currentMain?'Clear Main screening model assessments, human decisions and the exclusion audit? This cannot be undone.':'Clear formal screening assessments and reviewer decisions? Imported records, pilot rounds and pilot approval are kept. This cannot be undone.'
   };
   if(!messages[kind]||!confirm(messages[kind]))return;
   const before=structuredClone(workspace),previousSource=source,previousStats=dedupStats;
@@ -2573,9 +2574,9 @@ async function clearScreeningSection(kind){
       if(kind==='full')workspace.ensemble.main=null;
       else workspace.ensemble={test:null,main:null,archives:[]};
     }
-    if(kind==='full'){
+    if(kind==='full'&&!currentMain){
       workspace.full=newFull();workspace.fullPredictions={};workspace.secondPredictions={};workspace.resolutions={};workspace.reviews={};workspace.fullStartedAt='';workspace.completedAt='';
-    }else clearCalibration();
+    }else if(kind==='source'||(kind==='pilot'&&!currentPilot))clearCalibration();
     log('section-cleared',{section:kind});
     await save();
     fullReviewErrors.clear();exclusionDrafts.clear();expandedFullAssessments.clear();collapsedFullAssessments.clear();fullFilter='';fullShown=20;fullNow.clear();fullDone.length=0;
@@ -2740,8 +2741,12 @@ const ensemblePercent=value=>value==null?'—':(100*value).toFixed(2)+'%';
 const ensembleSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
 const ensembleState=()=>workspace?.ensemble;
 function ensembleActive(){
-  return !!ensembleMethod&&!!workspace&&(!!ensembleState()||!(pilotHasProgress()||
-    Object.keys(workspace.full.ai).length||Object.keys(workspace.full.ai2).length||Object.keys(workspace.full.human).length));
+  if(!ensembleMethod||!workspace)return false;
+  const full=workspace.full;
+  const previous=pilotHasProgress()||full.startedAt||full.completedAt||
+    Object.keys(full.ai).length||Object.keys(full.ai2).length||Object.keys(full.human).length;
+  const state=ensembleState();
+  return !!state?.main||!!state?.archives?.some(round=>round.main)||!previous;
 }
 function ensembleProtocol(){
   const prompt=currentScreeningPrompt();
@@ -2966,8 +2971,8 @@ function renderEnsembleMain(){
   updateExportCount();
 }
 function renderEnsemble(){
-  if(!$('ensemble-pilot'))return;
-  const active=ensembleActive(),test=active&&ensembleCurrent()?ensembleState().test:null;
+  if(!workspace||!$('ensemble-pilot'))return;
+  const mainActive=ensembleActive(),test=ensembleCurrent()?ensembleState().test:null;
   $('ensemble-calculate').disabled=!!busy;
   const drawn=$('ensemble-size-drawn');
   drawn.hidden=!test;
@@ -2979,17 +2984,18 @@ function renderEnsemble(){
   renderEnsembleDownload(test);
   $('ensemble-reference-import').hidden=!test||ensembleReferenceComplete(test);
   $('ensemble-reference-import').disabled=!!busy;
-  for(const stage of ['pilot','full']){
-    $('ensemble-'+stage+'-content').hidden=!active;
-    $('legacy-'+stage).hidden=active;
-  }
-  $('ensemble-switch').hidden=active;
-  $('approve-pilot').hidden=active;
-  $('start-screening').hidden=active;
-  $('stop-full').hidden=active||busy!=='full';
-  $('pilot-help-button').hidden=active;
-  $('full-help-button').hidden=active;
-  if(active){renderEnsemblePilot();renderEnsembleMain();}
+  $('ensemble-pilot-content').hidden=false;
+  $('legacy-pilot').hidden=true;
+  $('ensemble-full-content').hidden=false;
+  $('legacy-full').hidden=mainActive;
+  $('legacy-full-heading').hidden=mainActive;
+  $('approve-pilot').hidden=true;
+  $('start-screening').hidden=true;
+  $('stop-full').hidden=mainActive||busy!=='full';
+  $('pilot-help-button').hidden=true;
+  $('full-help-button').hidden=true;
+  renderEnsemblePilot();
+  renderEnsembleMain();
 }
 
 function ensembleDevelopment(input){
@@ -3022,7 +3028,7 @@ function ensemblePriorTests(state){
   return [...(state?.archives||[]),...(state?.test?[{test:state.test,main:state.main}]:[])];
 }
 async function registerEnsemble(){
-  if(busy||ensembleSaving||!ensembleActive()||!readySource())return;
+  if(busy||ensembleSaving||!readySource())return;
   const previous=ensembleState(),protocol=ensembleProtocol();
   const nameA=$('ensemble-reviewer-a').value.trim(),nameB=$('ensemble-reviewer-b').value.trim();
   const reviewers={a:nameA||'Reviewer 1',b:nameB||'Reviewer 2'};
@@ -3170,9 +3176,7 @@ async function ensembleAction(action,id){
   if(action==='stop'){controller?.abort();return;}
   if(busy||ensembleSaving)return;
   const state=ensembleState(),test=state?.test,main=state?.main;
-  if(action==='switch'){
-    await ensembleCommit(()=>{workspace.ensemble={test:null,main:null,archives:[]};},()=>{delete workspace.ensemble;});
-  }else if(action.startsWith('round-')){
+  if(action.startsWith('round-')){
     ensemblePilotRound=ensemblePriorTests(state)[Number(action.slice(6))]?.test||null;
   }else if(action==='next-round'){
     if(!ensembleCurrent()||!ensembleTestReport(test))return;
@@ -3254,7 +3258,7 @@ function bindEnsemble(){
     const result=ensembleSampleSizeText(planned);
     const shortage=total!==null&&planned>total?' Available pool: '+(planned-total).toLocaleString()+' records short.':'';
     sizeResult.textContent=result+shortage;
-    if(current||!ensembleActive()||!readySource())return;
+    if(current||!readySource())return;
     ensembleStatus.pilot='';
     try{await registerEnsemble();}
     catch(error){sizeResult.textContent=result+' '+error.message;}
@@ -3278,7 +3282,6 @@ function bindEnsemble(){
       finally{button.disabled=false;}
     });
   }
-  $('ensemble-switch').addEventListener('click',()=>ensembleAction('switch').catch(error=>showNotice('pilot-message',error.message,'error')));
 }
 
 bindEnsemble();
