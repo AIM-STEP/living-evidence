@@ -287,7 +287,7 @@ th{background:#f4f4f4}
   <h3 class="sub-head">Test set</h3>
   <div class="pilot-controls">
     <label>Total available records <input class="input compact" id="ensemble-size-total" type="number" min="1" max="9007199254740991" step="1"></label>
-    <input id="ensemble-size-prevalence" type="hidden" value="18">
+    <input id="ensemble-size-prevalence" type="hidden" value="8">
     <button class="btn small primary" type="submit" id="ensemble-calculate">Calculate</button>
     <strong id="ensemble-size-result" role="status"></strong>
     <span id="ensemble-size-drawn" hidden></span>
@@ -2726,9 +2726,10 @@ async function init(){
 }
 const ensembleMethod=globalThis.AimstepScreeningEnsemble;
 // The smallest eligible sample that permits one miss at the 95% exact sensitivity threshold.
-const PILOT_ELIGIBLE_TARGET=93;
-// The estimated eligible proportion is a hidden setting (#ensemble-size-prevalence, 18%): the median
-// title/abstract inclusion rate in rapid reviews reported by Gates et al., Syst Rev 2020;9:272.
+// 59 eligible records with no misses shows sensitivity >= 95% (one-sided exact alpha 0.05; protocol section 4.2).
+const PILOT_ELIGIBLE_TARGET=59;
+// The estimated eligible proportion is a hidden setting (#ensemble-size-prevalence, 8%): the median
+// title/abstract inclusion rate in systematic reviews reported by Gates et al., Syst Rev 2020;9:272.
 const ensembleStatus={pilot:'',full:''};
 const ensembleFastReport=new WeakMap(),ensembleAuditCache=new WeakMap();
 let ensembleSaving=false;
