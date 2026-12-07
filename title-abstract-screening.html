@@ -287,7 +287,7 @@ th{background:#f4f4f4}
   <h3 class="sub-head">Test set</h3>
   <div class="pilot-controls">
     <label>Total available records <input class="input compact" id="ensemble-size-total" type="number" min="1" max="9007199254740991" step="1"></label>
-    <label>Estimated eligible proportion (%) <input class="input compact" id="ensemble-size-prevalence" type="number" min="0.01" max="100" step="0.01" value="18" required title="Default 18%: median proportion of records included at title/abstract screening in rapid reviews (Gates et al., Syst Rev 2020;9:272). Replace with the development-set estimate when available."></label>
+    <input id="ensemble-size-prevalence" type="hidden" value="18">
     <button class="btn small primary" type="submit" id="ensemble-calculate">Calculate</button>
     <strong id="ensemble-size-result" role="status"></strong>
     <span id="ensemble-size-drawn" hidden></span>
@@ -2727,6 +2727,8 @@ async function init(){
 const ensembleMethod=globalThis.AimstepScreeningEnsemble;
 // The smallest eligible sample that permits one miss at the 95% exact sensitivity threshold.
 const PILOT_ELIGIBLE_TARGET=93;
+// The estimated eligible proportion is a hidden setting (#ensemble-size-prevalence, 18%): the median
+// title/abstract inclusion rate in rapid reviews reported by Gates et al., Syst Rev 2020;9:272.
 const ensembleStatus={pilot:'',full:''};
 const ensembleFastReport=new WeakMap(),ensembleAuditCache=new WeakMap();
 let ensembleSaving=false;
@@ -3353,7 +3355,7 @@ function bindEnsemble(){
     const target=current?.eligibleTarget??PILOT_ELIGIBLE_TARGET,prevalence=Number($('ensemble-size-prevalence').value);
     const planned=ensembleMethod.plannedTestSize(target,prevalence);
     if(!planned||totalText&&(!Number.isSafeInteger(total)||total<1)){
-      sizeResult.textContent='Enter a valid total and an eligible proportion from 0.01% to 100%.';
+      sizeResult.textContent='Enter a valid total number of records.';
       return;
     }
     if(total===null&&source.records.length){
