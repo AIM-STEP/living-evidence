@@ -5,7 +5,7 @@ vm.runInNewContext(fs.readFileSync('app/secure-origin.js','utf8'),{window,URL,lo
 const entryVersions=Object.fromEntries(Object.keys(window.AIMSTEP_ROUTES).map(file=>[file,'20261117-projects-1']));
 const release=require('../app/eligibility-release.js');
 for(const [file,slug]of Object.entries(window.AIMSTEP_ROUTES)){
- const toolRelease=file==='title-abstract-screening.html'?release.newest(release.current,'20261207-criteria-release-64'):release.current;
+ const toolRelease=file==='title-abstract-screening.html'?release.newest(release.current,'20261207-criteria-release-65'):release.current;
  const requested=release.tool(file)?'('+release.newest.toString()+')('+JSON.stringify(toolRelease)+",target.searchParams.get('appVersion'))":JSON.stringify(entryVersions[file]);
  fs.mkdirSync(slug,{recursive:true});
  fs.writeFileSync(slug+'/index.html',`<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AIM-STEP</title><script>const target=new URL('../',location.href);target.search=location.search;target.searchParams.set('view','page');target.searchParams.set('page',${JSON.stringify(file)});target.searchParams.set('appVersion',${requested});target.hash=location.hash;location.replace(target.href);</script></head><body><a href="../?view=page&amp;page=${file}">Open tool</a></body></html>\n`);

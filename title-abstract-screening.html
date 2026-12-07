@@ -287,12 +287,10 @@ th{background:#f4f4f4}
     <label>Total available records <input class="input compact" id="ensemble-size-total" type="number" min="1" max="9007199254740991" step="1"></label>
     <label>Estimated eligible proportion (%) <input class="input compact" id="ensemble-size-prevalence" type="number" min="0.01" max="100" step="0.01" required></label>
     <button class="btn small primary" type="submit" id="ensemble-calculate">Calculate</button>
-  </div>
-  <div class="toolbar">
     <strong id="ensemble-size-result" role="status"></strong>
     <span id="ensemble-size-drawn" hidden></span>
-    <a id="ensemble-test-download" hidden download>Download test set (CSV)</a>
-    <button class="btn small" type="button" id="ensemble-reference-import" hidden>Upload gold standard (CSV)</button>
+    <a class="btn small" id="ensemble-test-download" hidden download>Download records for screening (CSV)</a>
+    <button class="btn small" type="button" id="ensemble-reference-import" hidden>Upload human screening results (CSV)</button>
     <input id="ensemble-reference-file" type="file" accept=".csv,text/csv" hidden>
   </div>
   <p class="hint" id="ensemble-pilot-status" role="status" hidden></p>
@@ -2940,7 +2938,7 @@ function renderEnsemble(){
   const uploaded=ensembleReferenceComplete(test),upload=$('ensemble-reference-import');
   upload.hidden=!test;
   upload.disabled=!!busy||uploaded;
-  upload.textContent=uploaded?'Gold standard uploaded':'Upload gold standard (CSV)';
+  upload.textContent=uploaded?'Human screening results uploaded':'Upload human screening results (CSV)';
   $('legacy-pilot').hidden=true;
   $('ensemble-full-content').hidden=false;
   $('legacy-full').hidden=mainActive;
