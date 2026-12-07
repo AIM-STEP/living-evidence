@@ -295,11 +295,11 @@ th{background:#f4f4f4}
     <button class="btn small" type="button" id="ensemble-reference-import" hidden title="CSV, TSV or RIS exported from Excel, Rayyan, Covidence, ASReview, EndNote, Zotero or this test set">Upload human screening results</button>
     <input id="ensemble-reference-file" type="file" accept=".csv,.tsv,.txt,.ris,text/csv,text/tab-separated-values,text/plain,application/x-research-info-systems" hidden>
   </div>
+  <div id="ensemble-pilot-content">
+    <button class="btn primary" id="ensemble-run-pilot" type="button" data-ensemble="validate" disabled>Run pilot screening</button>
+  </div>
   <p class="hint" id="ensemble-pilot-status" role="status" hidden></p>
 </form>
-<div id="ensemble-pilot-content" hidden>
-  <button class="btn primary" id="ensemble-run-pilot" type="button" data-ensemble="validate">Run pilot screening</button>
-</div>
 <div id="legacy-pilot">
 <button class="btn small" type="button" id="screen-model-archives" hidden data-ui-localize>Download previous screening runs</button>
 
@@ -2880,8 +2880,8 @@ function ensemblePilotNotice(message){
 }
 function renderEnsemblePilot(test){
   const button=$('ensemble-run-pilot'),running=!!test&&busy==='ensemble-pilot';
-  $('ensemble-pilot-content').hidden=!test;
   button.disabled=!test||!!busy&&!running||!running&&ensemblePilotAssessed(test);
+  button.title=test?'':'Calculate to draw the test set first.';
   button.dataset.ensemble=running?'stop':'validate';
   const assessed=test?.ids.filter(id=>test.results[id]).length||0;
   button.textContent=running?'Stop pilot screening · '+assessed+'/'+test.ids.length:
