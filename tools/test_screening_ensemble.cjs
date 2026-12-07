@@ -45,8 +45,8 @@ assert(method.recallAudit(40,10).manual);
 const html=fs.readFileSync(path.join(__dirname,'../title-abstract-screening.html'),'utf8');
 const elements=new Map();
 function el(id){
-  if(!elements.has(id))elements.set(id,{value:'',innerHTML:'',textContent:'',hidden:id==='ensemble-size-form',dataset:{},style:{},handlers:{},attributes:{},
-    setAttribute(key,value){this.attributes[key]=value;},classList:{toggle(){}},closest(){return this},focus(){this.focused=true;},
+  if(!elements.has(id))elements.set(id,{value:'',innerHTML:'',textContent:'',hidden:id==='ensemble-size-form'||id==='ensemble-test-download',dataset:{},style:{},handlers:{},attributes:{},
+    setAttribute(key,value){this.attributes[key]=value;},removeAttribute(key){delete this[key];delete this.attributes[key];},classList:{toggle(){}},closest(){return this},focus(){this.focused=true;},
     addEventListener(type,handler){this.handlers[type]=handler;},querySelector(selector){
       if(selector==='.sr-only')return {};
       if(selector==='form'&&this.innerHTML.includes('<form'))return {};
@@ -55,7 +55,7 @@ function el(id){
     }});
   return elements.get(id);
 }
-const context={console,URL,URLSearchParams,TextEncoder,AbortController,DOMException,structuredClone,performance,
+const context={console,URL,URLSearchParams,TextEncoder,Blob,AbortController,DOMException,structuredClone,performance,
   crypto:{getRandomValues(array){array[0]=77;return array}},document:{getElementById:el,addEventListener(){},querySelectorAll(){return []}},
   window:{addEventListener(){},AIMSTEPProjectAccess:{run:fn=>fn()}},location:{href:'http://localhost/title-abstract-screening.html',search:'',hostname:'localhost'},
   localStorage:{getItem(){return null}},sessionStorage:{getItem(){return null}},setInterval(){},
@@ -70,7 +70,7 @@ vm.runInNewContext(code.replace(/\ninit\(\);/, `
     render=renderEnsemble;updateExportCount=()=>{};findTypesafeBackend=async()=>'/mock';
     typesafeRequest=api;
   },registerEnsemble,ensembleState,ensembleAction,ensembleAudit,ensembleTestReport,ensembleCurrent,importEnsembleReference,
-    bindDownload(fn){download=fn},
+    allowDrawing(allowed){readySource=()=>allowed},
     finalDecision,summary,selectedExportRecords,renderEnsemble,changeSource(){source.sourceSig='new-source';}};
 `),context);
 const w=context.workflow;
@@ -85,34 +85,37 @@ for(const [suffix,value] of Object.entries({'reviewer-a':'A','reviewer-b':'B','s
   el('ensemble-'+suffix).value=value;
 }
 (async()=>{
-  const toggle=el('ensemble-size-toggle'),calculator=el('ensemble-size-form'),answer=el('ensemble-size-result');
-  assert.equal(calculator.hidden,true);
-  toggle.handlers.click();
+  const calculator=el('ensemble-size-form'),answer=el('ensemble-size-result'),link=el('ensemble-test-download');
+  assert.match(html,/<h3 class="sub-head">Test set<\/h3>\s*<p id="ensemble-size-formula">/);
   assert.equal(calculator.hidden,false);
-  assert.equal(toggle.attributes['aria-expanded'],'true');
-  assert(el('ensemble-size-total').focused);
+  assert.equal(link.hidden,true);
+  w.allowDrawing(false);
   el('ensemble-size-total').value='3000';
   el('ensemble-size-prevalence').value='5';
   el('ensemble-size-target').value='93';
-  calculator.handlers.submit({preventDefault(){}});
-  assert.equal(answer.textContent,'Required test set: '+(1860).toLocaleString()+' records.');
+  await calculator.handlers.submit({preventDefault(){}});
+  assert.equal(answer.textContent,'⌈93 ÷ (5 ÷ 100)⌉ = '+(1860).toLocaleString()+' records.');
+  assert.equal(link.hidden,true);
   el('ensemble-size-total').value='1000';
-  calculator.handlers.submit({preventDefault(){}});
+  await calculator.handlers.submit({preventDefault(){}});
   assert.match(answer.textContent,/860 records short/);
   calculator.handlers.input();
-  assert.equal(answer.textContent,'Sample size pending');
+  assert.equal(answer.textContent,'');
   assert.equal(requests,0);
+  w.allowDrawing(true);
   el('ensemble-size-target').value='59';
   el('ensemble-size-prevalence').value='100';
-  await calculator.handlers.submit({preventDefault(){},submitter:{value:'draw'}});
+  await calculator.handlers.submit({preventDefault(){}});
   const test=w.ensembleState().test;
   assert.equal(test.ids.length,59);
   assert(!test.ids.includes('r0')&&!test.ids.includes('r1'));
   assert.equal(requests,0,'Drawing does not call the model service');
   assert.equal(test.models,null);
-  let csv;
-  w.bindDownload((_name,_mime,contents)=>{csv=contents;});
-  el('ensemble-test-download').handlers.click();
+  assert.equal(link.hidden,false);
+  assert.match(link.download,/^pilot-test-set-.*\.csv$/);
+  const csv=await (await fetch(link.href)).text();
+  await calculator.handlers.submit({preventDefault(){}});
+  assert.equal(w.ensembleState().test,test,'Recalculating keeps the existing sample');
   const [header,...rows]=csv.trimEnd().split('\r\n');
   assert.match(header,/reviewer_1.*reviewer_2.*gold_standard/);
   assert.equal(rows.length,59);
@@ -177,6 +180,9 @@ for(const [suffix,value] of Object.entries({'reviewer-a':'A','reviewer-b':'B','s
   assert.equal(w.selectedExportRecords().length,59);
   w.changeSource();
   assert(!w.ensembleCurrent());
+  w.renderEnsemble();
+  assert.equal(link.hidden,true);
+  assert.equal(link.href,undefined);
   assert.equal(w.selectedExportRecords().length,0);
   console.log('PASS sample calculator, three-model routing, quotes, exact thresholds, offline test-set draw, export and gold-standard import, sensitivity-only gate, optional repeats, and Main audit failover/export');
 })().catch(error=>{console.error(error);process.exitCode=1;});

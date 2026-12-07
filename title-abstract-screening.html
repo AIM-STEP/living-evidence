@@ -281,21 +281,15 @@ th{background:#f4f4f4}
 <section class="panel">
 <div class="panel-head pilot-panel-head"><div class="pilot-heading"><div class="pilot-title-actions"><h2 data-ui-localize>Pilot screening</h2><button class="pilot-help-button" id="pilot-help-button" type="button" aria-label="How pilot screening works" aria-describedby="pilot-help-tooltip"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v5"/><circle class="pilot-help-dot" cx="10" cy="6" r=".8"/></svg></button></div><div class="toolbar pilot-criteria-actions" id="pilot-criteria-actions"><button class="btn small pilot-criteria-button" id="open-criteria" type="button" aria-haspopup="dialog" aria-controls="criteria-dialog" data-ui-localize><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5h10v15H5V5h4m0-2h6v4H9zM8 11l1 1 2-2m2 1h3M8 16l1 1 2-2m2 1h3"/></svg>Eligibility criteria</button><button class="btn small pilot-criteria-button" id="open-screening-criteria" type="button" aria-haspopup="dialog" aria-controls="screening-stages-dialog" data-ui-localize><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16M8 3v4M16 10v4M10 17v4"/></svg>Screening criteria</button><button class="btn small pilot-criteria-button" id="open-screening-prompt" type="button" aria-haspopup="dialog" aria-controls="screening-prompt-dialog" data-ui-localize><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H5v18h14V8l-5-5Zm0 0v5h5M8 12l2 2-2 2m4 0h4"/></svg>Screening prompt</button></div></div><div class="toolbar"><button class="btn small gate" id="approve-pilot" type="button" aria-pressed="false" disabled title="Available after at least one completed pilot round" data-ui-localize>Approve pilot</button><button class="btn small clear-action" id="clear-pilot" type="button" aria-label="Clear pilot screening" data-ui-localize><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V4h6v2M5 6l1 14h12l1-14M10 10v6M14 10v6"/></svg>Clear</button><button class="collapse-toggle" type="button" id="toggle-pilot" aria-expanded="true" aria-controls="pilot-body" title="Collapse Pilot screening"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.4 15.4 12 10.8l4.6 4.6L18 14l-6-6-6 6z"/></svg><span class="sr-only" data-ui-localize>Collapse Pilot screening</span></button></div></div>
 <div class="panel-body" id="pilot-body">
-<div class="toolbar" id="ensemble-test-row" hidden>
-  <strong>Test set</strong>
-  <span id="ensemble-size-result" role="status">Sample size pending</span>
-  <button class="btn small" type="button" id="ensemble-size-toggle" aria-expanded="false" aria-controls="ensemble-size-form">Calculate and draw</button>
-  <button class="btn small" type="button" id="ensemble-test-download" hidden>Download test set (CSV)</button>
-  <button class="btn small" type="button" id="ensemble-reference-import" hidden>Import gold standard</button>
-  <input id="ensemble-reference-file" type="file" accept=".csv,text/csv" hidden>
-</div>
 <form class="audit" id="ensemble-size-form" hidden>
+  <h3 class="sub-head">Test set</h3>
+  <p id="ensemble-size-formula"><strong>Required test-set records</strong> = ⌈eligible records required ÷ (estimated eligible percentage ÷ 100)⌉</p>
   <div class="pilot-controls">
     <label>Total available records <input class="input compact" id="ensemble-size-total" type="number" min="1" max="9007199254740991" step="1"></label>
     <label>Estimated eligible proportion (%) <input class="input compact" id="ensemble-size-prevalence" type="number" min="0.01" max="100" step="0.01" required></label>
     <label>Eligible records required <select class="select" id="ensemble-size-target"><option value="93">93 · allows one miss</option><option value="59">59 · allows zero misses</option></select></label>
-    <button class="btn small" type="submit" value="calculate">Calculate</button>
-    <button class="btn small primary" type="submit" id="ensemble-draw" value="draw">Randomly draw test set</button>
+    <button class="btn small primary" type="submit" id="ensemble-calculate">Calculate</button>
+    <button class="btn small" type="submit" id="ensemble-draw-fresh" value="fresh" hidden>Calculate and draw a fresh test set</button>
   </div>
   <label>Development-set record numbers <input class="input" id="ensemble-development" placeholder="e.g. 1, 4, 10–20"></label>
   <details><summary>Reviewers and training cutoff years (optional)</summary><div class="pilot-controls">
@@ -305,7 +299,14 @@ th{background:#f4f4f4}
     <label>DeepSeek cutoff year <input class="input compact" type="number" min="1800" max="2200" id="ensemble-cutoff-deepseek"></label>
     <label>JEV cutoff year <input class="input compact" type="number" min="1800" max="2200" id="ensemble-cutoff-jev"></label>
   </div></details>
-  <p class="hint">Draws use the imported, deduplicated records after removing development records and earlier test sets. Enter a total to estimate sample size before importing records.</p>
+  <p class="hint">The result is rounded up. Draws use the imported, deduplicated records after removing development records and earlier test sets.</p>
+  <p id="ensemble-size-result" role="status"></p>
+  <div class="toolbar">
+    <span id="ensemble-size-drawn" hidden></span>
+    <a id="ensemble-test-download" hidden download>Download test set (CSV)</a>
+    <button class="btn small" type="button" id="ensemble-reference-import" hidden>Import gold standard</button>
+    <input id="ensemble-reference-file" type="file" accept=".csv,text/csv" hidden>
+  </div>
 </form>
 <div id="ensemble-pilot-content" hidden><div id="ensemble-pilot"></div><p class="hint" id="ensemble-pilot-status" role="status"></p></div>
 <button class="btn small" type="button" id="ensemble-switch" hidden>Start three-model validation</button>
@@ -2733,7 +2734,7 @@ const ensembleMethod=globalThis.AimstepScreeningEnsemble;
 const ensembleStatus={pilot:'',full:''};
 const ensembleFastReport=new WeakMap(),ensembleAuditCache=new WeakMap();
 let ensembleSaving=false;
-let ensembleBrowse='',ensembleLimit=20;
+let ensembleBrowse='',ensembleLimit=20,ensembleDownload=null;
 const ensembleLabels={yes:'Include',no:'Exclude',maybe:'Uncertain',human:'Human review',include:'Include',exclude:'Exclude'};
 const ensembleNames={gpt:'GPT',deepseek:'DeepSeek',jev:'JEV'};
 const ensemblePercent=value=>value==null?'—':(100*value).toFixed(2)+'%';
@@ -2934,12 +2935,20 @@ function renderEnsembleMain(){
 function renderEnsemble(){
   if(!$('ensemble-pilot'))return;
   const active=ensembleActive(),test=active&&ensembleCurrent()?ensembleState().test:null;
-  $('ensemble-draw').disabled=!active||!!busy||!readySource();
-  $('ensemble-draw').textContent=test?'Randomly draw a fresh test set':'Randomly draw test set';
-  $('ensemble-test-download').hidden=!test;
+  $('ensemble-draw-fresh').hidden=!test;
+  $('ensemble-draw-fresh').disabled=!!busy||!readySource();
+  $('ensemble-calculate').disabled=!!busy;
+  const drawn=$('ensemble-size-drawn');
+  drawn.hidden=!test;
+  drawn.textContent=test?test.ids.length.toLocaleString()+' randomly drawn':'';
+  if(test&&!$('ensemble-size-prevalence').value){
+    $('ensemble-size-prevalence').value=String(Math.round(test.prevalence*10000)/100);
+    $('ensemble-size-target').value=String(test.eligibleTarget);
+    $('ensemble-size-result').textContent='Required test set: '+test.planned.toLocaleString()+' records.';
+  }
+  renderEnsembleDownload(test);
   $('ensemble-reference-import').hidden=!test||ensembleReferenceComplete(test);
   $('ensemble-reference-import').disabled=!!busy;
-  if(test)$('ensemble-size-result').textContent='Required: '+test.planned.toLocaleString()+' · Drawn: '+test.ids.length.toLocaleString();
   for(const stage of ['pilot','full']){
     $('ensemble-'+stage+'-content').hidden=!active;
     $('legacy-'+stage).hidden=active;
@@ -3007,16 +3016,27 @@ async function registerEnsemble(){
 function ensembleSampleToken(test){
   return 'pilot-'+fingerprint([projectId,test.sourceSig,test.seed,test.at]);
 }
-function downloadEnsembleTest(){
-  if(!ensembleCurrent())return;
-  const test=ensembleState().test,pending=test.ids.filter(id=>!test.gold[id]),sample=ensembleSampleToken(test);
+function renderEnsembleDownload(test){
+  const link=$('ensemble-test-download');
+  link.hidden=!test;
+  const pending=test?.ids.filter(id=>!test.gold[id])||[];
+  const key=test?ensembleSampleToken(test)+'|'+test.ids.length+'|'+pending.length:null;
+  if(ensembleDownload?.key===key)return;
+  if(ensembleDownload)URL.revokeObjectURL(ensembleDownload.url);
+  ensembleDownload=null;
+  if(!test){link.removeAttribute('href');return;}
+  const sample=ensembleSampleToken(test);
   const spreadsheetText=value=>/^[\s\uFEFF]*[=+@-]/.test(value||'')?"'"+value:value;
   const rows=[['sample_id','record_id','title','reviewer_1','reviewer_2','gold_standard','abstract','year','doi']];
   for(const id of pending.length?pending:test.ids){
     const record=recordById.get(id);
     rows.push([sample,id,spreadsheetText(record.title),'','','',spreadsheetText(record.abstract),record.year,spreadsheetText(record.doi)]);
   }
-  download('pilot-test-set-'+sample+'.csv','text/csv;charset=utf-8','\uFEFF'+rows.map(row=>row.map(csvCell).join(',')).join('\r\n'));
+  const blob=new Blob(['\uFEFF'+rows.map(row=>row.map(csvCell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'});
+  const url=URL.createObjectURL(blob);
+  ensembleDownload={key,url};
+  link.href=url;
+  link.download='pilot-test-set-'+sample+'.csv';
 }
 async function importEnsembleReference(contents){
   if(busy||ensembleSaving||!ensembleCurrent())return;
@@ -3166,44 +3186,36 @@ async function ensembleAction(action,id){
 
 function bindEnsemble(){
   if(!ensembleMethod||!$('ensemble-pilot'))return;
-  const sizeToggle=$('ensemble-size-toggle'),sizeForm=$('ensemble-size-form'),sizeResult=$('ensemble-size-result');
-  $('ensemble-test-row').hidden=false;
-  sizeToggle.addEventListener('click',()=>{
-    const opening=sizeForm.hidden;
-    sizeForm.hidden=!opening;
-    sizeToggle.setAttribute('aria-expanded',String(opening));
-    if(!opening)return;
-    const test=ensembleState()?.test,prevalence=$('ensemble-size-prevalence');
-    if(!prevalence.value&&test){
-      prevalence.value=String(Math.round(test.prevalence*10000)/100);
-      $('ensemble-size-target').value=String(test.eligibleTarget);
-    }
-    $('ensemble-size-total').focus();
-  });
-  sizeForm.addEventListener('input',()=>{sizeResult.textContent='Sample size pending';});
+  const sizeForm=$('ensemble-size-form'),sizeResult=$('ensemble-size-result');
+  sizeForm.hidden=false;
+  sizeForm.addEventListener('input',()=>{sizeResult.textContent='';});
   sizeForm.addEventListener('submit',async event=>{
     event.preventDefault();
-    if(event.submitter?.value==='draw'){
-      ensembleStatus.pilot='';
-      try{await registerEnsemble();}
-      catch(error){$('ensemble-pilot-status').textContent=error.message;}
-      return;
-    }
+    if(busy||ensembleSaving)return;
+    const current=ensembleCurrent()?ensembleState().test:null;
+    const drawFresh=event.submitter?.value==='fresh';
     const totalText=$('ensemble-size-total').value;
     let total=totalText?Number(totalText):null;
-    if(total===null&&source.records.length){
-      try{total=ensemblePool(ensembleDevelopment($('ensemble-development').value),ensemblePriorTests(ensembleState())).length;}
-      catch(error){sizeResult.textContent=error.message;return;}
-    }
-    const planned=ensembleMethod.plannedTestSize(Number($('ensemble-size-target').value),Number($('ensemble-size-prevalence').value));
+    const target=Number($('ensemble-size-target').value),prevalence=Number($('ensemble-size-prevalence').value);
+    const planned=ensembleMethod.plannedTestSize(target,prevalence);
     if(!planned||totalText&&(!Number.isSafeInteger(total)||total<1)){
       sizeResult.textContent='Enter a valid total and an eligible proportion from 0.01% to 100%.';
       return;
     }
-    const recommendation='Required test set: '+planned.toLocaleString()+' records.';
-    sizeResult.textContent=total!==null&&planned>total?recommendation+' Available pool: '+(planned-total).toLocaleString()+' records short.':recommendation;
+    if(total===null&&source.records.length){
+      try{
+        total=current&&!drawFresh?current.pool.length:
+          ensemblePool(ensembleDevelopment($('ensemble-development').value),ensemblePriorTests(ensembleState())).length;
+      }catch(error){sizeResult.textContent=error.message;return;}
+    }
+    const calculation='⌈'+target.toLocaleString()+' ÷ ('+prevalence.toLocaleString()+' ÷ 100)⌉ = '+planned.toLocaleString()+' records.';
+    const shortage=total!==null&&planned>total?' Available pool: '+(planned-total).toLocaleString()+' records short.':'';
+    sizeResult.textContent=calculation+shortage;
+    if((current&&!drawFresh)||!ensembleActive()||!readySource())return;
+    ensembleStatus.pilot='';
+    try{await registerEnsemble();}
+    catch(error){sizeResult.textContent=calculation+' '+error.message;}
   });
-  $('ensemble-test-download').addEventListener('click',downloadEnsembleTest);
   const referenceFile=$('ensemble-reference-file');
   $('ensemble-reference-import').addEventListener('click',()=>referenceFile.click());
   referenceFile.addEventListener('change',async()=>{
