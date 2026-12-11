@@ -2678,6 +2678,18 @@ window.addEventListener('storage',e=>{
   if(e.key===eligibilitySummaryKey&&criteriaDialog.open)renderCriteriaView();
   if(e.key===searchSummaryKey)setTimeout(refreshSource,1200);
 });
+// Window focus and the timer start a short background resync that marks the page busy. A click on a
+// control during it is replayed when the resync ends instead of being silently ignored.
+document.addEventListener('click',event=>{
+  if(busy!=='source-refresh'||!refreshPromise||!event.isTrusted)return;
+  const control=event.target.closest?.('button[id]');
+  if(!control||control.disabled)return;
+  event.preventDefault();event.stopImmediatePropagation();
+  refreshPromise.finally(()=>{
+    const target=control.isConnected?control:$(control.id);
+    if(target&&!target.disabled)target.click();
+  });
+},true);
 window.addEventListener('focus',()=>refreshSource());
 setInterval(()=>refreshSource(),5000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refreshSource()});
