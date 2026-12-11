@@ -54,7 +54,7 @@ function mount(options){
   const file=event.target.files?.[0];if(!file||saving||reading)return;
   if(dirty()&&!confirm('Replace this unsaved draft with the imported prompt?')){event.target.value='';return;}
   reading=true;lock();
-  try{if(file.size>api.MAX_BYTES)throw Error('Prompt files must be 1 MB or smaller.');const value=api.parse(await file.text(),file.name);if(closed)return;text.value=value;mode='imported';filename=file.name;generation=null;error.hidden=true;info();}catch(e){fail(e);}finally{reading=false;event.target.value='';lock();}
+  try{const word=/\.docx$/i.test(file.name);if(file.size>(word?20*api.MAX_BYTES:api.MAX_BYTES))throw Error(word?'Word prompt files must be 20 MB or smaller.':'Prompt files must be 1 MB or smaller.');if(word&&!options.readWord)throw Error('Word files cannot be read here. Save the prompt as TXT.');const value=api.parse(word?await options.readWord(file):await file.text(),file.name);if(closed)return;text.value=value;mode='imported';filename=file.name;generation=null;error.hidden=true;info();}catch(e){fail(e);}finally{reading=false;event.target.value='';lock();}
  });
  $('save-screening-prompt').addEventListener('click',async()=>{
   if(saving||reading||!text.value.trim())return;saving=true;lock();error.hidden=true;

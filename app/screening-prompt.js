@@ -44,7 +44,7 @@ function saved(text,mode,signatures={},filename='',generation=null){
  return {version:VERSION,mode:['generated','edited','imported'].includes(mode)?mode:'edited',text:validate(text),criteriaSig:signatures.criteriaSig,stageSig:signatures.stageSig,filename:clean(filename),...(generation?{generation:structuredClone(generation)}:{})};
 }
 function parse(contents,name){
- const extension=name.split('.').at(-1).toLowerCase();if(!['txt','md','json'].includes(extension))throw Error('Import a TXT, Markdown (.md), or JSON prompt file.');
+ const extension=name.split('.').at(-1).toLowerCase();if(!['txt','md','json','docx'].includes(extension))throw Error('Import a Word (.docx), TXT, Markdown (.md), or JSON prompt file.');
  if(typeof contents!=='string')throw Error('The prompt file must contain text.');
  let text=contents.replace(/^\uFEFF/,'');
  if(extension==='json'){
