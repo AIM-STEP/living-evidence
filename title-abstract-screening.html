@@ -111,7 +111,7 @@ p{margin:8px 0}
 .badge.no{background:#f0f3fe;color:var(--red)}
 .badge.error{background:#f0f3fe;color:var(--red)}
 .audit{border-top:1px solid var(--line);padding-top:11px;margin-top:12px}
-.pilot-results{margin-top:12px}.pilot-results .verdict{margin:0 0 8px;font-weight:700}.pilot-results .verdict.pass{color:var(--green)}.pilot-results .verdict.fail{color:var(--red)}.pilot-results .toolbar{margin-top:8px}.pilot-results details{margin-top:8px;font-size:12px}.pilot-results .pilot-steps{list-style:none;padding-left:0}.pilot-results .pilot-steps .pass{color:var(--green)}
+.pilot-results{margin-top:12px}.pilot-results .verdict{margin:0 0 8px;font-weight:700}.pilot-results .verdict.pass{color:var(--green)}.pilot-results .verdict.fail{color:var(--red)}.pilot-results .toolbar{margin-top:8px}.pilot-results details{margin-top:8px;font-size:12px}.pilot-results progress{display:block;width:100%;max-width:420px;height:8px;accent-color:var(--plum)}
 #ensemble-size-form{border-top:0;padding-top:0;margin-top:0}
 .evidence-list{margin:8px 0;padding-left:19px}
 .evidence-list li{margin:5px 0}
@@ -2899,24 +2899,29 @@ function renderEnsemblePilot(test){
   ensemblePilotNotice(ensembleStatus.pilot);
   renderEnsemblePilotResults(test);
 }
-// Test results judged against the registered pass criterion: the one-sided 95%
-// Clopper-Pearson lower bound for sensitivity must reach 95%, with the planned
-// number of eligible records in the reference set.
+// Below the run button: nothing until pilot screening starts, then its progress, then a wait for the
+// human gold standard, then the test result. The result is judged against the registered pass criterion:
+// the one-sided 95% lower bound for sensitivity must reach 95%, with the planned number of eligible
+// records in the reference set.
 function renderEnsemblePilotResults(test){
   const panel=$('ensemble-pilot-results');
-  const assessed=!!test&&ensemblePilotAssessed(test),referenced=!!test&&ensembleReferenceComplete(test);
-  const report=ensembleTestReport(test);
-  panel.hidden=!test;
-  if(!test){panel.innerHTML='';return;}
-  const done=test.ids.filter(id=>test.results[id]).length,gold=test.ids.filter(id=>test.gold[id]).length;
-  const step=(ok,label,detail)=>'<li class="'+(ok?'pass':'')+'">'+(ok?'✓ ':'○ ')+esc(label)+' · '+esc(detail)+'</li>';
-  const heading='<h3 class="sub-head">Test-set results</h3><ul class="pilot-steps">'+
-    step(assessed,'Pilot screening',done.toLocaleString()+' / '+test.ids.length.toLocaleString()+' records')+
-    step(referenced,'Human screening results (gold standard)',referenced?'uploaded':gold.toLocaleString()+' / '+test.ids.length.toLocaleString()+' records')+'</ul>';
-  if(!report){
-    panel.innerHTML=heading+'<p class="hint">The test result appears when both steps are complete.</p>';
+  const total=test?.ids.length||0,done=test?test.ids.filter(id=>test.results[id]).length:0;
+  const running=!!test&&busy==='ensemble-pilot';
+  panel.hidden=!test||!running&&!done;
+  if(panel.hidden){panel.innerHTML='';return;}
+  if(!ensemblePilotAssessed(test)){
+    panel.innerHTML='<p class="hint">'+(running?'Screening the test set':'Pilot screening paused')+' · '+
+      done.toLocaleString()+' / '+total.toLocaleString()+' records</p><progress max="'+total+'" value="'+done+'"></progress>';
     return;
   }
+  const report=ensembleTestReport(test);
+  if(!report){
+    const gold=test.ids.filter(id=>test.gold[id]).length;
+    panel.innerHTML='<p class="hint">Pilot screening complete · '+total.toLocaleString()+' records. Waiting for the human screening results (gold standard) · '+
+      gold.toLocaleString()+' / '+total.toLocaleString()+' uploaded.</p>';
+    return;
+  }
+  const heading='<h3 class="sub-head">Test result</h3>';
   const incomplete=report.eligible<test.eligibleTarget;
   const verdict=report.passed?'Passed. Main screening is open.':incomplete?
     'Not yet assessable. The reference set has '+report.eligible+' eligible records; '+test.eligibleTarget+' are required.':
