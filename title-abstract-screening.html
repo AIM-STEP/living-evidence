@@ -3013,6 +3013,12 @@ function renderEnsemble(){
   renderEnsembleMain();
 }
 
+// Clicking into the page starts a short background resync of the records (busy='source-refresh').
+// Test-set actions wait for it instead of silently doing nothing, and say so when other work is running.
+async function ensembleAfterRefresh(){
+  if(refreshPromise)await refreshPromise;
+  if(busy||ensembleSaving)throw new Error('Another task is still running. Try again when it finishes.');
+}
 async function ensembleCommit(apply,undo){
   ensembleSaving=true;
   try{apply();await save();}
@@ -3172,7 +3178,8 @@ function ensembleReferenceEntries(contents){
   });
 }
 async function importEnsembleReference(contents){
-  if(busy||ensembleSaving||!ensembleCurrent())return;
+  await ensembleAfterRefresh();
+  if(!ensembleCurrent())return;
   const test=ensembleState().test,pending=new Set(test.ids.filter(id=>!test.gold[id]));
   if(!pending.size)return;
   const entries=ensembleReferenceEntries(contents);
@@ -3289,7 +3296,7 @@ async function ensembleRun(kind){
 }
 async function ensembleAction(action,id){
   if(action==='stop'){controller?.abort();return;}
-  if(busy||ensembleSaving)return;
+  await ensembleAfterRefresh();
   const state=ensembleState(),test=state?.test,main=state?.main;
   if(action==='next-round'){
     if(!ensembleCurrent()||!ensembleTestReport(test))return;
@@ -3353,7 +3360,8 @@ function bindEnsemble(){
   sizeForm.addEventListener('input',()=>{sizeResult.textContent='';});
   sizeForm.addEventListener('submit',async event=>{
     event.preventDefault();
-    if(busy||ensembleSaving)return;
+    try{await ensembleAfterRefresh();}
+    catch(error){sizeResult.textContent=error.message;return;}
     const active=ensembleCurrent()?ensembleState().test:null;
     // A completed round (model run plus gold standard) lets Calculate draw the next round.
     const current=active&&!ensembleTestReport(active)?active:null;

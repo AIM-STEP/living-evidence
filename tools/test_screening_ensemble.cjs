@@ -83,6 +83,8 @@ vm.runInNewContext(code.replace(/\ninit\(\);/, `
     typesafeRequest=api;
     this.allowModels=allowed=>{modelReady=allowed;};
     this.useRecords=available=>{source.records=available?records:[];};
+    this.startRefresh=()=>{busy='source-refresh';refreshPromise=Promise.resolve().then(()=>{busy='';refreshPromise=null;});};
+    this.setBusy=value=>{busy=value;};
   },registerEnsemble,ensembleState,ensembleTestSetFile,ensembleReferenceEntries,ensembleAction,ensembleAudit,ensembleTestReport,ensembleCurrent,importEnsembleReference,
     restoreLegacyResults(id){
       screeningStagesReady=()=>true;
@@ -133,6 +135,12 @@ el('ensemble-size-prevalence').value='100';
   w.allowModels(false);
   el('ensemble-size-total').value='3000';
   el('ensemble-size-prevalence').value='5';
+  w.setBusy('pilot');
+  await calculator.handlers.submit({preventDefault(){}});
+  assert.equal(answer.textContent,'Another task is still running. Try again when it finishes.','Calculate never fails silently');
+  w.setBusy('');
+  // Clicking into the page starts a background record resync; Calculate waits for it.
+  w.startRefresh();
   await calculator.handlers.submit({preventDefault(){}});
   assert.equal(answer.textContent,'Required test set: 920 records.','3,000 records at 5% hold about 150 eligible; 46 are needed');
   assert.equal(link.hidden,false,'Download appears after Calculate');
