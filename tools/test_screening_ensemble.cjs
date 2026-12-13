@@ -87,7 +87,7 @@ vm.runInNewContext(code.replace(/\ninit\(\);/, `
     this.useRecords=available=>{source.records=available?records:[];};
     this.startRefresh=()=>{busy='source-refresh';refreshPromise=Promise.resolve().then(()=>{busy='';refreshPromise=null;});};
     this.setBusy=value=>{busy=value;};
-  },registerEnsemble,ensembleRequestedSize,ensembleReportSheets,showEnsembleMetric,screeningNotesText,ensembleState,ensembleTestSetFile,ensembleReferenceEntries,ensembleAction,ensembleAudit,ensembleTestReport,ensembleCurrent,importEnsembleReference,
+  },registerEnsemble,ensembleRequestedSize,ensembleReportSheets,showEnsembleMetric,screeningNotesText,ensembleLegacyNotesText,ensembleState,ensembleTestSetFile,ensembleReferenceEntries,ensembleAction,ensembleAudit,ensembleTestReport,ensembleCurrent,importEnsembleReference,
     restoreLegacyResults(id){
       screeningStagesReady=()=>true;
       workspace.pilot.rounds=[{ids:[id]}];
@@ -96,7 +96,7 @@ vm.runInNewContext(code.replace(/\ninit\(\);/, `
     finalDecision,summary,selectedExportRecords,renderEnsemble,changeSource(){source.sourceSig='new-source';}};
 `),context);
 const w=context.workflow;
-let requests=0,main=false,pilotProgress='',dropped=0,stopAt=0;const analysisRequests=[];
+let requests=0,main=false,pilotProgress='',dropped=0,stopAt=0;const analysisRequests=[];let condenseRequests=0;
 w.setup(records,protocol,async (_base,request)=>{
   if(request.action==='screening-ensemble-config')return {version:method.version,models};
   if(request.action==='screening-pilot-analysis'){analysisRequests.push(request.report);return {model:'gpt-6.2-astra',summary:'Synthetic summary of the failed pilot.',
@@ -397,7 +397,8 @@ el('ensemble-size-prevalence').value='100';
   // A failed pilot is analysed once by GPT; the notes are kept, shown again for the next pilot, and re-pilot draws a new test set.
   w.setup(records,protocol,async (_base,request)=>{
     if(request.action==='screening-ensemble-config')return {version:method.version,models};
-    if(request.action==='screening-pilot-analysis'){analysisRequests.push(request.report);return {model:'gpt-6.2-astra',summary:'Synthetic summary of the failed pilot.',
+    if(request.action==='screening-pilot-notes'){condenseRequests++;return {model:'gpt-6.2-astra',notes:['Condensed point one.','Condensed point two.']};}
+    if(request.action==='screening-pilot-analysis'){analysisRequests.push(request.report);return {model:'gpt-6.2-astra',summary:'Synthetic summary of the failed pilot.',notes:['Mark criteria the abstract does not report as Uncertain, not Exclude.','Recheck human result #5.'],
       causes:[{cause:'Missing information treated as a reason to exclude',records:2,examples:[3,7]}],recommendations:[{target:'prompt',change:'Do not exclude when the abstract does not report the design.'}],possible_reference_errors:[5]};}
     return Number(request.record.title.split(' ').at(-1))>=200?readings('no','no','no'):readings('yes','yes','yes');
   });
@@ -414,7 +415,8 @@ el('ensemble-size-prevalence').value='100';
   assert.equal(analysisRequests[0].missed.length,failedReport.missed.length);
   assert(analysisRequests[0].missed[0].abstract&&analysisRequests[0].missed[0].gptReason,'The analysis sees each missed record with its abstract and reasons');
   assert.equal(failing.analysis.summary,'Synthetic summary of the failed pilot.');
-  assert.match(w.screeningNotesText(),/not passed · analysed by gpt-6\.2-astra\nSynthetic summary of the failed pilot\.[\s\S]*- \[prompt\] Do not exclude when the abstract does not report the design\./,'The analysis is added to Screening notes');
+  assert.match(w.screeningNotesText(),/^Pilot \d{4}-\d\d-\d\d · 50 records · sensitivity [\d.]+% \(lower bound [\d.]+%\) · \d+\/50 eligible missed\n- Mark criteria the abstract does not report as Uncertain, not Exclude\.\n- Recheck human result #5\.$/,'Screening notes get one results line and the key changes');
+  assert(!w.screeningNotesText().includes('Synthetic summary'),'The long analysis stays in the background');
   // Screening notes open, edit and save like the other pilot dialogs.
   el('screening-notes-dialog').showModal=function(){this.open=true;};el('screening-notes-dialog').close=function(){this.open=false;};
   el('open-screening-notes').handlers.click();
@@ -433,14 +435,24 @@ el('ensemble-size-prevalence').value='100';
   w.renderEnsemble();
   assert.equal(analysisRequests.length,1,'Rendering again does not repeat the analysis');
   // An analysis saved before Screening notes existed is added once when the result is shown.
-  const count=()=>(w.screeningNotesText().match(/Synthetic summary of the failed pilot/g)||[]).length,before=count();
+  const count=()=>(w.screeningNotesText().match(/Mark criteria the abstract does not report/g)||[]).length,before=count();
   delete failing.analysis.inNotes;w.renderEnsemble();await new Promise(resolve=>setTimeout(resolve,20));
   assert.equal(count(),before+1);assert.equal(failing.analysis.inNotes,true);
   w.renderEnsemble();await new Promise(resolve=>setTimeout(resolve,20));assert.equal(count(),before+1,'Added only once');
+  // A long entry from the earlier format is condensed and replaced when it was not edited.
+  delete failing.analysis.notes;
+  const legacy=w.ensembleLegacyNotesText(failing,w.ensembleTestReport(failing),failing.analysis);
+  el('open-screening-notes').handlers.click();el('screening-notes-text').value='My own line.\n\n'+legacy;el('screening-notes-text').handlers.input();
+  await el('save-screening-notes').handlers.click();el('close-screening-notes').handlers.click();
+  w.renderEnsemble();await new Promise(resolve=>setTimeout(resolve,20));
+  assert.equal(condenseRequests,1,'The saved analysis is condensed once');
+  assert(!w.screeningNotesText().includes('Synthetic summary'),'The long entry is replaced');
+  assert.match(w.screeningNotesText(),/^My own line\.\n\nPilot [^\n]+\n- Condensed point one\.\n- Condensed point two\.$/);
+  w.renderEnsemble();await new Promise(resolve=>setTimeout(resolve,20));assert.equal(condenseRequests,1);
   await w.ensembleAction('next-round');
   const repilot=w.ensembleState().test;
   assert.notEqual(repilot,failing);assert(repilot.ids.every(id=>!failing.ids.includes(id)),'Re-pilot draws records not used before');
-  assert.match(w.screeningNotesText(),/Do not exclude when the abstract does not report the design\./,'Screening notes keep the analysis for the next pilot');
+  assert.match(w.screeningNotesText(),/Condensed point one\./,'Screening notes keep the analysis for the next pilot');
   // An entered Test set size replaces the calculated size; invalid entries say so and draw nothing.
   w.setup(records,protocol,async()=>{throw new Error('offline');});
   el('ensemble-size-total').value='';el('ensemble-size-prevalence').value='8';el('ensemble-size-custom').value='25';

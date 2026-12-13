@@ -2989,7 +2989,7 @@ function renderEnsemblePilotResults(test){
   if(failed){
     if(!test.analysis&&!ensembleAnalysisTried.has(test)){ensembleAnalysisTried.add(test);setTimeout(()=>runEnsembleAnalysis(test).catch(()=>{}),0);}
     // The analysis runs in the background and goes into Screening notes; only a failure is shown here.
-    if(test.analysis&&!test.analysis.inNotes&&!ensembleSaving)setTimeout(()=>ensembleAddAnalysisToNotes(test).catch(()=>{}),0);
+    if(test.analysis&&!(test.analysis.inNotes&&test.analysis.notes?.length)&&!ensembleSaving)setTimeout(()=>ensembleAddAnalysisToNotes(test).catch(()=>{}),0);
     if(!test.analysis&&ensembleAnalysing!==test&&ensembleAnalysisError.has(test))
       content+='<p class="hint">'+esc(ensembleAnalysisError.get(test))+' '+ensembleButton('analyse','Retry the analysis',!!busy)+'</p>';
     content+='<p class="hint">Revise the Screening prompt or criteria using Screening notes, then re-pilot. Re-pilot draws a new random test set from records not used before.</p>';
@@ -3638,7 +3638,7 @@ async function runEnsembleAnalysis(test){
     const base=await findTypesafeBackend();
     const result=await typesafeRequest(base,{action:'screening-pilot-analysis',report:ensembleAnalysisInput(test,report)});
     if(!ensembleCurrent()||ensembleState().test!==test)return;
-    const analysis={at:now(),model:result.model,summary:result.summary,causes:result.causes||[],recommendations:result.recommendations||[],
+    const analysis={at:now(),model:result.model,summary:result.summary,notes:result.notes||[],causes:result.causes||[],recommendations:result.recommendations||[],
       possibleReferenceErrors:result.possible_reference_errors||[]};
     const previousNotes=workspace.screeningNotes;
     await ensembleCommit(()=>{test.analysis=analysis;ensembleAppendNotes(test,report);},()=>{delete test.analysis;workspace.screeningNotes=previousNotes;});
@@ -3651,12 +3651,29 @@ function ensembleAppendNotes(test,report){
   workspace.screeningNotes={text:(screeningNotesText()?screeningNotesText().replace(/\s+$/,'')+'\n\n':'')+entry,updatedAt:now()};
   test.analysis.inNotes=true;
 }
-// Analyses saved before Screening notes existed are added when the test is next shown.
+// Analyses saved before Screening notes existed, or written in the longer format, are brought up to
+// date when the test is next shown. A long entry is replaced only if it was not edited.
+const ensembleCondensing=new WeakSet();
 async function ensembleAddAnalysisToNotes(test){
-  const report=ensembleTestReport(test);
-  if(!report||!test.analysis||test.analysis.inNotes||ensembleSaving||!ensembleCurrent())return;
-  const previousNotes=workspace.screeningNotes;
-  await ensembleCommit(()=>ensembleAppendNotes(test,report),()=>{workspace.screeningNotes=previousNotes;delete test.analysis.inNotes;});
+  const report=ensembleTestReport(test),analysis=test.analysis;
+  if(!report||!analysis||analysis.inNotes&&analysis.notes?.length||ensembleSaving||!ensembleCurrent()||ensembleCondensing.has(test))return;
+  ensembleCondensing.add(test);
+  let notes=analysis.notes;
+  if(!notes?.length){
+    const base=await findTypesafeBackend();
+    notes=(await typesafeRequest(base,{action:'screening-pilot-notes',analysis:{summary:analysis.summary,causes:analysis.causes,
+      recommendations:analysis.recommendations,possible_reference_errors:analysis.possibleReferenceErrors}})).notes||[];
+    if(!notes.length||!ensembleCurrent()||test.analysis!==analysis)return; // kept marked: not retried until reload
+  }
+  const previousNotes=workspace.screeningNotes,previous={notes:analysis.notes,inNotes:analysis.inNotes};
+  await ensembleCommit(()=>{
+    const legacy=analysis.inNotes?ensembleLegacyNotesText(test,report,analysis):'';
+    analysis.notes=notes;
+    if(!analysis.inNotes)ensembleAppendNotes(test,report);
+    else if(legacy&&screeningNotesText().includes(legacy))
+      workspace.screeningNotes={text:screeningNotesText().replace(legacy,ensembleNotesText(test,report,analysis)),updatedAt:now()};
+  },()=>{workspace.screeningNotes=previousNotes;Object.assign(analysis,previous);});
+  ensembleCondensing.delete(test);
 }
 // Screening notes: one editable text per project. Failed-pilot analyses are appended to it.
 let screeningNotesOpened='';
@@ -3666,8 +3683,15 @@ function closeScreeningNotes(event){
   if($('screening-notes-text').value!==screeningNotesOpened&&!confirm('Discard unsaved screening notes?')){event?.preventDefault();return;}
   $('screening-notes-dialog').close();
 }
-// A failed pilot's analysis as plain text for the Screening notes.
+// A failed pilot in Screening notes: one line of results and the analysis's 3-5 key changes.
 function ensembleNotesText(test,report,analysis){
+  const points=analysis.notes?.length?analysis.notes:(analysis.recommendations||[]).slice(0,5).map(r=>r.change||'');
+  return ['Pilot '+String(test.at||'').slice(0,10)+' · '+test.ids.length+' records · sensitivity '+ensemblePercent(report.sensitivity)+
+      ' (lower bound '+ensemblePercent(report.lower)+') · '+report.missed.length+'/'+report.eligible+' eligible missed',
+    ...points.filter(Boolean).map(point=>'- '+point)].join('\n');
+}
+// The longer format written before 2026-12-14, recognised so it can be replaced by the short one.
+function ensembleLegacyNotesText(test,report,analysis){
   const refs=numbers=>numbers?.length?' (records '+numbers.map(n=>'#'+n).join(', ')+')':'';
   return ['Pilot of '+String(test.at||'').slice(0,10)+' · '+test.ids.length+' records · sensitivity '+ensemblePercent(report.sensitivity)+', lower bound '+ensemblePercent(report.lower)+
       ', '+report.missed.length+' of '+report.eligible+' eligible missed · not passed · analysed by '+(analysis.model||ENSEMBLE_ANALYSIS_NAME),
