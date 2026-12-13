@@ -216,7 +216,7 @@ th{background:#f4f4f4}
 .clear-action svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
 
 #screening-stages-dialog{width:min(900px,calc(100vw - 28px));max-height:85vh}#screening-notes-dialog{width:min(900px,calc(100vw - 28px))}
-#ensemble-metric-dialog{width:min(1100px,calc(100vw - 28px))}#ensemble-metric-body{max-height:calc(85vh - 70px);overflow:auto;font-size:13px;line-height:1.55}#ensemble-metric-body .table-scroll{overflow-x:auto}#ensemble-metric-body table{width:100%;border-collapse:collapse;font-size:12px;line-height:1.5;margin:6px 0 12px}#ensemble-metric-body th,#ensemble-metric-body td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;white-space:normal;overflow-wrap:anywhere}#ensemble-metric-body tbody th{width:30%;font-weight:600;color:var(--ink2)}#ensemble-metric-body .records td:nth-child(2){min-width:220px}#ensemble-metric-body .records td:nth-child(5){min-width:320px}#ensemble-metric-body .metric-value{font-size:22px;font-weight:700;margin:0 0 8px}.metric-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:9px;overflow:hidden}.metric-tile{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:8px 12px;border:0;background:#f7f7f7;text-align:left;font:inherit;cursor:pointer;min-width:0}.metric-tile:hover{background:#efeff5}.metric-tile:focus-visible{outline:2px solid var(--plum);outline-offset:-2px}.metric-tile strong{font-size:18px}.metric-tile span{font-size:11px;color:var(--muted);line-height:1.35}@media(max-width:760px){.metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#ensemble-metric-dialog{width:min(1100px,calc(100vw - 28px))}#ensemble-metric-body{max-height:calc(85vh - 70px);overflow:auto;font-size:13px;line-height:1.55}#ensemble-metric-body .table-scroll{overflow-x:auto}#ensemble-metric-body table{width:100%;border-collapse:collapse;font-size:12px;line-height:1.5;margin:6px 0 12px}#ensemble-metric-body th,#ensemble-metric-body td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;white-space:normal;overflow-wrap:anywhere}#ensemble-metric-body tbody th{width:30%;font-weight:600;color:var(--ink2)}#ensemble-metric-body .records td:nth-child(2){min-width:220px}#ensemble-metric-body .records td:nth-child(5){min-width:320px}#ensemble-metric-body .metric-value{font-size:22px;font-weight:700;margin:0 0 8px}.test-result-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:0 0 8px}.test-result-head .sub-head{margin:0}.pilot-results .test-result-head .verdict{margin:0}.metric-summary>div{padding:6px 10px;cursor:pointer}.metric-summary span{line-height:1.35}.metric-summary>div:hover{background:#efeff5}.metric-summary>div:focus-visible{outline:2px solid var(--plum);outline-offset:-2px}.metric-summary>div:nth-child(5){border-left:0}.metric-summary>div:nth-child(n+5){border-top:1px solid var(--line)}@media(max-width:620px){.metric-summary>div:nth-child(odd){border-left:0}}
 #screening-stages-dialog .panel-head,#screening-stages-dialog .panel-body{padding:10px 16px}
 .stage-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid #e8e9ef}
 .stage-text{flex:1;min-width:0;font-size:12px;white-space:pre-line;line-height:1.45}
@@ -2977,14 +2977,15 @@ function renderEnsemblePilotResults(test){
       gold.toLocaleString()+' / '+total.toLocaleString()+' uploaded.</p>';
     return;
   }
-  const heading='<h3 class="sub-head">Test result</h3>';
+  const heading='<div class="test-result-head"><h3 class="sub-head">Test result</h3>';
   const incomplete=report.eligible<test.eligibleTarget;
   const verdict=report.passed?'Passed. Main screening is open.':incomplete?
     'Not yet assessable. The reference set has '+report.eligible+' eligible records; '+test.eligibleTarget+' are required.':
     'Not passed. The one-sided 95% lower bound for sensitivity is below 95%.';
-  let content=heading+'<p class="verdict '+(report.passed?'pass':'fail')+'">'+esc(verdict)+'</p>'+
-    '<div class="metric-grid">'+ensembleMetrics(test,report).map(m=>'<button type="button" class="metric-tile" data-ensemble-metric="'+m.key+'" title="How this is calculated">'+
-      '<strong>'+esc(m.value)+'</strong><span>'+esc(m.label)+'</span></button>').join('')+'</div>';
+  // Laid out like the Screening source summary; each result opens how it was calculated.
+  let content=heading+'<p class="verdict '+(report.passed?'pass':'fail')+'">'+esc(verdict)+'</p></div>'+
+    '<div class="source-summary metric-summary">'+ensembleMetrics(test,report).map(m=>'<div role="button" tabindex="0" data-ensemble-metric="'+m.key+'" title="How this is calculated">'+
+      '<strong>'+esc(m.value)+'</strong><span>'+esc(m.label)+'</span></div>').join('')+'</div>';
   const failed=!report.passed&&!incomplete;
   if(failed){
     if(!test.analysis&&!ensembleAnalysisTried.has(test)){ensembleAnalysisTried.add(test);setTimeout(()=>runEnsembleAnalysis(test).catch(()=>{}),0);}
@@ -3870,6 +3871,7 @@ function bindEnsemble(){
     if(!downloadButton.contains(event.target)&&!downloadMenu.contains(event.target))setEnsembleDownloadOpen(false);
   });
   $('ensemble-pilot-results').addEventListener('click',event=>{const tile=event.target.closest?.('[data-ensemble-metric]');if(tile)showEnsembleMetric(tile.dataset.ensembleMetric);});
+  $('ensemble-pilot-results').addEventListener('keydown',event=>{const tile=event.target.closest?.('[data-ensemble-metric]');if(tile&&(event.key==='Enter'||event.key===' ')){event.preventDefault();showEnsembleMetric(tile.dataset.ensembleMetric);}});
   $('ensemble-metric-close').addEventListener('click',()=>$('ensemble-metric-dialog').close());
   const referenceFile=$('ensemble-reference-file');
   $('ensemble-reference-import').addEventListener('click',()=>referenceFile.click());
