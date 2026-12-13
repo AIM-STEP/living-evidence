@@ -3458,14 +3458,18 @@ function ensembleTableEntries(table){
   if(at.a<0&&at.b<0&&at.final<0&&at.notes<0)throw new Error('The file has no screening decision column.');
   const cell=(row,i)=>i<0?'':String(row[i]||'').trim();
   return rows.map(row=>{
+    // An unreadable decision only matters if the row belongs to the test set; the importer checks that.
+    let invalid='';
     const vote=i=>{
       const value=cell(row,i);
-      if(value&&!ensembleDecision(value))throw new Error('Unrecognised screening decision "'+value+'". Use a word such as Include, Exclude or Uncertain.');
+      if(value&&!ensembleDecision(value))invalid||=value;
       return ensembleDecision(value)||'';
     };
-    return ensembleReferenceEntry({keys:keyColumns.map(i=>cell(row,i)),sample:cell(row,at.sample),doi:cell(row,at.doi),title:cell(row,at.title),
+    const entry=ensembleReferenceEntry({keys:keyColumns.map(i=>cell(row,i)),sample:cell(row,at.sample),doi:cell(row,at.doi),title:cell(row,at.title),
       notes:at.notes<0?[]:[cell(row,at.notes)],labels:[],a:vote(at.a),b:vote(at.b),
       final:cell(row,at.final)==='-1'?'':vote(at.final)});
+    if(invalid)entry.invalid=invalid;
+    return entry;
   });
 }
 async function importEnsembleReference(contents){
@@ -3474,7 +3478,7 @@ async function importEnsembleReference(contents){
   const test=ensembleState().test,pending=new Set(test.ids.filter(id=>!test.gold[id]));
   if(!pending.size)return;
   const entries=ensembleReferenceEntries(contents);
-  const token=ensembleSampleToken(test),sampleIds=new Set(test.ids),seen=new Set();
+  const sampleIds=new Set(test.ids),seen=new Set();
   const normal=value=>String(value||'').toLowerCase().replace(/^https?:\/\/(dx\.)?doi\.org\//,'').replace(/[^a-z0-9]/g,'');
   const index=field=>{
     const map=new Map();
@@ -3486,11 +3490,13 @@ async function importEnsembleReference(contents){
   };
   const byDoi=index('doi'),byTitle=index('title');
   const votes={a:{...test.votes.a},b:{...test.votes.b}},gold={...test.gold};
+  // The file may hold more records than the test set (for example a larger human screening sheet):
+  // records outside the test set are ignored, and only test-set records are checked.
   let unmatched=0;
   for(const entry of entries){
-    if(entry.sample&&entry.sample!==token)throw new Error('The file belongs to a different test set.');
     const id=entry.keys.find(key=>sampleIds.has(key))||byDoi.get(normal(entry.doi))||byTitle.get(normal(entry.title));
     if(!id){unmatched++;continue;}
+    if(entry.invalid)throw new Error('Unrecognised screening decision "'+entry.invalid+'". Use a word such as Include, Exclude or Uncertain.');
     if(seen.has(id))throw new Error('The file contains a duplicate record: '+(recordById.get(id)?.title||id)+'.');
     seen.add(id);
     const {a:first,b:second}=entry,agreed=entry.final;
@@ -3505,13 +3511,13 @@ async function importEnsembleReference(contents){
     if(first){votes.a[id]=first;votes.b[id]=second;}
     gold[id]=decision;
   }
-  if(unmatched)throw new Error(unmatched.toLocaleString()+' record'+(unmatched===1?' in the file does':'s in the file do')+' not match the current test set.');
+  if(!seen.size)throw new Error('None of the records in the file match the current test set.');
   const missing=[...pending].filter(id=>!seen.has(id)).length;
   if(missing)throw new Error('The file is missing '+missing.toLocaleString()+' record'+(missing===1?'':'s')+' awaiting gold-standard decisions.');
   const previous={votes:test.votes,gold:test.gold,referenceImportedAt:test.referenceImportedAt,referenceCriteriaSig:test.referenceCriteriaSig};
   const criteria=ensembleCriteria(),referenceCriteriaSig=test.referenceCriteriaSig||(criteria?fingerprint(criteria):null);
   await ensembleCommit(()=>Object.assign(test,{votes,gold,referenceImportedAt:now(),referenceCriteriaSig}),()=>Object.assign(test,previous));
-  ensembleStatus.pilot='';
+  ensembleStatus.pilot=unmatched?'Human screening results uploaded for '+seen.size.toLocaleString()+' test records; '+unmatched.toLocaleString()+' other record'+(unmatched===1?' in the file was':'s in the file were')+' ignored.':'';
   render();
 }
 function ensembleInitializeAudit(main){
