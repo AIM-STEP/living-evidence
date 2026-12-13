@@ -2986,21 +2986,17 @@ function renderEnsemblePilotResults(test){
   panel.innerHTML=content;
 }
 // The headline pilot results. Each tile opens how it was calculated, with this test's numbers.
-function ensembleModelSensitivity(report,role){
-  const c=report.models[role].confusion;
-  return c.tp+c.fn?c.tp/(c.tp+c.fn):null;
-}
 function ensembleMetrics(test,report){
-  const pct=ensemblePercent,r=report.routes;
+  const pct=ensemblePercent,mcc=value=>value==null?'—':value.toFixed(3);
   return [
     {key:'sensitivity',value:pct(report.sensitivity),label:'Sensitivity'+(report.ci?' (95% CI '+pct(report.ci[0])+'–'+pct(report.ci[1])+')':'')},
     {key:'lower',value:pct(report.lower),label:'One-sided 95% lower bound (pass ≥ 95%)'},
     {key:'missed',value:report.missed.length+' / '+report.eligible,label:'Eligible records missed'},
     {key:'specificity',value:pct(report.specificity),label:'Specificity (ineligible records excluded)'},
-    {key:'eligible',value:report.eligible+' / '+test.eligibleTarget,label:'Eligible records in the reference set / required'},
-    {key:'routes',value:r.include+' · '+r.human+' · '+r.exclude,label:'Auto-include · human review · auto-exclude'},
-    {key:'models',value:ensembleMethod.roles.map(role=>pct(ensembleModelSensitivity(report,role))).join(' · '),label:'Sensitivity of GPT · DeepSeek · JEV alone'},
-    {key:'reliability',value:report.invalidRecords+' · '+report.failedQuotes,label:'Invalid model replies · unverified quotes'}
+    {key:'accuracy',value:pct(report.accuracy),label:'Accuracy'},
+    {key:'mcc',value:mcc(report.mcc),label:'Matthews correlation coefficient (MCC)'},
+    {key:'fnr',value:pct(report.loss),label:'False negative rate'+(report.lossCI?' (95% CI '+pct(report.lossCI[0])+'–'+pct(report.lossCI[1])+')':'')},
+    {key:'weighted',value:mcc(report.weightedMcc),label:'Weighted MCC (false negatives × 10)'}
   ];
 }
 function showEnsembleMetric(key){
@@ -3038,27 +3034,20 @@ function showEnsembleMetric(key){
   }else if(key==='specificity')body=terms+table([['Formula','Ineligible records excluded ÷ all ineligible records = TN ÷ (TN + FP)'],
     ['This test',tn+' ÷ ('+tn+' + '+fp+') = '+pct(report.specificity)],
     ['Meaning','The share of human-excluded records the models removed without human review. The rest go to human review, which costs time but loses no evidence.']]);
-  else if(key==='eligible'){
-    const total=test.libraryTotal||0,expected=Math.max(1,Math.round(total*test.prevalence));
-    body=p('Enough eligible records are needed for a 95% sensitivity claim to be possible at all.')+table([
-      ['Expected eligible records in the library',expected.toLocaleString()+' = '+total.toLocaleString()+' records × '+pct(test.prevalence)+' estimated eligible proportion'],
-      ['Required',test.eligibleTarget+': the smallest number of eligible records for which zero misses gives a one-sided 95% lower bound of at least 95% (hypergeometric, '+expected.toLocaleString()+' eligible in the library)'],
-      ['This test',report.eligible+' eligible records in the reference set (human Include '+test.ids.filter(id=>test.gold[id]==='yes').length+', Uncertain '+test.ids.filter(id=>test.gold[id]==='maybe').length+')'],
-      ['If too few',report.eligible<test.eligibleTarget?'Randomly draw more records to add eligible records.':'Enough.']]);
-  }else if(key==='routes')body=p('How each record was routed from the three model answers. Invalid replies always go to human review.')+table([
-    ['Auto-include ('+r.include+')','JEV answers Include and at least one of GPT and DeepSeek does not answer Exclude; or JEV answers Uncertain, neither GPT nor DeepSeek answers Exclude, and at least one of them answers Include.'],
-    ['Auto-exclude ('+r.exclude+')','All three answer Exclude, JEV excludes independently, its quoted abstract evidence is found in the abstract, and it confirms both other reasons.'],
-    ['Human review ('+r.human+')','Every other record.'],
-    ['Share sent to human review',r.human+' ÷ '+n+' = '+pct(report.humanShare)]]);
-  else if(key==='models')body=p('Each model on its own, counting its Include or Uncertain answer as keeping the record. The final route needs agreement, so it misses fewer records than any single model.')+table(
-    ensembleMethod.roles.map(role=>{
-      const c=report.models[role].confusion;
-      return [ensembleNames[role]+' ('+(test.models?.[role]||'')+')','Sensitivity '+c.tp+' ÷ ('+c.tp+' + '+c.fn+') = '+pct(ensembleModelSensitivity(report,role))+
-        '; specificity '+c.tn+' ÷ ('+c.tn+' + '+c.fp+') = '+pct(c.tn+c.fp?c.tn/(c.tn+c.fp):null)+(report.models[role].invalid?'; '+report.models[role].invalid+' invalid replies':'')];
-    }));
-  else if(key==='reliability')body=table([
-    ['Invalid model replies','Records where at least one model gave no usable answer: '+report.invalidRecords+' of '+n+'. They are counted as Uncertain and sent to human review.'],
-    ['Unverified quotes','Records where JEV quoted text that is not in the abstract: '+report.failedQuotes+(report.quoteFailureShare!=null?' ('+pct(report.quoteFailureShare)+' of records with quoted evidence)':'')+'. Such records are never auto-excluded.']]);
+  else if(key==='accuracy')body=terms+table([['Formula','Records where the AI route agrees with the human result ÷ all records = (TP + TN) ÷ N'],
+    ['This test','('+tp+' + '+tn+') ÷ '+n+' = '+pct(report.accuracy)],
+    ['Caution','Eligible records are few, so accuracy stays high even when several are missed. Read it with sensitivity and MCC.']]);
+  else if(key==='mcc'||key==='weighted'){
+    const w=key==='weighted'?10:1,f=fn*w,den=(tp+fp)*(tp+f)*(tn+fp)*(tn+f),value=key==='weighted'?report.weightedMcc:report.mcc;
+    body=terms+table([['Formula',(w>1?'MCC with each false negative counted 10 times (FN′ = 10 × FN), so missing an eligible record weighs ten times as much as keeping an ineligible one: ':'')+
+      '(TP × TN − FP × '+(w>1?'FN′':'FN')+') ÷ √[(TP + FP)(TP + '+(w>1?'FN′':'FN')+')(TN + FP)(TN + '+(w>1?'FN′':'FN')+')]'],
+      ['This test','TP = '+tp+', TN = '+tn+', FP = '+fp+', '+(w>1?'FN′ = 10 × '+fn+' = '+f:'FN = '+fn)+'<br>('+tp+' × '+tn+' − '+fp+' × '+f+') ÷ √('+(tp+fp)+' × '+(tp+f)+' × '+(tn+fp)+' × '+(tn+f)+') = '+
+        (value==null?'— (not defined: a factor under the square root is 0)':value.toFixed(3))],
+      ['Reading','From −1 to 1. 1 = full agreement with the human results, 0 = no better than chance, below 0 = disagreement. MCC uses all four cells, so it stays informative when eligible records are rare.'+(den?'':' It cannot be calculated when the test set has no eligible or no ineligible records, or nothing in one route.')]]);
+  }else if(key==='fnr')body=terms+table([['Formula','Eligible records excluded ÷ all eligible records = FN ÷ (TP + FN) = 1 − sensitivity'],
+    ['This test',fn+' ÷ ('+tp+' + '+fn+') = '+pct(report.loss)],
+    ['95% CI','1 − the exact sensitivity interval: '+(report.lossCI?pct(report.lossCI[0])+' to '+pct(report.lossCI[1]):'—')],
+    ['Meaning','The share of eligible evidence the models would lose without human review.']]);
   $('ensemble-metric-title').textContent=metric.label+(key==='missed'?' ('+fn+')':'');
   $('ensemble-metric-body').innerHTML='<p class="metric-value">'+esc(metric.value)+'</p>'+body;
   $('ensemble-metric-dialog').showModal();
@@ -3560,6 +3549,8 @@ function ensembleReportSheets(test,report){
     ['Specificity',pct(report.specificity),'Share of ineligible records excluded automatically.'],
     ['Accuracy',pct(report.accuracy),''],
     ['MCC',report.mcc==null?'':Number(report.mcc.toFixed(4)),'Matthews correlation coefficient, from -1 to 1.'],
+    ['False negative rate',pct(report.loss),'Eligible records excluded / all eligible records = 1 - sensitivity.'],
+    ['Weighted MCC (false negatives x 10)',report.weightedMcc==null?'':Number(report.weightedMcc.toFixed(4)),'MCC with each missed eligible record counted ten times.'],
     ['Workload saved vs double screening',pct(report.workloadSaved),'1 - records sent to human review / (2 x test records).'],
     ['Routed to Include',report.routes.include,'Kept without human review.'],
     ['Routed to Human review',report.routes.human,'Sent to a human reviewer.'],

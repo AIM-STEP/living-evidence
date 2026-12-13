@@ -236,13 +236,14 @@ el('ensemble-size-prevalence').value='100';
   assert.match(results.innerHTML,/Specificity \(ineligible records excluded\)/);assert(!results.innerHTML.includes('Workload saved'),'Workload saved is not shown on the page');
   assert.equal((results.innerHTML.match(/data-ensemble-metric=/g)||[]).length,8,'Eight result tiles, each opening how it is calculated');
   el('ensemble-metric-dialog').showModal=function(){this.open=true;};
-  for(const key of ['sensitivity','lower','missed','specificity','eligible','routes','models','reliability']){
+  for(const key of ['sensitivity','lower','missed','specificity','accuracy','mcc','fnr','weighted']){
     w.showEnsembleMetric(key);
     assert(el('ensemble-metric-dialog').open,key+' opens its calculation');el('ensemble-metric-dialog').open=false;
     assert(!/undefined|NaN/.test(el('ensemble-metric-body').innerHTML),key+' shows no undefined values');
   }
   w.showEnsembleMetric('sensitivity');assert.match(el('ensemble-metric-body').innerHTML,/50 ÷ \(50 \+ 0\) = 100\.00%/);
-  w.showEnsembleMetric('eligible');assert.match(el('ensemble-metric-body').innerHTML,/human Include \d+, Uncertain \d+/);
+  w.showEnsembleMetric('fnr');assert.match(el('ensemble-metric-body').innerHTML,/0 ÷ \(50 \+ 0\) = 0\.00%/);
+  w.showEnsembleMetric('weighted');assert.match(el('ensemble-metric-body').innerHTML,/FN′ = 10 × 0 = 0/);
   // The validation report is an Excel workbook with the verdict, every record, misses, models and settings.
   const sheets=w.ensembleReportSheets(test,w.ensembleTestReport(test));
   assert.equal(JSON.stringify(sheets.map(s=>s.name)),JSON.stringify(['Summary','Records','Missed','Models','Registration']));
