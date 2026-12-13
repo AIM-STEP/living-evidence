@@ -1340,7 +1340,7 @@ function pilotCard(rec,st,index){
   return '<article id="pilot-record-'+esc(id)+'" class="record'+(saved&&h.review==='mistake'?' differ':'')+'"><div class="record-head"><div><div class="source-record-number">'+esc(recordHeadingMeta(rec))+'</div><h3>'+excerpt(rec.title,quotes)+'</h3><div class="meta">'+esc([rec.authors.slice(0,3).join(', '),rec.year,rec.journal,rec.doi?'DOI: '+rec.doi:''].filter(Boolean).join(' · '))+'</div></div>'+(saved?'<button type="button" class="badge pilot-review-toggle" data-toggle-assessment="'+esc(id)+'" aria-expanded="'+!collapsed+'" aria-controls="'+esc(assessmentId)+'">'+(h.review==='agree'?'Agreed':'Corrected')+'<span class="review-chevron" aria-hidden="true">⌄</span></button>':'')+'</div>'+abstractBlock(id,rec.abstract,quotes)+'<div id="'+esc(assessmentId)+'" data-pilot-assessment'+(collapsed?' hidden':'')+'>'+ai+buttons+correction+(pilotReviewErrors.has(id)?'<p class="notice error" role="alert">'+esc(pilotReviewErrors.get(id))+'</p>':'')+'</div></article>';
 }
 function renderPilot(){
-  if(globalThis.AimstepScreeningEnsemble){if(globalThis.AimstepScreeningPrompt)$('open-screening-prompt').disabled=clearActionsBlocked();$('open-screening-notes').disabled=!workspace;renderEnsemble();return;}
+  if(globalThis.AimstepScreeningEnsemble){if(globalThis.AimstepScreeningPrompt){$('open-screening-prompt').disabled=clearActionsBlocked()||promptAutoGenerating;$('open-screening-prompt').title=promptAutoGenerating?'Generating the Screening prompt from the saved criteria…':'';}$('open-screening-notes').disabled=!workspace;renderEnsemble();return;}
   if(!workspace?.pilot)return;
   const p=workspace.pilot,last=p.rounds.length-1;
   if(pilotView<0||pilotView>last)pilotView=last;
@@ -2458,7 +2458,7 @@ async function saveStageSettings({confirmedClear=false}={}){
   if(next.elements.length>100){error('At most 100 elements can be configured.');return false}
   if(!AimstepScreeningStages.draftValid(next.elements)){error('Give each element a name and at least one inclusion or exclusion rule.');return false}
   if(screeningStagesReady()&&screeningStageSig()===AimstepScreeningStages.signature(next)){
-    stagesInitial=stageDraftSignature();$('stages-status').textContent='Screening criteria saved.';toast('Screening criteria saved.');return true;
+    stagesInitial=stageDraftSignature();$('stages-status').textContent='Screening criteria saved.';toast('Screening criteria saved.');if(typeof autoGenerateScreeningPrompt==='function')autoGenerateScreeningPrompt();return true;
   }
   const hasResults=screeningHasProgress();
   if(hasResults&&!confirmedClear&&!confirm('Save these screening criteria? Existing pilot and formal assessments will be archived. Start a new pilot and re-screen all records, including earlier exclusions.'))return false;
@@ -2476,7 +2476,7 @@ async function saveStageSettings({confirmedClear=false}={}){
     pilotReviewDrafts.clear();pilotReviewErrors.clear();expandedPilotAssessments.clear();fullReviewErrors.clear();exclusionDrafts.clear();expandedFullAssessments.clear();collapsedFullAssessments.clear();fullNow.clear();fullDone.length=0;pilotView=-1;pilotFilter='agreed';fullFilter='';
     stagesInitial=stageDraftSignature();$('stages-error').hidden=true;$('stages-status').textContent='Screening criteria saved. Start a new pilot to use these settings.';toast(next.elements.length?'Screening criteria saved.':'Screening criteria cleared.');
     showNotice('pilot-message','');showNotice('full-message','');
-    stagesBase=source.criteriaSig;return true;
+    stagesBase=source.criteriaSig;if(typeof autoGenerateScreeningPrompt==='function')autoGenerateScreeningPrompt();return true;
   }catch(e){workspace=previous;publishSummary();error('Could not save screening criteria: '+e.message);return false}
   finally{stagesSaving=false;busy='';$('save-stages').disabled=false;$('reset-stages').disabled=false;$('stages-items').inert=false;render();}
 }
@@ -2539,6 +2539,43 @@ async function refreshScreeningPromptContext(){
   try{await loadSource();if(sourceError)throw Error(sourceError);return screeningPromptContext();}
   finally{busy='';render();}
 }
+// The standard four-part Screening prompt is written by the server's GPT model.
+async function gptPromptRequest(payload,signal){
+  try{
+    const base=await findTypesafeBackend(signal);
+    const data=await typesafeRequest(base,{action:'screening-prompt-generate',messages:payload.messages,format:payload.format},signal);
+    return {content:data.content,model:data.model};
+  }catch(error){
+    if(error.name!=='AbortError'&&/could not complete this request|Cannot reach the TypeSafe/.test(error.message))
+      throw Error('The AI prompt generation service is unavailable. Try again shortly or contact the AIM-STEP administrator.');
+    throw error;
+  }
+}
+// After Screening criteria are saved, a prompt for them is generated in the background and saved, so it
+// can be opened, edited and saved again. A prompt the user wrote, edited or imported is never replaced.
+let promptAutoGenerating=false;
+async function autoGenerateScreeningPrompt(){
+  if(!globalThis.AimstepScreeningPrompt||promptAutoGenerating||!screeningStagesReady()||!activeScreeningCriteria()?.rows?.length)return;
+  if(currentScreeningPrompt()?.current)return;
+  const saved=workspace.screeningPrompt;
+  if(saved&&!workspace.screeningPromptCleared&&saved.mode!=='generated'){
+    showNotice('pilot-message','Screening criteria changed. Open Screening prompt to review your prompt against them and save it again, or click Generate.','warning');
+    return;
+  }
+  promptAutoGenerating=true;render();
+  const context=screeningPromptContext();
+  try{
+    const result=await AimstepScreeningPrompt.generate(context.criteria,payload=>gptPromptRequest(payload));
+    for(let i=0;clearActionsBlocked()&&i<120;i++)await new Promise(resolve=>setTimeout(resolve,500));
+    if(context.signatures.criteriaSig!==source.criteriaSig||context.signatures.stageSig!==screeningStageSig())return;
+    const latest=workspace.screeningPrompt;
+    if(latest&&!workspace.screeningPromptCleared&&latest.mode!=='generated')return;
+    await saveScreeningPrompt({text:result.text,mode:'generated',filename:'',generation:result.generation},context.signatures);
+    toast('Screening prompt generated from the saved criteria. Open Screening prompt to review or edit it.');
+  }catch(error){
+    showNotice('pilot-message','The Screening prompt could not be generated: '+error.message+' Open Screening prompt and click Generate to try again.','warning');
+  }finally{promptAutoGenerating=false;render();}
+}
 async function generateScreeningPromptDraft(context,{signal}={}){
   if(clearActionsBlocked())throw Error('Wait for the current operation to finish.');
   const same=()=>screeningStagesReady()&&context.signatures.criteriaSig===source.criteriaSig&&context.signatures.stageSig===screeningStageSig();
@@ -2546,12 +2583,7 @@ async function generateScreeningPromptDraft(context,{signal}={}){
   const controller=new AbortController(),stop=()=>controller.abort(),timer=setTimeout(stop,600000);signal?.addEventListener('abort',stop,{once:true});busy='prompt-generation';
   try{
     if(signal?.aborted)throw new DOMException('Stopped','AbortError');
-    const result=await AimstepScreeningPrompt.generate(context.criteria,async payload=>{
-      const base=window.AIMSTEPOnlineModel?.online?window.AIMSTEPOnlineModel.base:LOCAL_SERVER+'/api/eligibility';
-      const response=await localFetch(base+'/model',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:'local',...payload}),signal:controller.signal});
-      const data=await response.json();if(!response.ok)throw Error(data.error==='The model service could not complete this request.'?'The AI prompt generation service is unavailable. Try again shortly or contact the AIM-STEP administrator.':data.error||'AI prompt generation failed.');
-      return {content:data.message?.content,model:data.model};
-    });
+    const result=await AimstepScreeningPrompt.generate(context.criteria,payload=>gptPromptRequest(payload,controller.signal));
     if(controller.signal.aborted)throw new DOMException('Stopped','AbortError');
     if(!same())throw Error('Screening criteria changed during generation. Generate again using the current saved criteria.');
     return result;

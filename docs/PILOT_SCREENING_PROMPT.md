@@ -4,6 +4,8 @@
 
 ## 用户操作
 
+保存 Screening criteria 后，后台由服务器的 GPT 模型（gpt-6.2-astra，推理强度 medium，与 Generate 按钮同一四部分格式）自动生成标准化 Screening prompt 并保存，可在 Screening prompt 中查看、编辑后再保存。仅在尚无 Prompt、已清空或现有 Prompt 为未经编辑的 AI 生成稿时自动替换；手动编辑或导入的 Prompt 不被替换，只提示按新标准复核。
+
 Pilot screening 标题旁依次提供 Eligibility criteria、Screening criteria、Screening prompt。
 
 Eligibility criteria 不是编辑后两者的前置条件。没有上游标准时，Screening criteria 仍可打开，通过 Add criteria 添加、命名并保存纳排条件；不自动请求生成建议。Screening prompt 可先行输入、从本地导入、导出和保存，即使 Screening criteria 尚未保存。Pilot screening 只需已保存的 Screening criteria 或 Screening prompt 其中之一：只有 criteria 时使用固定指令“按下列纳排标准筛选”；只有 prompt 时把整个 prompt 作为唯一一条标准交给 JEV 逐条核对摘要原文；两者都有但 prompt 保存于标准修改之前时，须先复核保存 prompt。自动 Generate 需要有效的、已保存的 Screening criteria。稍后补充或修改标准后，自定义 Prompt 按原有版本保护要求复核保存。实际筛选依据已保存的 Screening criteria；没有上游标准时，向全文评估传递这些有效条件。

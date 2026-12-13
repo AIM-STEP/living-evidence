@@ -172,6 +172,26 @@ def short_notes(items):
     return [item.strip()[:300] for item in items or [] if isinstance(item, str) and item.strip()][:5]
 
 
+def generate_prompt(payload):
+    """Write the standard four-part screening prompt with GPT from the page's generator messages."""
+    messages, schema = payload.get('messages'), payload.get('format')
+    if (not isinstance(messages, list) or len(messages) != 2 or not isinstance(schema, dict) or len(json.dumps([messages, schema])) > 300000
+            or any(not isinstance(m, dict) or m.get('role') not in ('system', 'user') or not isinstance(m.get('content'), str) for m in messages)):
+        raise ValueError('Invalid screening prompt request.')
+    system = messages[0]['content'] + '\nReturn one JSON object matching this JSON schema: ' + json.dumps(schema)
+    data = file_configuration()
+    connections, _jev, _key = configuration()
+    _model, url, key = connections['gpt']
+    model = analysis_setting(data)
+    body = {'model': model, 'reasoning_effort': 'medium', 'response_format': {'type': 'json_object'},
+            'messages': [{'role': 'system', 'content': system}, {'role': 'user', 'content': messages[1]['content']}]}
+    request = urllib.request.Request(url, data=json.dumps(body).encode(),
+                                     headers={'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json'})
+    with urllib.request.build_opener(NoRedirect()).open(request, timeout=600) as response:
+        reply = json.loads(response.read())
+    return {'model': reply.get('model', model), 'content': reply['choices'][0]['message']['content'], 'usage': reply.get('usage', {})}
+
+
 def condense(payload):
     analysis = payload.get('analysis')
     if not isinstance(analysis, dict) or len(json.dumps(analysis)) > 100000:
@@ -209,6 +229,8 @@ def handle(payload):
         return analyse(payload)
     if payload['action'] == 'screening-pilot-notes':
         return condense(payload)
+    if payload['action'] == 'screening-prompt-generate':
+        return generate_prompt(payload)
     if payload.get('models') != expected or payload.get('version') != VERSION:
         raise ts.ConfigurationError('The screening models or policy changed. Register a new independent test.')
     protocol, record = payload['protocol'], payload['record']
