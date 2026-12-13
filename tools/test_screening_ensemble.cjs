@@ -238,11 +238,11 @@ el('ensemble-size-prevalence').value='100';
   test.gold=savedGold;w.renderEnsemble();
   assert.match(results.innerHTML,/class="verdict pass">Passed\. Main screening is open\./);
   assert.match(results.innerHTML,/One-sided 95% lower bound \(pass ≥ 95%\)/);
-  assert.match(results.innerHTML,/Specificity \(ineligible records excluded\)/);assert(!results.innerHTML.includes('Workload saved'),'Workload saved is not shown on the page');
+  assert.match(results.innerHTML,/Specificity \(ineligible records excluded\)/);assert(results.innerHTML.includes('Workload saved vs double screening'),'Workload saved is shown with the evidence loss rate');assert(!/<span>Accuracy<\/span>/.test(results.innerHTML),'Accuracy is reference only and stays in the report');
   assert.equal((results.innerHTML.match(/data-ensemble-metric=/g)||[]).length,8,'Eight result tiles, each opening how it is calculated');
-  assert.equal(JSON.stringify([...results.innerHTML.matchAll(/data-ensemble-metric="(\w+)" class="key-metric"/g)].map(m=>m[1])),JSON.stringify(['lower','fnr']),'The lower bound and false negative rate are highlighted');
+  assert.equal(JSON.stringify([...results.innerHTML.matchAll(/data-ensemble-metric="(\w+)" class="key-metric"/g)].map(m=>m[1])),JSON.stringify(['lower','fnr','weighted']),'The lower bound, false negative rate and weighted MCC are highlighted');
   el('ensemble-metric-dialog').showModal=function(){this.open=true;};
-  for(const key of ['sensitivity','lower','missed','specificity','accuracy','mcc','fnr','weighted']){
+  for(const key of ['sensitivity','lower','missed','specificity','workload','mcc','fnr','weighted']){
     w.showEnsembleMetric(key);
     assert(el('ensemble-metric-dialog').open,key+' opens its calculation');el('ensemble-metric-dialog').open=false;
     assert(!/undefined|NaN/.test(el('ensemble-metric-body').innerHTML),key+' shows no undefined values');

@@ -3036,7 +3036,7 @@ function renderEnsemblePilotResults(test){
     'Not passed. The one-sided 95% lower bound for sensitivity is below 95%.';
   // Laid out like the Screening source summary; each result opens how it was calculated.
   let content=heading+'<p class="verdict '+(report.passed?'pass':'fail')+'">'+esc(verdict)+'</p></div>'+
-    '<div class="source-summary metric-summary">'+ensembleMetrics(test,report).map(m=>'<div role="button" tabindex="0" data-ensemble-metric="'+m.key+'"'+(m.key==='lower'||m.key==='fnr'?' class="key-metric"':'')+' title="How this is calculated">'+
+    '<div class="source-summary metric-summary">'+ensembleMetrics(test,report).map(m=>'<div role="button" tabindex="0" data-ensemble-metric="'+m.key+'"'+(['lower','fnr','weighted'].includes(m.key)?' class="key-metric"':'')+' title="How this is calculated">'+
       '<strong>'+esc(m.value)+'</strong><span>'+esc(m.label)+'</span></div>').join('')+'</div>';
   const failed=!report.passed&&!incomplete;
   if(failed){
@@ -3061,7 +3061,7 @@ function ensembleMetrics(test,report){
     {key:'lower',value:pct(report.lower),label:'One-sided 95% lower bound (pass ≥ 95%)'},
     {key:'missed',value:report.missed.length+' / '+report.eligible,label:'Eligible records missed'},
     {key:'specificity',value:pct(report.specificity),label:'Specificity (ineligible records excluded)'},
-    {key:'accuracy',value:pct(report.accuracy),label:'Accuracy'},
+    {key:'workload',value:pct(report.workloadSaved),label:'Workload saved vs double screening'},
     {key:'mcc',value:mcc(report.mcc),label:'Matthews correlation coefficient (MCC)'},
     {key:'fnr',value:pct(report.loss),label:'False negative rate'+(report.lossCI?' (95% CI '+pct(report.lossCI[0])+'–'+pct(report.lossCI[1])+')':'')},
     {key:'weighted',value:mcc(report.weightedMcc),label:'Weighted MCC (false negatives × 10)'}
@@ -3102,9 +3102,12 @@ function showEnsembleMetric(key){
   }else if(key==='specificity')body=terms+table([['Formula','Ineligible records excluded ÷ all ineligible records = TN ÷ (TN + FP)'],
     ['This test',tn+' ÷ ('+tn+' + '+fp+') = '+pct(report.specificity)],
     ['Meaning','The share of human-excluded records the models removed without human review. The rest go to human review, which costs time but loses no evidence.']]);
-  else if(key==='accuracy')body=terms+table([['Formula','Records where the AI route agrees with the human result ÷ all records = (TP + TN) ÷ N'],
-    ['This test','('+tp+' + '+tn+') ÷ '+n+' = '+pct(report.accuracy)],
-    ['Caution','Eligible records are few, so accuracy stays high even when several are missed. Read it with sensitivity and MCC.']]);
+  else if(key==='workload')body=p('Reported with the evidence loss rate (protocol 4.3). Double screening means two reviewers read every record; the pilot route sends only Human review records to one reviewer.')+table([
+    ['Formula','1 − records sent to human review ÷ (2 × test records)'],
+    ['This test','1 − '+r.human+' ÷ (2 × '+n+') = '+pct(report.workloadSaved)],
+    ['Sent to human review',r.human+' ÷ '+n+' = '+pct(report.humanShare)],
+    ['Included without human review',r.include+' ÷ '+n+' = '+pct(report.directIncludeShare)],
+    ['Excluded without human review',r.exclude+' ÷ '+n+' = '+pct(n?r.exclude/n:null)]]);
   else if(key==='mcc'||key==='weighted'){
     const w=key==='weighted'?10:1,f=fn*w,den=(tp+fp)*(tp+f)*(tn+fp)*(tn+f),value=key==='weighted'?report.weightedMcc:report.mcc;
     body=terms+table([['Formula',(w>1?'MCC with each false negative counted 10 times (FN′ = 10 × FN), so missing an eligible record weighs ten times as much as keeping an ineligible one: ':'')+
