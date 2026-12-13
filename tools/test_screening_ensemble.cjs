@@ -87,7 +87,7 @@ vm.runInNewContext(code.replace(/\ninit\(\);/, `
     this.useRecords=available=>{source.records=available?records:[];};
     this.startRefresh=()=>{busy='source-refresh';refreshPromise=Promise.resolve().then(()=>{busy='';refreshPromise=null;});};
     this.setBusy=value=>{busy=value;};
-  },registerEnsemble,ensembleRequestedSize,ensembleReportSheets,showEnsembleMetric,screeningNotesText,ensembleLegacyNotesText,ensembleState,ensembleTestSetFile,ensembleReferenceEntries,ensembleAction,ensembleAudit,ensembleTestReport,ensembleCurrent,importEnsembleReference,
+  },registerEnsemble,ensembleRequestedSize,ensembleReportSheets,showEnsembleMetric,screeningNotesText,renderPilotDocumentLock,ensembleLegacyNotesText,ensembleState,ensembleTestSetFile,ensembleReferenceEntries,ensembleAction,ensembleAudit,ensembleTestReport,ensembleCurrent,importEnsembleReference,
     restoreLegacyResults(id){
       screeningStagesReady=()=>true;
       workspace.pilot.rounds=[{ids:[id]}];
@@ -96,7 +96,7 @@ vm.runInNewContext(code.replace(/\ninit\(\);/, `
     finalDecision,summary,selectedExportRecords,renderEnsemble,changeSource(){source.sourceSig='new-source';}};
 `),context);
 const w=context.workflow;
-let requests=0,main=false,pilotProgress='',dropped=0,stopAt=0;const analysisRequests=[];let condenseRequests=0,lastProtocol=null;
+let requests=0,main=false,pilotProgress='',dropped=0,stopAt=0,lockedDuringRun=null;const documentButtons=['open-criteria','open-screening-criteria','open-screening-prompt','open-screening-notes'];const analysisRequests=[];let condenseRequests=0,lastProtocol=null;
 w.setup(records,protocol,async (_base,request)=>{
   if(request.action==='screening-ensemble-config')return {version:method.version,models};
   if(request.action==='screening-pilot-analysis'){analysisRequests.push(request.report);return {model:'gpt-6.2-astra',summary:'Synthetic summary of the failed pilot.',
@@ -104,7 +104,7 @@ w.setup(records,protocol,async (_base,request)=>{
   if(dropped){dropped--;throw Object.assign(new Error('The online AI service is unavailable.'),{retryable:true});}
   if(stopAt&&requests===stopAt){stopAt=0;throw Object.assign(new Error('Synthetic service outage.'),{fatal:true});}
   requests++;
-  if(requests===1)pilotProgress=el('ensemble-pilot-results').innerHTML;
+  if(requests===1){pilotProgress=el('ensemble-pilot-results').innerHTML;w.renderPilotDocumentLock();lockedDuringRun=documentButtons.map(id=>[el(id).disabled,el(id).title]);}
   if(!main)return readings('maybe','maybe','maybe');
   return Number(request.record.title.split(' ').at(-1))>=220?readings('no','no','no'):readings('yes','yes','yes');
 });
@@ -227,6 +227,9 @@ el('ensemble-size-prevalence').value='100';
   await runPilot();
   assert.equal(requests,50);
   assert.match(pilotProgress,/Screening the test set · 0 \/ 50 records<\/p><progress max="50" value="0">/,'Running shows test-set progress');
+  assert(lockedDuringRun.every(([disabled,title])=>disabled&&title==='Locked while screening is running.'),'The four pilot documents are locked while screening runs');
+  w.renderPilotDocumentLock();
+  assert(['open-criteria','open-screening-notes'].every(id=>!el(id).disabled&&el(id).title===''),'They unlock when the run ends');
   assert.equal(run.textContent,'Pilot screening complete');
   const savedGold=test.gold;
   test.gold={};w.renderEnsemble();
