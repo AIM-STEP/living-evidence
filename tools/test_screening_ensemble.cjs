@@ -435,7 +435,7 @@ el('ensemble-size-prevalence').value='100';
   el('close-screening-notes').handlers.click();assert(!el('screening-notes-dialog').open);
   w.renderEnsemble();
   assert(!results.innerHTML.includes('Synthetic summary'),'The analysis is kept in the background, not shown under the result');
-  assert.match(results.innerHTML,/using Screening notes, then re-pilot/);
+  assert(!results.innerHTML.includes('then re-pilot'),'No re-pilot hint is shown');
   assert.equal(failing.analysis.inNotes,true);
   assert.match(results.innerHTML,/Re-pilot screening \(new test set\)/);
   assert(w.ensembleReportSheets(failing,failedReport).some(sheet=>sheet.name==='Notes'),'The Excel report has the notes');

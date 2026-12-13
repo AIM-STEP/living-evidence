@@ -3045,7 +3045,6 @@ function renderEnsemblePilotResults(test){
     if(test.analysis&&!(test.analysis.inNotes&&test.analysis.notes?.length)&&!ensembleSaving)setTimeout(()=>ensembleAddAnalysisToNotes(test).catch(()=>{}),0);
     if(!test.analysis&&ensembleAnalysing!==test&&ensembleAnalysisError.has(test))
       content+='<p class="hint">'+esc(ensembleAnalysisError.get(test))+' '+ensembleButton('analyse','Retry the analysis',!!busy)+'</p>';
-    content+='<p class="hint">Revise the Screening prompt or criteria using Screening notes, then re-pilot. Re-pilot draws a new random test set from records not used before.</p>';
   }
   content+='<div class="toolbar">'+
     (failed?ensembleButton('next-round','Re-pilot screening (new test set)',!!busy||ensembleAnalysing===test):'')+
