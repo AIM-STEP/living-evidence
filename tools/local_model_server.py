@@ -529,7 +529,7 @@ class Handler(SimpleHTTPRequestHandler):
     def _typesafe(self, payload):
         try:
             action = payload.get('action', 'screen')
-            if action in ('screening-ensemble-config', 'screening-ensemble-run'):
+            if action in ('screening-ensemble-config', 'screening-ensemble-run', 'screening-pilot-analysis'):
                 return self._send_json(200, screening_ensemble.handle(payload))
             if action == 'models':
                 result = typesafe_model.models(payload.get('apiKey'))

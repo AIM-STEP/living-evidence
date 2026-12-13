@@ -96,9 +96,11 @@ vm.runInNewContext(code.replace(/\ninit\(\);/, `
     finalDecision,summary,selectedExportRecords,renderEnsemble,changeSource(){source.sourceSig='new-source';}};
 `),context);
 const w=context.workflow;
-let requests=0,main=false,pilotProgress='',dropped=0,stopAt=0;
+let requests=0,main=false,pilotProgress='',dropped=0,stopAt=0;const analysisRequests=[];
 w.setup(records,protocol,async (_base,request)=>{
   if(request.action==='screening-ensemble-config')return {version:method.version,models};
+  if(request.action==='screening-pilot-analysis'){analysisRequests.push(request.report);return {model:'gpt-6.2-astra',summary:'Synthetic summary of the failed pilot.',
+    causes:[{cause:'Missing information treated as a reason to exclude',records:2,examples:[3,7]}],recommendations:[{target:'prompt',change:'Do not exclude when the abstract does not report the design.'}],possible_reference_errors:[5]};}
   if(dropped){dropped--;throw Object.assign(new Error('The online AI service is unavailable.'),{retryable:true});}
   if(stopAt&&requests===stopAt){stopAt=0;throw Object.assign(new Error('Synthetic service outage.'),{fatal:true});}
   requests++;
@@ -111,7 +113,7 @@ el('ensemble-size-prevalence').value='100';
   const calculator=el('ensemble-size-form'),answer=el('ensemble-size-result'),link=el('ensemble-test-download');
   const run=el('ensemble-run-pilot');
   const runPilot=()=>el('pilot-body').handlers.click({target:run});
-  assert.match(html,/id="ensemble-reference-file"[^>]*>\s*<\/div>\s*<div id="ensemble-pilot-content">\s*<button[^>]+id="ensemble-run-pilot"[^>]*>Run pilot screening<\/button>/,'The run button sits directly below the Total available records row');
+  assert.match(html,/id="ensemble-reference-file"[^>]*>\s*<\/div>\s*<div id="ensemble-previous-notes"[^>]*><\/div>\s*<div id="ensemble-pilot-content">\s*<button[^>]+id="ensemble-run-pilot"[^>]*>Run pilot screening<\/button>/,'The run button sits directly below the Total available records row');
   assert(!html.includes('data-ensemble="round-'));
   assert(!html.includes('ensemble-size-formula'));
   assert(!html.includes('Calculate and draw'));
@@ -392,6 +394,40 @@ el('ensemble-size-prevalence').value='100';
   assert.equal(JSON.stringify(w.ensembleReferenceEntries(json).map(e=>[e.title,e.final])),JSON.stringify([['Json A','no'],['Json B','yes']]),'JSON');
   assert.equal(JSON.stringify(w.ensembleReferenceEntries([['Title','Decision'],['Sheet A','Exclude'],['Sheet B',1]].map(r=>r)).map(e=>[e.title,e.final]).slice(0,1)),JSON.stringify([['Sheet A','no']]),'Excel rows');
   assert.throws(()=>w.ensembleReferenceEntries('[1,2]'),/list of records/);
+  // A failed pilot is analysed once by GPT; the notes are kept, shown again for the next pilot, and re-pilot draws a new test set.
+  w.setup(records,protocol,async (_base,request)=>{
+    if(request.action==='screening-ensemble-config')return {version:method.version,models};
+    if(request.action==='screening-pilot-analysis'){analysisRequests.push(request.report);return {model:'gpt-6.2-astra',summary:'Synthetic summary of the failed pilot.',
+      causes:[{cause:'Missing information treated as a reason to exclude',records:2,examples:[3,7]}],recommendations:[{target:'prompt',change:'Do not exclude when the abstract does not report the design.'}],possible_reference_errors:[5]};}
+    return Number(request.record.title.split(' ').at(-1))>=200?readings('no','no','no'):readings('yes','yes','yes');
+  });
+  el('ensemble-size-total').value='';el('ensemble-size-prevalence').value='100';el('ensemble-size-mode-entered').checked=false;
+  await calculator.handlers.submit({preventDefault(){}});
+  const failing=w.ensembleState().test;
+  const [failHeader,...failRows]=w.ensembleTestSetFile(failing,'csv').text.replace(/^﻿/,'').trimEnd().split('\r\n');
+  await w.importEnsembleReference([failHeader,...failRows.map(row=>fill(row,'Include'))].join('\r\n'));
+  await runPilot();
+  const failedReport=w.ensembleTestReport(failing);
+  assert(!failedReport.passed&&failedReport.missed.length>0&&failedReport.eligible>=failing.eligibleTarget,'A pilot with misses fails');
+  await new Promise(resolve=>setTimeout(resolve,20));
+  assert.equal(analysisRequests.length,1,'A failed pilot is analysed once automatically');
+  assert.equal(analysisRequests[0].missed.length,failedReport.missed.length);
+  assert(analysisRequests[0].missed[0].abstract&&analysisRequests[0].missed[0].gptReason,'The analysis sees each missed record with its abstract and reasons');
+  assert.equal(failing.analysis.summary,'Synthetic summary of the failed pilot.');
+  w.renderEnsemble();
+  assert.match(results.innerHTML,/Pilot notes · AI analysis of the validation report/);
+  assert.match(results.innerHTML,/Do not exclude when the abstract does not report the design\./);
+  assert.match(results.innerHTML,/Re-pilot screening \(new test set\)/);
+  assert(w.ensembleReportSheets(failing,failedReport).some(sheet=>sheet.name==='Notes'),'The Excel report has the notes');
+  w.renderEnsemble();
+  assert.equal(analysisRequests.length,1,'Rendering again does not repeat the analysis');
+  await w.ensembleAction('next-round');
+  const repilot=w.ensembleState().test;
+  assert.notEqual(repilot,failing);assert(repilot.ids.every(id=>!failing.ids.includes(id)),'Re-pilot draws records not used before');
+  w.renderEnsemble();
+  assert.equal(el('ensemble-previous-notes').hidden,false);
+  assert.match(el('ensemble-previous-notes').innerHTML,/Notes from the previous pilot/);
+  assert.match(el('ensemble-previous-notes').innerHTML,/Do not exclude when the abstract does not report the design\./);
   // An entered Test set size replaces the calculated size; invalid entries say so and draw nothing.
   w.setup(records,protocol,async()=>{throw new Error('offline');});
   el('ensemble-size-total').value='';el('ensemble-size-prevalence').value='8';el('ensemble-size-custom').value='25';

@@ -216,7 +216,7 @@ th{background:#f4f4f4}
 .clear-action svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
 
 #screening-stages-dialog{width:min(900px,calc(100vw - 28px));max-height:85vh}
-#ensemble-metric-dialog{width:min(1100px,calc(100vw - 28px))}#ensemble-metric-body{max-height:calc(85vh - 70px);overflow:auto;font-size:13px;line-height:1.55}#ensemble-metric-body .table-scroll{overflow-x:auto}#ensemble-metric-body table{width:100%;border-collapse:collapse;font-size:12px;line-height:1.5;margin:6px 0 12px}#ensemble-metric-body th,#ensemble-metric-body td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;white-space:normal;overflow-wrap:anywhere}#ensemble-metric-body tbody th{width:30%;font-weight:600;color:var(--ink2)}#ensemble-metric-body .records td:nth-child(2){min-width:220px}#ensemble-metric-body .records td:nth-child(5){min-width:320px}#ensemble-metric-body .metric-value{font-size:22px;font-weight:700;margin:0 0 8px}.metric-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:9px;overflow:hidden}.metric-tile{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:8px 12px;border:0;background:#f7f7f7;text-align:left;font:inherit;cursor:pointer;min-width:0}.metric-tile:hover{background:#efeff5}.metric-tile:focus-visible{outline:2px solid var(--plum);outline-offset:-2px}.metric-tile strong{font-size:18px}.metric-tile span{font-size:11px;color:var(--muted);line-height:1.35}@media(max-width:760px){.metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#ensemble-metric-dialog{width:min(1100px,calc(100vw - 28px))}#ensemble-metric-body{max-height:calc(85vh - 70px);overflow:auto;font-size:13px;line-height:1.55}#ensemble-metric-body .table-scroll{overflow-x:auto}#ensemble-metric-body table{width:100%;border-collapse:collapse;font-size:12px;line-height:1.5;margin:6px 0 12px}#ensemble-metric-body th,#ensemble-metric-body td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;white-space:normal;overflow-wrap:anywhere}#ensemble-metric-body tbody th{width:30%;font-weight:600;color:var(--ink2)}#ensemble-metric-body .records td:nth-child(2){min-width:220px}#ensemble-metric-body .records td:nth-child(5){min-width:320px}#ensemble-metric-body .metric-value{font-size:22px;font-weight:700;margin:0 0 8px}.pilot-notes{margin:12px 0;padding:10px 14px;border:1px solid var(--line);border-radius:9px;background:#fbfbfe;font-size:13px;line-height:1.55}.pilot-notes h4{margin:10px 0 4px;font-size:12px}.pilot-notes ul{margin:0;padding-left:20px}.pilot-notes p{margin:4px 0}.pilot-notes summary{cursor:pointer;font-weight:600}.metric-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:9px;overflow:hidden}.metric-tile{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:8px 12px;border:0;background:#f7f7f7;text-align:left;font:inherit;cursor:pointer;min-width:0}.metric-tile:hover{background:#efeff5}.metric-tile:focus-visible{outline:2px solid var(--plum);outline-offset:-2px}.metric-tile strong{font-size:18px}.metric-tile span{font-size:11px;color:var(--muted);line-height:1.35}@media(max-width:760px){.metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #screening-stages-dialog .panel-head,#screening-stages-dialog .panel-body{padding:10px 16px}
 .stage-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid #e8e9ef}
 .stage-text{flex:1;min-width:0;font-size:12px;white-space:pre-line;line-height:1.45}
@@ -300,6 +300,7 @@ th{background:#f4f4f4}
     <button class="btn small" type="button" id="ensemble-reference-import" hidden title="Excel, CSV, TSV, RIS, BibTeX, EndNote (XML or .enw) or JSON exported from Rayyan, Covidence, ASReview, DistillerSR, EPPI-Reviewer, EndNote, Zotero or this test set">Upload human screening results</button>
     <input id="ensemble-reference-file" type="file" accept=".csv,.tsv,.txt,.xlsx,.xls,.ris,.bib,.enw,.xml,.json,text/csv,text/tab-separated-values,text/plain,application/x-research-info-systems,application/x-bibtex,application/xml,text/xml,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" hidden>
   </div>
+  <div id="ensemble-previous-notes" class="pilot-notes" hidden></div>
   <div id="ensemble-pilot-content">
     <button class="btn primary" id="ensemble-run-pilot" type="button" data-ensemble="validate" disabled>Run pilot screening</button>
     <div id="ensemble-pilot-results" class="pilot-results" role="status" aria-live="polite" hidden></div>
@@ -2935,6 +2936,9 @@ function ensemblePilotNotice(message){
   notice.hidden=!message;
 }
 function renderEnsemblePilot(test){
+  const previous=[...(ensembleState()?.archives||[])].reverse().find(a=>a.test?.analysis)?.test,notes=$('ensemble-previous-notes');
+  notes.hidden=!test||!previous||!!ensembleTestReport(test);
+  notes.innerHTML=notes.hidden?'':'<details open><summary>Notes from the previous pilot ('+esc(String(previous.analysis.at||'').slice(0,10))+')</summary>'+ensembleNotesHtml(previous.analysis)+'</details>';
   const button=$('ensemble-run-pilot'),running=!!test&&busy==='ensemble-pilot';
   button.disabled=!test||!!busy&&!running||!running&&ensemblePilotAssessed(test);
   button.title=test?'':'Calculate to draw the test set first.';
@@ -2979,7 +2983,17 @@ function renderEnsemblePilotResults(test){
   let content=heading+'<p class="verdict '+(report.passed?'pass':'fail')+'">'+esc(verdict)+'</p>'+
     '<div class="metric-grid">'+ensembleMetrics(test,report).map(m=>'<button type="button" class="metric-tile" data-ensemble-metric="'+m.key+'" title="How this is calculated">'+
       '<strong>'+esc(m.value)+'</strong><span>'+esc(m.label)+'</span></button>').join('')+'</div>';
+  const failed=!report.passed&&!incomplete;
+  if(failed){
+    if(!test.analysis&&!ensembleAnalysisTried.has(test)){ensembleAnalysisTried.add(test);setTimeout(()=>runEnsembleAnalysis(test).catch(()=>{}),0);}
+    content+='<div class="pilot-notes"><h3 class="sub-head">Pilot notes · AI analysis of the validation report</h3>'+
+      (ensembleAnalysing===test?'<p class="hint">Analysing the validation report with '+esc(ENSEMBLE_ANALYSIS_NAME)+'…</p>':
+        test.analysis?ensembleNotesHtml(test.analysis):
+        '<p class="hint">'+esc(ensembleAnalysisError.get(test)||'The analysis has not run yet.')+'</p>'+ensembleButton('analyse','Analyse the validation report',!!busy))+
+      '<p class="hint">Revise the Screening prompt or criteria using these notes, then re-pilot. Re-pilot draws a new random test set from records not used before; upload the human screening results for it.</p></div>';
+  }
   content+='<div class="toolbar">'+
+    (failed?ensembleButton('next-round','Re-pilot screening (new test set)',!!busy||ensembleAnalysing===test):'')+
     (incomplete?ensembleButton('append','Randomly draw more records',!!busy):'')+
     ensembleButton('report','Download validation report (Excel)',!!busy)+
     (report.replay.n<report.replay.planned?ensembleButton('repeat',report.replay.n?'Resume stability check':'Run stability check (10%)',!!busy):'')+'</div>';
@@ -3587,7 +3601,55 @@ function ensembleReportSheets(test,report){
     ['Human results uploaded',test.referenceImportedAt||''],['Screening prompt',protocol.prompt||''],
     ...(protocol.criteria||[]).map((c,i)=>['Criterion '+(i+1)+': '+c.dimension,['Include: '+(c.inclusionRule||''),'Exclude: '+(c.exclusionRule||'')].join('\n')])];
   return [{name:'Summary',layout:'table',rows:summary},{name:'Records',layout:'table',rows:[head,...rows]},{name:'Missed',layout:'table',rows:missed},
-    {name:'Models',layout:'table',rows:models},{name:'Registration',layout:'table',rows:registration}];
+    {name:'Models',layout:'table',rows:models},{name:'Registration',layout:'table',rows:registration},
+    ...(test.analysis?[{name:'Notes',layout:'table',rows:[['Item','Notes'],['Analysed by',test.analysis.model||''],['Analysed at',test.analysis.at||''],['Summary',test.analysis.summary||''],
+      ...(test.analysis.causes||[]).map((c,i)=>['Cause '+(i+1),(c.cause||'')+(c.records?' ('+c.records+' records)':'')+(c.examples?.length?' Records: '+c.examples.join(', '):'')]),
+      ...(test.analysis.recommendations||[]).map((r,i)=>['Recommendation '+(i+1)+' ('+(r.target||'other')+')',r.change||'']),
+      ['Human results to recheck',(test.analysis.possibleReferenceErrors||[]).join(', ')]]}]:[])];
+}
+// When a pilot fails, GPT (high reasoning) reads the validation report once and its findings are kept
+// with the test as pilot notes, shown again when the next pilot is drawn.
+const ENSEMBLE_ANALYSIS_NAME='GPT-6.2 Astra (high reasoning)';
+const ensembleAnalysisTried=new WeakSet(),ensembleAnalysisError=new WeakMap();
+let ensembleAnalysing=null;
+function ensembleAnalysisInput(test,report){
+  const label=value=>ensembleLabels[value]||value||'';
+  const number=new Map(test.ids.map((id,i)=>[id,i+1]));
+  const pct=value=>value==null?null:Math.round(value*10000)/100;
+  return {metrics:{testRecords:test.ids.length,eligible:report.eligible,eligibleRequired:test.eligibleTarget,missed:report.missed.length,
+      sensitivityPercent:pct(report.sensitivity),lowerBoundPercent:pct(report.lower),specificityPercent:pct(report.specificity),accuracyPercent:pct(report.accuracy),
+      mcc:report.mcc,routes:report.routes,invalidReplies:report.invalidRecords,unverifiedQuotes:report.failedQuotes,
+      models:Object.fromEntries(ensembleMethod.roles.map(role=>[ensembleNames[role],report.models[role].confusion]))},
+    prompt:test.protocol?.prompt||'',criteria:test.protocol?.criteria||[],
+    missed:report.missed.slice(0,60).map(({id})=>{
+      const r=recordById.get(id)||{},result=test.results[id]||{},raw=result.raw||{};
+      return {record:number.get(id),title:r.title||'',abstract:String(r.abstract||'').slice(0,3000),human:label(test.gold[id]),
+        gpt:label(result.votes?.gpt),gptReason:raw.gpt?.reason||'',deepseek:label(result.votes?.deepseek),deepseekReason:raw.deepseek?.reason||'',
+        jev:label(result.votes?.jev),jevEvidence:(result.evidence||[]).map(item=>({criterion:item.dimension,type:item.type,quote:item.quote||''}))};
+    })};
+}
+async function runEnsembleAnalysis(test){
+  const report=ensembleTestReport(test);
+  if(!report||report.passed||test.analysis||ensembleAnalysing)return;
+  ensembleAnalysing=test;ensembleAnalysisError.delete(test);render();
+  try{
+    const base=await findTypesafeBackend();
+    const result=await typesafeRequest(base,{action:'screening-pilot-analysis',report:ensembleAnalysisInput(test,report)});
+    if(!ensembleCurrent()||ensembleState().test!==test)return;
+    const analysis={at:now(),model:result.model,summary:result.summary,causes:result.causes||[],recommendations:result.recommendations||[],
+      possibleReferenceErrors:result.possible_reference_errors||[]};
+    await ensembleCommit(()=>{test.analysis=analysis;},()=>{delete test.analysis;});
+  }catch(error){ensembleAnalysisError.set(test,'The analysis could not run: '+error.message);}
+  finally{ensembleAnalysing=null;render();}
+}
+function ensembleNotesHtml(analysis){
+  const list=items=>items.length?'<ul>'+items.join('')+'</ul>':'';
+  const refs=numbers=>numbers?.length?' (records '+numbers.map(n=>'#'+esc(String(n))).join(', ')+')':'';
+  return '<p>'+esc(analysis.summary||'')+'</p>'+
+    (analysis.causes?.length?'<h4>Why eligible records were missed</h4>'+list(analysis.causes.map(c=>'<li>'+esc(c.cause||'')+(c.records?' · '+esc(String(c.records))+' records':'')+refs(c.examples)+'</li>')):'')+
+    (analysis.recommendations?.length?'<h4>What to change before the next pilot</h4>'+list(analysis.recommendations.map(r=>'<li><strong>'+esc(r.target||'other')+':</strong> '+esc(r.change||'')+'</li>')):'')+
+    (analysis.possibleReferenceErrors?.length?'<h4>Human results to recheck</h4><p>'+analysis.possibleReferenceErrors.map(n=>'#'+esc(String(n))).join(', ')+'</p>':'')+
+    '<p class="hint">'+esc(analysis.model||'')+' · '+esc(String(analysis.at||'').replace('T',' ').slice(0,16))+'. Record numbers match the Records sheet of the Excel report.</p>';
 }
 async function ensembleAction(action,id){
   if(action==='stop'){controller?.abort();return;}
@@ -3596,6 +3658,9 @@ async function ensembleAction(action,id){
   if(action==='next-round'){
     if(!ensembleCurrent()||!ensembleTestReport(test))return;
     await registerEnsemble();
+    return;
+  }else if(action==='analyse'){
+    if(ensembleCurrent())await runEnsembleAnalysis(test);
     return;
   }else if(action==='append'){
     if(!ensembleCurrent()||!ensembleReferenceComplete(test))return;
