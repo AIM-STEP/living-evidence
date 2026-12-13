@@ -513,8 +513,10 @@ el('ensemble-size-prevalence').value='100';
     assert.equal(r.basis,'lower');assert(r.pooled&&r.pooled.rounds===2);assert(r.passedOnPooled&&r.passed,'Fails alone, passes on 2 identical pooled rounds');
     assert.equal(r.pooled.report.eligible,150);assert.equal(r.pooled.report.missed.length,1);
     assert.equal(w.ensembleMetrics(later,r).find(m=>m.key==='sensitivity').pooled,'99.33%','Pooled values sit beside each result');
-    const changed=mk('c',150,50,1,'Different notes');st.test=changed;
-    assert.equal(w.ensembleTestReport(changed).pooled,undefined,'Rounds with different notes are not pooled');
+    const notesChanged=mk('c',150,50,1,'Different notes');st.test=notesChanged;
+    assert.equal(w.ensembleTestReport(notesChanged).pooled?.rounds,2,'Rounds that differ only in Screening notes are pooled');
+    const promptChanged=mk('d',150,50,1);promptChanged.protocol={...promptChanged.protocol,prompt:'Revised prompt'};st.test=promptChanged;
+    assert.equal(w.ensembleTestReport(promptChanged).pooled,undefined,'Rounds with a different prompt are not pooled');
   }
   console.log('PASS sample calculator, three-model routing, quotes, exact thresholds, offline test-set draw, export and gold-standard import, round history for existing projects, sensitivity gate, optional repeats, and Main audit failover/export');
 })().catch(error=>{console.error(error);process.exitCode=1;});

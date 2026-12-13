@@ -2900,10 +2900,11 @@ function ensemblePassRule(report,target){
   if(report.eligible>=target)return {passed:report.lower!=null&&report.lower>=.95,basis:'lower'};
   return {passed:report.sensitivity!=null&&report.sensitivity>=.95,basis:'sensitivity'};
 }
-// Completed rounds with the same prompt, criteria, Screening notes, models, policy and records are pooled.
+// Completed rounds with the same prompt, criteria, models, policy and records are pooled. Screening notes
+// change between rounds by design, so they are not part of the comparison (user decision, 2026-12-14).
 function ensemblePooledTests(test){
   if(!test?.protocol||!test.models)return [];
-  const key=t=>JSON.stringify([t.version,t.sourceSig,fingerprint(t.protocol),t.models]);
+  const key=t=>{const {notes,...protocol}=t.protocol;return JSON.stringify([t.version,t.sourceSig,fingerprint(protocol),t.models]);};
   const same=key(test);
   return [...(ensembleState()?.archives||[]).map(a=>a.test),test].filter(t=>t?.protocol&&t.models&&key(t)===same&&ensemblePilotAssessed(t)&&ensembleReferenceComplete(t));
 }
@@ -3060,7 +3061,7 @@ function renderEnsemblePilotResults(test){
   }
   const heading='<div class="test-result-head"><h3 class="sub-head">Test result</h3>';
   const incomplete=report.eligible<test.eligibleTarget,small=' (the reference set has '+report.eligible+' eligible records; '+test.eligibleTarget+' are needed for the lower-bound test)';
-  const verdict=report.passedOnPooled?'Passed on the pooled results of '+report.pooled.rounds+' rounds with the same prompt, criteria, notes and models. Main screening is open.':
+  const verdict=report.passedOnPooled?'Passed on the pooled results of '+report.pooled.rounds+' rounds with the same prompt, criteria and models. Main screening is open.':
     report.passed?(report.basis==='sensitivity'?'Passed on sensitivity ≥ 95%'+small+'. Main screening is open.':'Passed. Main screening is open.'):
     !report.basis?'Not yet assessable. The reference set has no eligible records.':
     report.basis==='sensitivity'?'Not passed. Sensitivity is below 95%'+small+'.':'Not passed. The one-sided 95% lower bound for sensitivity is below 95%.';
@@ -3163,7 +3164,7 @@ function showEnsembleMetric(key){
     ['95% CI','1 − the exact sensitivity interval: '+(report.lossCI?pct(report.lossCI[0])+' to '+pct(report.lossCI[1]):'—')],
     ['Meaning','The share of eligible evidence the models would lose without human review.'],
     ['Target','The one-sided 95% upper bound (1 − lower bound for sensitivity = '+pct(report.lower==null?null:1-report.lower)+') must be at most 5%; this is the same requirement as a lower bound for sensitivity of at least 95% (protocol 4.4).']]);
-  if(report.pooled)body+='<p class="hint"><strong>All '+report.pooled.rounds+' rounds pooled</strong> (same prompt, criteria, Screening notes and models; '+
+  if(report.pooled)body+='<p class="hint"><strong>All '+report.pooled.rounds+' rounds pooled</strong> (same prompt, criteria and models; '+
     report.pooled.test.ids.length.toLocaleString()+' records, '+report.pooled.report.eligible+' eligible): '+esc(metric.pooled)+'. The pooled value is calculated the same way over all their records.</p>';
   $('ensemble-metric-title').textContent=metric.label+(key==='missed'?' ('+fn+')':'');
   $('ensemble-metric-body').innerHTML='<p class="metric-value">'+esc(metric.value)+'</p>'+body;
@@ -3668,7 +3669,7 @@ function ensembleReportSheets(test,report){
     ['Eligible records (human Include or Uncertain)',report.eligible,'Uncertain counts as eligible: it would go on to full-text assessment.'],
     ['Eligible records required',test.eligibleTarget,'Needed for 95% sensitivity to be shown with no misses.'],
     ['Pass rule',report.basis==='sensitivity'?'Sensitivity ≥ 95%':report.basis==='lower'?'Lower bound ≥ 95%':'Not assessable','With at least the required eligible records the lower bound must reach 95%; with fewer, sensitivity must reach 95% (decision 2026-12-14).'],
-    ...(report.pooled?[['Pooled rounds',report.pooled.rounds,'Rounds with the same prompt, criteria, Screening notes and models.'],
+    ...(report.pooled?[['Pooled rounds',report.pooled.rounds,'Rounds with the same prompt, criteria and models (Screening notes may differ).'],
       ['Pooled sensitivity',pct(report.pooled.report.sensitivity),report.pooled.report.eligible+' eligible records across the pooled rounds.'],
       ['Pooled lower bound',pct(report.pooled.report.lower),''],['Pooled eligible records missed',report.pooled.report.missed.length,'']]:[]),
     ['Sensitivity',pct(report.sensitivity),'Share of eligible records the models did not exclude.'],
