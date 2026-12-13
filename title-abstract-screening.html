@@ -287,6 +287,7 @@ th{background:#f4f4f4}
   <h3 class="sub-head">Test set</h3>
   <div class="pilot-controls">
     <label>Total available records <input class="input compact" id="ensemble-size-total" type="number" min="1" max="9007199254740991" step="1"></label>
+    <label>Test set size <input class="input compact" id="ensemble-size-custom" type="number" min="1" max="9007199254740991" step="1" placeholder="Auto" title="Leave blank to use the calculated size"></label>
     <input id="ensemble-size-prevalence" type="hidden" value="8">
     <button class="btn small primary" type="submit" id="ensemble-calculate">Calculate</button>
     <strong id="ensemble-size-result" role="status"></strong>
@@ -3011,7 +3012,8 @@ function renderEnsemble(){
   drawn.textContent=test?test.ids.length.toLocaleString()+' randomly drawn':'';
   if(test&&!$('ensemble-size-prevalence').value){
     $('ensemble-size-prevalence').value=String(Math.round(test.prevalence*10000)/100);
-    $('ensemble-size-result').textContent=ensembleSampleSizeText(test.planned,test.pool?.length??null,test.prevalence,test.eligibleTarget);
+    if(test.requested)$('ensemble-size-custom').value=String(test.requested);
+    $('ensemble-size-result').textContent=ensembleSampleSizeText(test.planned,test.pool?.length??null,test.requested);
   }
   const shown=!!test||ensembleSized,missing=test?'':'Import screening records to draw the test set.';
   const downloadButton=$('ensemble-test-download');
@@ -3065,6 +3067,7 @@ async function registerEnsemble(){
   const eligibleTarget=ensembleEligibleTarget(libraryTotal,prevalencePercent/100);
   const planned=ensembleMethod.plannedTestSize(eligibleTarget,prevalencePercent);
   if(!planned)throw new Error('Enter a valid estimated eligible proportion.');
+  const requested=ensembleRequestedSize();
   const prevalence=prevalencePercent/100;
   const cutoffs=Object.fromEntries(ensembleMethod.roles.map(role=>[role,null]));
   const archives=ensemblePriorTests(previous);
@@ -3072,10 +3075,10 @@ async function registerEnsemble(){
   if(!pool.length)throw new Error('No unused records are available for this test set.');
   const test={at:now(),sourceSig:source.sourceSig,protocolSig:protocol?fingerprint(protocol):null,protocol,
     referenceCriteriaSig:criteria?fingerprint(criteria):null,version:ensembleMethod.version,models:null,
-    reviewers,development,eligibleTarget,libraryTotal,prevalence,cutoffs,planned,seed,pool,ids:pool.slice(0,planned),votes:{a:{},b:{}},
+    reviewers,development,eligibleTarget,libraryTotal,prevalence,cutoffs,planned,requested,seed,pool,ids:pool.slice(0,requested??planned),votes:{a:{},b:{}},
     gold:{},results:{},replay:{},replayIds:null};
   await ensembleCommit(()=>{workspace.ensemble={test,archives,main:null};},()=>{workspace.ensemble=previous;});
-  $('ensemble-size-result').textContent=ensembleSampleSizeText(planned,pool.length,prevalence,eligibleTarget);
+  $('ensemble-size-result').textContent=ensembleSampleSizeText(planned,pool.length,requested);
   ensembleStatus.pilot='';
   render();
 }
@@ -3341,7 +3344,7 @@ async function ensembleAction(action,id){
     if(!validation||action==='main-report'&&!main)return;
     const report={projectId,exportedAt:now(),policy:test.version,models:test.models,protocol:test.protocol,
       registration:{at:test.at,sourceSig:test.sourceSig,reviewers:test.reviewers,development:test.development,prevalence:test.prevalence,
-        eligibleTarget:test.eligibleTarget,planned:test.planned,seed:test.seed,cutoffs:test.cutoffs,replaySeed:test.replaySeed},
+        eligibleTarget:test.eligibleTarget,planned:test.planned,requested:test.requested??null,seed:test.seed,cutoffs:test.cutoffs,replaySeed:test.replaySeed},
       validation,reference:{ids:test.ids,reviewers:test.votes,gold:test.gold,importedAt:test.referenceImportedAt},testResults:test.results,repeatResults:test.replay,
       archivedTests:state.archives,method:{weightedMcc:'False negatives carry weight 10 to reflect evidence loss.',
         workload:'Reviewer decisions saved against two per record. One decision per human-route record.',
@@ -3374,9 +3377,20 @@ async function ensembleAction(action,id){
 }
 
 // A test set can never exceed the pool; when it would, every available record is drawn.
-function ensembleSampleSizeText(planned,total=null){
-  if(total!==null&&planned>total)return 'Test set: all '+total.toLocaleString()+' available records.';
+// An entered size replaces the calculated one; the calculated size is still shown for comparison.
+function ensembleSampleSizeText(planned,total=null,requested=null){
+  const size=requested??planned;
+  if(total!==null&&size>total)return 'Test set: all '+total.toLocaleString()+' available records.';
+  if(requested)return 'Test set: '+requested.toLocaleString()+' records (entered; calculated size '+planned.toLocaleString()+').';
   return 'Required test set: '+planned.toLocaleString()+' records.';
+}
+// The optional Test set size; blank means the calculated size.
+function ensembleRequestedSize(){
+  const text=$('ensemble-size-custom').value.trim();
+  if(!text)return null;
+  const size=Number(text);
+  if(!Number.isSafeInteger(size)||size<1)throw new Error('Enter a valid test set size, or leave it blank.');
+  return size;
 }
 function bindEnsemble(){
   if(!ensembleMethod||!$('ensemble-run-pilot'))return;
@@ -3406,7 +3420,9 @@ function bindEnsemble(){
           ensemblePool([],ensemblePriorTests(ensembleState())).length;
       }catch(error){sizeResult.textContent=error.message;return;}
     }
-    const result=ensembleSampleSizeText(planned,total,prevalence/100,target);
+    let requested=current?current.requested??null:null;
+    if(!current){try{requested=ensembleRequestedSize();}catch(error){sizeResult.textContent=error.message;return;}}
+    const result=ensembleSampleSizeText(planned,total,requested);
     sizeResult.textContent=result;
     ensembleSized=true;
     if(current||!ensembleCanDraw()){renderEnsemble();return;}

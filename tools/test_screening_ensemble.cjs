@@ -335,5 +335,18 @@ el('ensemble-size-prevalence').value='100';
   const byTitle=['Title;Decision',...w.ensembleState().test.ids.map(id=>'Synthetic record '+id.slice(1)+';Included')].join('\n');
   await w.importEnsembleReference(byTitle);
   assert.equal(Object.keys(w.ensembleState().test.gold).length,10,'Semicolon CSV matched by title');
+  // An entered Test set size replaces the calculated size; invalid entries say so and draw nothing.
+  w.setup(records,protocol,async()=>{throw new Error('offline');});
+  el('ensemble-size-total').value='';el('ensemble-size-prevalence').value='8';el('ensemble-size-custom').value='0';
+  await calculator.handlers.submit({preventDefault(){}});
+  assert.equal(answer.textContent,'Enter a valid test set size, or leave it blank.');
+  assert(!w.ensembleState()?.test,'An invalid size draws nothing');
+  el('ensemble-size-custom').value='25';
+  await calculator.handlers.submit({preventDefault(){}});
+  const custom=w.ensembleState().test;
+  assert.equal(custom.ids.length,25,'The entered size is drawn');
+  assert.equal(custom.requested,25,'The entered size is recorded with the test');
+  assert.match(answer.textContent,/^Test set: 25 records \(entered; calculated size [\d,]+\)\.$/);
+  el('ensemble-size-custom').value='';
   console.log('PASS sample calculator, three-model routing, quotes, exact thresholds, offline test-set draw, export and gold-standard import, round history for existing projects, sensitivity gate, optional repeats, and Main audit failover/export');
 })().catch(error=>{console.error(error);process.exitCode=1;});
