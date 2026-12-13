@@ -3517,7 +3517,7 @@ async function importEnsembleReference(contents){
   const previous={votes:test.votes,gold:test.gold,referenceImportedAt:test.referenceImportedAt,referenceCriteriaSig:test.referenceCriteriaSig};
   const criteria=ensembleCriteria(),referenceCriteriaSig=test.referenceCriteriaSig||(criteria?fingerprint(criteria):null);
   await ensembleCommit(()=>Object.assign(test,{votes,gold,referenceImportedAt:now(),referenceCriteriaSig}),()=>Object.assign(test,previous));
-  ensembleStatus.pilot=unmatched?'Human screening results uploaded for '+seen.size.toLocaleString()+' test records; '+unmatched.toLocaleString()+' other record'+(unmatched===1?' in the file was':'s in the file were')+' ignored.':'';
+  ensembleStatus.pilot='';
   render();
 }
 function ensembleInitializeAudit(main){

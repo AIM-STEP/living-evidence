@@ -365,7 +365,7 @@ el('ensemble-size-prevalence').value='100';
   const extra=['TY  - JOUR','TI  - Synthetic record outside the test set','LB  - Blue','ER  - ','','TY  - JOUR','TI  - Another outside record','LB  - Include','ER  - '].join('\r\n');
   await w.importEnsembleReference(labelled+'\r\n\r\n'+extra);
   assert.equal(Object.keys(small.gold).length,10);
-  assert.equal(el('ensemble-pilot-status').textContent,'Human screening results uploaded for 10 test records; 2 other records in the file were ignored.');
+  assert.equal(el('ensemble-pilot-status').textContent,'','No message about the ignored records');
   assert.equal(small.gold[smallIds[0]],'no');
   assert.equal(small.votes.a[smallIds[0]],undefined,'Single-decision formats do not invent reviewer votes');
   assert.equal(el('ensemble-reference-import').textContent,'Human screening results uploaded');
