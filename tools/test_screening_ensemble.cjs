@@ -85,7 +85,7 @@ vm.runInNewContext(code.replace(/\ninit\(\);/, `
     this.useRecords=available=>{source.records=available?records:[];};
     this.startRefresh=()=>{busy='source-refresh';refreshPromise=Promise.resolve().then(()=>{busy='';refreshPromise=null;});};
     this.setBusy=value=>{busy=value;};
-  },registerEnsemble,ensembleState,ensembleTestSetFile,ensembleReferenceEntries,ensembleAction,ensembleAudit,ensembleTestReport,ensembleCurrent,importEnsembleReference,
+  },registerEnsemble,ensembleRequestedSize,ensembleState,ensembleTestSetFile,ensembleReferenceEntries,ensembleAction,ensembleAudit,ensembleTestReport,ensembleCurrent,importEnsembleReference,
     restoreLegacyResults(id){
       screeningStagesReady=()=>true;
       workspace.pilot.rounds=[{ids:[id]}];
@@ -337,9 +337,18 @@ el('ensemble-size-prevalence').value='100';
   assert.equal(Object.keys(w.ensembleState().test.gold).length,10,'Semicolon CSV matched by title');
   // An entered Test set size replaces the calculated size; invalid entries say so and draw nothing.
   w.setup(records,protocol,async()=>{throw new Error('offline');});
-  el('ensemble-size-total').value='';el('ensemble-size-prevalence').value='8';el('ensemble-size-custom').value='0';
+  el('ensemble-size-total').value='';el('ensemble-size-prevalence').value='8';el('ensemble-size-custom').value='25';
+  el('ensemble-size-mode-entered').checked=false;
+  assert.equal(w.ensembleRequestedSize(),null,'Calculated size ignores the entered field');
+  el('ensemble-size-mode-entered').checked=true;calculator.handlers.change();
+  assert.equal(el('ensemble-size-custom').disabled,false);assert.equal(el('ensemble-size-total').disabled,true);
+  assert.equal(el('ensemble-calculate').textContent,'Draw test set');
+  el('ensemble-size-custom').value='';
   await calculator.handlers.submit({preventDefault(){}});
-  assert.equal(answer.textContent,'Enter a valid test set size, or leave it blank.');
+  assert.equal(answer.textContent,'Enter the number of records to screen.');
+  el('ensemble-size-custom').value='0';
+  await calculator.handlers.submit({preventDefault(){}});
+  assert.equal(answer.textContent,'Enter the number of records to screen.');
   assert(!w.ensembleState()?.test,'An invalid size draws nothing');
   el('ensemble-size-custom').value='25';
   await calculator.handlers.submit({preventDefault(){}});
@@ -347,6 +356,7 @@ el('ensemble-size-prevalence').value='100';
   assert.equal(custom.ids.length,25,'The entered size is drawn');
   assert.equal(custom.requested,25,'The entered size is recorded with the test');
   assert.match(answer.textContent,/^Test set: 25 records \(entered; calculated size [\d,]+\)\.$/);
-  el('ensemble-size-custom').value='';
+  el('ensemble-size-custom').value='';el('ensemble-size-mode-entered').checked=false;calculator.handlers.change();
+  assert.equal(el('ensemble-calculate').textContent,'Calculate');assert.equal(el('ensemble-size-custom').disabled,true);
   console.log('PASS sample calculator, three-model routing, quotes, exact thresholds, offline test-set draw, export and gold-standard import, round history for existing projects, sensitivity gate, optional repeats, and Main audit failover/export');
 })().catch(error=>{console.error(error);process.exitCode=1;});
