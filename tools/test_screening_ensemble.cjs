@@ -233,6 +233,8 @@ el('ensemble-size-prevalence').value='100';
   test.gold=savedGold;w.renderEnsemble();
   assert.match(results.innerHTML,/class="verdict pass">Passed\. Main screening is open\./);
   assert.match(results.innerHTML,/One-sided 95% lower bound \(pass ≥ 95%\)/);
+  assert.match(results.innerHTML,/Specificity \(ineligible records excluded\)/);assert(!results.innerHTML.includes('Workload saved'),'Workload saved is not shown on the page');
+  assert(!results.innerHTML.includes('data-ensemble-missed'),'With no misses the count is plain text');
   // The validation report is an Excel workbook with the verdict, every record, misses, models and settings.
   const sheets=w.ensembleReportSheets(test,w.ensembleTestReport(test));
   assert.equal(JSON.stringify(sheets.map(s=>s.name)),JSON.stringify(['Summary','Records','Missed','Models','Registration']));
