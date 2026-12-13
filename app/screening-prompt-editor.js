@@ -24,6 +24,7 @@ function mount(options){
  function lock(){
   for(const id of ['import-screening-prompt','clear-screening-prompt','close-screening-prompt'])$(id).disabled=saving||reading;
   $('generate-screening-prompt').disabled=saving||reading||options.context().canGenerate===false;
+  if($('revise-screening-prompt'))$('revise-screening-prompt').disabled=saving||reading||!text.value.trim()||!options.notes?.().trim();
   $('stop-screening-prompt').hidden=!generating;$('stop-screening-prompt').disabled=!generating||generating.signal.aborted;
   for(const id of ['save-screening-prompt','export-screening-prompt'])$(id).disabled=saving||reading||!text.value.trim();
   text.disabled=saving||reading;if(saving||reading||!text.value.trim())setExportOpen(false);
@@ -45,6 +46,16 @@ function mount(options){
   if(dirty()&&!confirm('Replace this unsaved draft with a generated prompt?'))return;
   const controller=new AbortController();generating=controller;reading=true;error.hidden=true;setStatus('Generating…');lock();
   try{const context=options.refresh?await options.refresh():options.context();if(context.canGenerate===false)throw Error('Save the current Screening criteria before generating a screening prompt.');if(controller.signal.aborted)throw new DOMException('Stopped','AbortError');if(typeof options.generate!=='function')throw Error('AI prompt generation is unavailable.');const result=await options.generate(context,{signal:controller.signal});if(closed||controller.signal.aborted)return;text.value=api.validate(result.text);generation=result.generation;base={...context.signatures};mode='generated';filename='';error.hidden=true;info();setExportOpen(false);}catch(e){setStatus('');if(e.name==='AbortError')setStatus('Generation stopped.');else fail(e);}finally{reading=false;generating=null;lock();}
+ });
+ // Fold the reusable lessons in Screening notes into the current text; the result is a draft to review and Save.
+ $('revise-screening-prompt')?.addEventListener('click',async()=>{
+  if(saving||reading||options.blocked()||typeof options.revise!=='function'||!text.value.trim())return;
+  reading=true;error.hidden=true;setStatus(translate('Applying Screening notes…'));lock();
+  try{const result=await options.revise(api.validate(text.value));if(closed)return;
+   if(!result.changes?.length){setStatus(translate('Nothing in Screening notes needed to be added to the prompt.'));return;}
+   text.value=api.validate(result.prompt);mode='edited';generation=null;
+   setStatus(translate('Screening notes applied. Review the changes, then Save:')+' '+result.changes.join(' '));}
+  catch(e){setStatus('');fail(e);}finally{reading=false;lock();}
  });
  $('stop-screening-prompt').addEventListener('click',()=>{generating?.abort();lock();});
  $('import-screening-prompt').addEventListener('click',()=>{if(!saving&&!reading){setExportOpen(false);$('screening-prompt-file').click();}});
