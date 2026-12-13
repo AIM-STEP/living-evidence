@@ -16,6 +16,15 @@ function setup(){
   c=setup();c.busy='pilot';await c.clearScreeningSection('source');assert.equal(c.source.records.length,1);
   c=setup();await c.clearScreeningSection('full');assert.equal(Object.keys(c.workspace.full.ai).length,0);assert.equal(c.workspace.pilot.rounds.length,1);assert(c.workspace.pilot.approved);assert.equal(c.source.records.length,1);
   c=setup();await c.clearScreeningSection('pilot');assert.equal(c.workspace.pilot.rounds.length,0);assert.equal(Object.keys(c.workspace.full.ai).length,0);assert.equal(c.source.records.length,1);
+  // Three-model pilot: Clear removes only the test set; Eligibility criteria, Screening criteria, prompt and notes stay.
+  c=setup();Object.assign(c,{AimstepScreeningEnsemble:{},ensembleActive:()=>false,ensembleSaving:false,ensembleSized:true,ensembleStatus:{pilot:'old'},syncEnsembleSizeMode(){c.synced=true},ensemblePilotNotice(){}});
+  const kept={screeningStages:{version:2,elements:[{id:'p'}]},screeningPrompt:{text:'Prompt'},screeningNotes:{text:'Notes'},screeningPromptCleared:false};
+  Object.assign(c.workspace,structuredClone(kept),{ensemble:{test:{ids:['a'],gold:{a:'yes'}},archives:[{test:{ids:['b']}}],main:null}});
+  c.$('ensemble-size-custom').value='120';c.$('ensemble-size-mode-calculated').checked=false;c.$('ensemble-size-result').textContent='Test set: 120 records.';
+  await c.clearScreeningSection('pilot');
+  assert.equal(c.workspace.ensemble.test,null);assert.equal(c.workspace.ensemble.archives.length,0);
+  for(const key of Object.keys(kept))assert.deepEqual(c.workspace[key],kept[key],key+' is kept');
+  assert.equal(c.$('ensemble-size-custom').value,'');assert.equal(c.$('ensemble-size-mode-calculated').checked,true);assert.equal(c.$('ensemble-size-result').textContent,'');assert(c.synced);
   c=setup();let stored;c.putProject=async(db,row)=>stored=row;await c.clearScreeningSection('source');assert.equal(stored.runs.length,0);assert.equal(c.workspace.importedRuns.length,0);assert.equal(c.workspace.imports.length,0);assert.equal(c.source.records.length,0);assert.equal(c.workspace.pilot.rounds.length,0);assert(c.source.criteria);
   c=setup();let writes=[];c.putProject=async(db,row)=>writes.push(row);c.save=async()=>{throw Error('synthetic storage failure')};await c.clearScreeningSection('source');assert.equal(c.source.records.length,1);assert.equal(c.workspace.imports.length,1);assert.equal(writes.at(-1).runs.length,1);assert.equal(c.busy,'');
   console.log('PASS: confirmation, busy guard, all three clear scopes, persistence writes and rollback');

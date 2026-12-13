@@ -2602,13 +2602,20 @@ function renderClearActions(){
   const blocked=clearActionsBlocked();
   for(const kind of ['source','pilot','full'])$('clear-'+kind).disabled=blocked;
 }
+// The Test set inputs and result line return to their starting state after the test set is cleared.
+function resetEnsembleTestSetForm(){
+  if(!$('ensemble-size-form'))return;
+  $('ensemble-size-total').value='';$('ensemble-size-custom').value='';$('ensemble-size-mode-calculated').checked=true;
+  $('ensemble-size-result').textContent='';ensembleSized=false;ensembleStatus.pilot='';ensemblePilotNotice('');
+  syncEnsembleSizeMode();
+}
 async function clearScreeningSection(kind){
   if(clearActionsBlocked())return;
   const currentPilot=!!globalThis.AimstepScreeningEnsemble;
   const currentMain=currentPilot&&ensembleActive();
   const messages={
     source:'Clear all imported screening records, pilot rounds and formal screening results? Search strategy results and eligibility criteria are kept. This cannot be undone.',
-    pilot:currentPilot?'Clear the pilot rounds and their Main screening results? This cannot be undone.':'Clear all pilot rounds, corrections and approval, and reset the formal screening results that depend on them? Imported records and eligibility criteria are kept. This cannot be undone.',
+    pilot:currentPilot?'Clear the test set: drawn records, uploaded human screening results, model results, validation results and earlier pilot rounds (Main screening results that depend on them are cleared too). Eligibility criteria, Screening criteria, Screening prompt and Screening notes are kept. This cannot be undone.':'Clear all pilot rounds, corrections and approval, and reset the formal screening results that depend on them? Imported records and eligibility criteria are kept. This cannot be undone.',
     full:currentMain?'Clear Main screening model assessments, human decisions and the exclusion audit? This cannot be undone.':'Clear formal screening assessments and reviewer decisions? Imported records, pilot rounds and pilot approval are kept. This cannot be undone.'
   };
   if(!messages[kind]||!confirm(messages[kind]))return;
@@ -2633,11 +2640,12 @@ async function clearScreeningSection(kind){
     log('section-cleared',{section:kind});
     await save();
     fullReviewErrors.clear();exclusionDrafts.clear();expandedFullAssessments.clear();collapsedFullAssessments.clear();fullFilter='';fullShown=20;fullNow.clear();fullDone.length=0;
+    if(kind!=='full'&&currentPilot)resetEnsembleTestSetForm();
     if(kind!=='full'){
       pilotReviewDrafts.clear();pilotReviewErrors.clear();expandedPilotAssessments.clear();pilotView=-1;pilotFilter='agreed';showNotice('pilot-message','');
     }
     showNotice('full-message','');
-    toast('Current '+(kind==='source'?'screening source':kind==='pilot'?'pilot screening':'formal screening')+' cleared.');
+    toast(kind==='pilot'&&currentPilot?'Test set cleared. Eligibility criteria, Screening criteria, Screening prompt and Screening notes are kept.':'Current '+(kind==='source'?'screening source':kind==='pilot'?'pilot screening':'formal screening')+' cleared.');
   }catch(e){
     workspace=before;source=previousSource;dedupStats=previousStats;
     recordById.clear();source.records.forEach(r=>recordById.set(r.uid,r));
