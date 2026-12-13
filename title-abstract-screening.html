@@ -216,7 +216,7 @@ th{background:#f4f4f4}
 .clear-action svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
 
 #pilot-criteria-actions .pilot-criteria-button:disabled{opacity:.4;cursor:not-allowed}.run-locked :is(button,input,select,textarea,label,summary,[role=button]):not([data-ensemble="stop"]){opacity:.4;cursor:not-allowed}#screening-stages-dialog{width:min(900px,calc(100vw - 28px));max-height:85vh}#screening-notes-dialog{width:min(900px,calc(100vw - 28px))}
-#ensemble-metric-dialog{width:min(1100px,calc(100vw - 28px))}#ensemble-metric-body{max-height:calc(85vh - 70px);overflow:auto;font-size:13px;line-height:1.55}#ensemble-metric-body .table-scroll{overflow-x:auto}#ensemble-metric-body table{width:100%;border-collapse:collapse;font-size:12px;line-height:1.5;margin:6px 0 12px}#ensemble-metric-body th,#ensemble-metric-body td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;white-space:normal;overflow-wrap:anywhere}#ensemble-metric-body tbody th{width:30%;font-weight:600;color:var(--ink2)}#ensemble-metric-body .records td:nth-child(2){min-width:220px}#ensemble-metric-body .records td:nth-child(5){min-width:320px}#ensemble-metric-body .metric-value{font-size:22px;font-weight:700;margin:0 0 8px}.test-result-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:0 0 8px}.test-result-head .sub-head{margin:0}.pilot-results .test-result-head .verdict{margin:0}.metric-summary>div{padding:6px 10px;cursor:pointer}.metric-summary .key-metric strong{color:#4d6bfe}.metric-summary span{line-height:1.35}.metric-summary>div:hover{background:#efeff5}.metric-summary>div:focus-visible{outline:2px solid var(--plum);outline-offset:-2px}.metric-summary>div:nth-child(5){border-left:0}.metric-summary>div:nth-child(n+5){border-top:1px solid var(--line)}@media(max-width:620px){.metric-summary>div:nth-child(odd){border-left:0}}
+#ensemble-metric-dialog{width:min(1100px,calc(100vw - 28px))}#ensemble-metric-body{max-height:calc(85vh - 70px);overflow:auto;font-size:13px;line-height:1.55}#ensemble-metric-body .table-scroll{overflow-x:auto}#ensemble-metric-body table{width:100%;border-collapse:collapse;font-size:12px;line-height:1.5;margin:6px 0 12px}#ensemble-metric-body th,#ensemble-metric-body td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;white-space:normal;overflow-wrap:anywhere}#ensemble-metric-body tbody th{width:30%;font-weight:600;color:var(--ink2)}#ensemble-metric-body .records td:nth-child(2){min-width:220px}#ensemble-metric-body .records td:nth-child(5){min-width:320px}#ensemble-metric-body .metric-value{font-size:22px;font-weight:700;margin:0 0 8px}.test-result-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:0 0 8px}.test-result-head .sub-head{margin:0}.pilot-results .test-result-head .verdict{margin:0}.metric-summary>div{padding:6px 10px;cursor:pointer}.metric-summary .key-metric strong{color:#4d6bfe}.metric-summary .metric-target{display:block;font-size:11px;line-height:1.35;color:#4d6bfe;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.metric-summary span{line-height:1.35}.metric-summary>div:hover{background:#efeff5}.metric-summary>div:focus-visible{outline:2px solid var(--plum);outline-offset:-2px}.metric-summary>div:nth-child(5){border-left:0}.metric-summary>div:nth-child(n+5){border-top:1px solid var(--line)}@media(max-width:620px){.metric-summary>div:nth-child(odd){border-left:0}}
 #screening-stages-dialog .panel-head,#screening-stages-dialog .panel-body{padding:10px 16px}
 .stage-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid #e8e9ef}
 .stage-text{flex:1;min-width:0;font-size:12px;white-space:pre-line;line-height:1.45}
@@ -3042,7 +3042,7 @@ function renderEnsemblePilotResults(test){
   // Laid out like the Screening source summary; each result opens how it was calculated.
   let content=heading+'<p class="verdict '+(report.passed?'pass':'fail')+'">'+esc(verdict)+'</p></div>'+
     '<div class="source-summary metric-summary">'+ensembleMetrics(test,report).map(m=>'<div role="button" tabindex="0" data-ensemble-metric="'+m.key+'"'+(['lower','fnr','weighted'].includes(m.key)?' class="key-metric"':'')+' title="How this is calculated">'+
-      '<strong>'+esc(m.value)+'</strong><span>'+esc(m.label)+'</span></div>').join('')+'</div>';
+      '<strong>'+esc(m.value)+'</strong><span>'+esc(m.label)+'</span>'+(m.target?'<small class="metric-target">'+esc(m.target)+'</small>':'')+'</div>').join('')+'</div>';
   const failed=!report.passed&&!incomplete;
   if(failed){
     if(!test.analysis&&!ensembleAnalysisTried.has(test)){ensembleAnalysisTried.add(test);setTimeout(()=>runEnsembleAnalysis(test).catch(()=>{}),0);}
@@ -3063,13 +3063,14 @@ function ensembleMetrics(test,report){
   const pct=ensemblePercent,mcc=value=>value==null?'—':value.toFixed(3);
   return [
     {key:'sensitivity',value:pct(report.sensitivity),label:'Sensitivity'+(report.ci?' (95% CI '+pct(report.ci[0])+'–'+pct(report.ci[1])+')':'')},
-    {key:'lower',value:pct(report.lower),label:'One-sided 95% lower bound (pass ≥ 95%)'},
+    {key:'lower',value:pct(report.lower),label:'One-sided 95% lower bound',target:'Target ≥ 95%'+(report.lower==null?'':report.lower>=.95?' · met':' · not met')},
     {key:'missed',value:report.missed.length+' / '+report.eligible,label:'Eligible records missed'},
     {key:'specificity',value:pct(report.specificity),label:'Specificity (ineligible records excluded)'},
     {key:'workload',value:pct(report.workloadSaved),label:'Workload saved vs double screening'},
     {key:'mcc',value:mcc(report.mcc),label:'Matthews correlation coefficient (MCC)'},
-    {key:'fnr',value:pct(report.loss),label:'False negative rate'+(report.lossCI?' (95% CI '+pct(report.lossCI[0])+'–'+pct(report.lossCI[1])+')':'')},
-    {key:'weighted',value:mcc(report.weightedMcc),label:'Weighted MCC (false negatives × 10)'}
+    {key:'fnr',value:pct(report.loss),label:'False negative rate'+(report.lossCI?' (95% CI '+pct(report.lossCI[0])+'–'+pct(report.lossCI[1])+')':''),
+      target:'Target: 95% upper bound ≤ 5%'+(report.lower==null?'':report.lower>=.95?' · met':' · not met')},
+    {key:'weighted',value:mcc(report.weightedMcc),label:'Weighted MCC (false negatives × 10)',target:'No preset target · higher is better (max 1)'}
   ];
 }
 function showEnsembleMetric(key){
@@ -3123,7 +3124,8 @@ function showEnsembleMetric(key){
   }else if(key==='fnr')body=terms+table([['Formula','Eligible records excluded ÷ all eligible records = FN ÷ (TP + FN) = 1 − sensitivity'],
     ['This test',fn+' ÷ ('+tp+' + '+fn+') = '+pct(report.loss)],
     ['95% CI','1 − the exact sensitivity interval: '+(report.lossCI?pct(report.lossCI[0])+' to '+pct(report.lossCI[1]):'—')],
-    ['Meaning','The share of eligible evidence the models would lose without human review.']]);
+    ['Meaning','The share of eligible evidence the models would lose without human review.'],
+    ['Target','The one-sided 95% upper bound (1 − lower bound for sensitivity = '+pct(report.lower==null?null:1-report.lower)+') must be at most 5%; this is the same requirement as a lower bound for sensitivity of at least 95% (protocol 4.4).']]);
   $('ensemble-metric-title').textContent=metric.label+(key==='missed'?' ('+fn+')':'');
   $('ensemble-metric-body').innerHTML='<p class="metric-value">'+esc(metric.value)+'</p>'+body;
   $('ensemble-metric-dialog').showModal();
