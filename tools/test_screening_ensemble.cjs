@@ -458,6 +458,18 @@ el('ensemble-size-prevalence').value='100';
   assert(!w.screeningNotesText().includes('Synthetic summary'),'The long entry is replaced');
   assert.match(w.screeningNotesText(),/^My own line\.\n\nPilot [^\n]+\n- Condensed point one\.\n- Condensed point two\.$/);
   w.renderEnsemble();await new Promise(resolve=>setTimeout(resolve,20));assert.equal(condenseRequests,1);
+  // Approve a pilot that did not meet the criterion: Main screening opens; undo until Main starts.
+  w.renderEnsemble();
+  assert.equal(el('ensemble-approve-pilot').hidden,false,'Approve is offered after a round that did not pass');
+  await w.ensembleAction('approve-pilot');
+  assert(failing.approved&&failing.approved.criterionMet===false);w.renderEnsemble();
+  assert.match(results.innerHTML,/Approved by the reviewer \(the pass criterion was not met\)\. Main screening is open\./);
+  assert(!results.innerHTML.includes('Draw next test set'),'No next round after approval');assert.match(results.innerHTML,/Undo approval/);
+  assert.match(el('ensemble-main').innerHTML,/Start main screening/);assert.equal(el('ensemble-approve-pilot').hidden,true);
+  assert.match(w.ensembleReportSheets(failing,w.ensembleTestReport(failing))[0].rows[1][1],/^Approved by the reviewer on /);
+  await w.ensembleAction('unapprove-pilot');
+  assert.equal(failing.approved,undefined);w.renderEnsemble();
+  assert.doesNotMatch(el('ensemble-main').innerHTML,/Start main screening/);assert.match(results.innerHTML,/Draw next test set/);
   const panelInput=el('ensemble-pilot-results').handlers.input;
   panelInput({target:{matches:sel=>sel==='[data-next-mode]',value:'entered'}});
   panelInput({target:{matches:sel=>sel==='[data-next-custom]',value:'20'}});
