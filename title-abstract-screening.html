@@ -2989,7 +2989,7 @@ function renderEnsemblePilotResults(test){
   }
   content+='<div class="toolbar">'+
     (incomplete?ensembleButton('append','Randomly draw more records',!!busy):'')+
-    ensembleButton('report','Download validation report',!!busy)+
+    ensembleButton('report','Download validation report (Excel)',!!busy)+
     (report.replay.n<report.replay.planned?ensembleButton('repeat',report.replay.n?'Resume stability check':'Run stability check (10%)',!!busy):'')+'</div>';
   panel.innerHTML=content;
 }
@@ -3467,6 +3467,67 @@ async function ensembleRun(kind){
     ensembleStatus[status]=signal.aborted?'Stopped. Saved assessments are ready to resume.':error.message;
   }finally{busy='';controller=null;render();}
 }
+// The pilot validation report as an Excel workbook: the verdict and metrics, every test record with
+// the human and model decisions, the missed eligible records, each model's own results and the
+// registered settings needed to reproduce the test.
+function ensembleReportSheets(test,report){
+  const label=value=>ensembleLabels[value]||value||'';
+  const pct=value=>value==null?'':ensemblePercent(value);
+  const range=values=>values?pct(values[0])+' – '+pct(values[1]):'';
+  const ratio=(a,b)=>b?a/b:null;
+  const verdict=report.passed?'Passed':report.eligible<test.eligibleTarget?'Not yet assessable (too few eligible records)':'Not passed';
+  const {tp,fn,fp,tn}=report.confusion;
+  const summary=[['Item','Value','Meaning'],
+    ['Result',verdict,'Passed when the one-sided 95% lower bound for sensitivity is at least 95% and the reference set holds enough eligible records.'],
+    ['Test set records',test.ids.length,'Records randomly drawn for this test.'],
+    ['Library records',test.libraryTotal||'','Records in the screening library when the test was drawn.'],
+    ['Eligible records (human Include or Uncertain)',report.eligible,'Uncertain counts as eligible: it would go on to full-text assessment.'],
+    ['Eligible records required',test.eligibleTarget,'Needed for 95% sensitivity to be shown with no misses.'],
+    ['Sensitivity',pct(report.sensitivity),'Share of eligible records the models did not exclude.'],
+    ['Sensitivity 95% CI',range(report.ci),'Exact two-sided 95% confidence interval.'],
+    ['One-sided 95% lower bound',pct(report.lower),'Pass threshold: at least 95%.'],
+    ['Eligible records missed',fn,'Eligible records that all three models excluded automatically.'],
+    ['Specificity',pct(report.specificity),'Share of ineligible records excluded automatically.'],
+    ['Accuracy',pct(report.accuracy),''],
+    ['MCC',report.mcc==null?'':Number(report.mcc.toFixed(4)),'Matthews correlation coefficient, from -1 to 1.'],
+    ['Workload saved vs double screening',pct(report.workloadSaved),'1 - records sent to human review / (2 x test records).'],
+    ['Routed to Include',report.routes.include,'Kept without human review.'],
+    ['Routed to Human review',report.routes.human,'Sent to a human reviewer.'],
+    ['Routed to Exclude',report.routes.exclude,'Excluded without human review.'],
+    ['True positives (eligible, kept)',tp,''],['False negatives (eligible, excluded)',fn,''],
+    ['False positives (ineligible, kept)',fp,''],['True negatives (ineligible, excluded)',tn,''],
+    ['Records with an invalid model reply',report.invalidRecords,'Counted as Uncertain and sent to human review.'],
+    ['Quotes that did not match the abstract',report.failedQuotes,''],
+    ['Stability check',report.replay.n+' / '+report.replay.planned+' records repeated'+(report.replay.n?', '+report.replay.disagreements.length+' changed':''),'A 10% random subset screened again.']];
+  const outcome=(actual,route)=>actual?(route==='exclude'?'Missed eligible record':'Eligible, kept'):(route==='exclude'?'Ineligible, excluded':'Ineligible, kept for review');
+  const evidence=result=>(result.evidence||[]).map(item=>item.dimension+': '+item.type+(item.quote?' ("'+item.quote+'")'+(item.verified?'':' [quote not found]'):'')).join('\n');
+  const head=['No.','Record ID','Title','Year','DOI','Human decision (gold standard)','Reviewer 1','Reviewer 2','GPT','GPT reason','DeepSeek','DeepSeek reason',
+    'JEV','JEV independent','JEV check of GPT','JEV check of DeepSeek','JEV evidence from the abstract','Evidence confidence','AI route','Result','Stability check route'];
+  const rows=test.ids.map((id,i)=>{
+    const r=recordById.get(id)||{},result=test.results[id]||{},raw=result.raw||{},actual=test.gold[id]!=='no',replay=test.replay[id];
+    return [i+1,id,r.title||'',r.year||'',r.doi||'',label(test.gold[id]),label(test.votes.a[id]),label(test.votes.b[id]),
+      label(result.votes?.gpt),raw.gpt?.reason||'',label(result.votes?.deepseek),raw.deepseek?.reason||'',
+      label(result.votes?.jev),label(raw.jev?.independent),raw.jev?.checks?.gpt||'',raw.jev?.checks?.deepseek||'',evidence(result),result.confidence||'',
+      label(result.route),test.gold[id]&&result.route?outcome(actual,result.route):'',replay?label(replay.route):''];
+  });
+  const missed=[['No.','Record ID','Title','Human decision','GPT','DeepSeek','JEV','GPT reason','DeepSeek reason','JEV evidence from the abstract'],
+    ...rows.filter(row=>row[19]==='Missed eligible record').map(row=>[row[0],row[1],row[2],row[5],row[8],row[10],row[12],row[9],row[11],row[16]])];
+  if(missed.length===1)missed.push(['','','No eligible record was missed.']);
+  const models=[['Model','Version','Sensitivity','Specificity','MCC','Eligible kept','Eligible excluded','Ineligible kept','Ineligible excluded','Invalid replies',
+    'Human Include → model Include / Exclude / Uncertain','Human Exclude → model Include / Exclude / Uncertain','Human Uncertain → model Include / Exclude / Uncertain'],
+    ...ensembleMethod.roles.map(role=>{
+      const m=report.models[role],c=m.confusion,three=actual=>['yes','no','maybe'].map(v=>m.threeWay[actual][v]).join(' / ');
+      return [ensembleNames[role],test.models?.[role]||'',pct(ratio(c.tp,c.tp+c.fn)),pct(ratio(c.tn,c.tn+c.fp)),m.mcc==null?'':Number(m.mcc.toFixed(4)),c.tp,c.fn,c.fp,c.tn,m.invalid,three('yes'),three('no'),three('maybe')];
+    })];
+  const protocol=test.protocol||{};
+  const registration=[['Setting','Value'],['Drawn at',test.at||''],['Library records',test.libraryTotal||''],['Estimated eligible proportion',pct(test.prevalence)],
+    ['Calculated test set size',test.planned],['Entered test set size',test.requested||''],['Random seed',test.seed],['Sample token',ensembleSampleToken(test)],
+    ['Screening policy',test.version],...ensembleMethod.roles.map(role=>[ensembleNames[role]+' model',test.models?.[role]||'']),
+    ['Human results uploaded',test.referenceImportedAt||''],['Screening prompt',protocol.prompt||''],
+    ...(protocol.criteria||[]).map((c,i)=>['Criterion '+(i+1)+': '+c.dimension,['Include: '+(c.inclusionRule||''),'Exclude: '+(c.exclusionRule||'')].join('\n')])];
+  return [{name:'Summary',layout:'table',rows:summary},{name:'Records',layout:'table',rows:[head,...rows]},{name:'Missed',layout:'table',rows:missed},
+    {name:'Models',layout:'table',rows:models},{name:'Registration',layout:'table',rows:registration}];
+}
 async function ensembleAction(action,id){
   if(action==='stop'){controller?.abort();return;}
   await ensembleAfterRefresh();
@@ -3483,7 +3544,12 @@ async function ensembleAction(action,id){
     const next=available.slice(0,ensembleMethod.plannedTestSize(test.eligibleTarget-eligible,test.prevalence*100));
     await ensembleCommit(()=>{test.ids.push(...next);},()=>{test.ids.splice(-next.length);});
   }else if(action==='validate'||action==='main'||action==='repeat'){await ensembleRun(action);return;}
-  else if(action==='report'||action==='main-report'){
+  else if(action==='report'&&globalThis.AimstepExtractionResults){
+    if(!ensembleCurrent())return;
+    const validation=ensembleTestReport(test);
+    if(!validation)return;
+    download('title-abstract-pilot-validation-'+stamp()+'.xlsx',AimstepExtractionResults.mime,AimstepExtractionResults.workbook(ensembleReportSheets(test,validation)));
+  }else if(action==='report'||action==='main-report'){
     if(!ensembleCurrent())return;
     const validation=ensembleTestReport(test);
     if(!validation||action==='main-report'&&!main)return;

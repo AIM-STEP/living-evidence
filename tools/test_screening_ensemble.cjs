@@ -87,7 +87,7 @@ vm.runInNewContext(code.replace(/\ninit\(\);/, `
     this.useRecords=available=>{source.records=available?records:[];};
     this.startRefresh=()=>{busy='source-refresh';refreshPromise=Promise.resolve().then(()=>{busy='';refreshPromise=null;});};
     this.setBusy=value=>{busy=value;};
-  },registerEnsemble,ensembleRequestedSize,ensembleState,ensembleTestSetFile,ensembleReferenceEntries,ensembleAction,ensembleAudit,ensembleTestReport,ensembleCurrent,importEnsembleReference,
+  },registerEnsemble,ensembleRequestedSize,ensembleReportSheets,ensembleState,ensembleTestSetFile,ensembleReferenceEntries,ensembleAction,ensembleAudit,ensembleTestReport,ensembleCurrent,importEnsembleReference,
     restoreLegacyResults(id){
       screeningStagesReady=()=>true;
       workspace.pilot.rounds=[{ids:[id]}];
@@ -233,6 +233,16 @@ el('ensemble-size-prevalence').value='100';
   test.gold=savedGold;w.renderEnsemble();
   assert.match(results.innerHTML,/class="verdict pass">Passed\. Main screening is open\./);
   assert.match(results.innerHTML,/One-sided 95% lower bound \(pass ≥ 95%\)/);
+  // The validation report is an Excel workbook with the verdict, every record, misses, models and settings.
+  const sheets=w.ensembleReportSheets(test,w.ensembleTestReport(test));
+  assert.equal(JSON.stringify(sheets.map(s=>s.name)),JSON.stringify(['Summary','Records','Missed','Models','Registration']));
+  assert.equal(sheets[0].rows[1][1],'Passed');
+  assert.equal(sheets[1].rows.length,51,'One row per test record');
+  assert.equal(sheets[1].rows[1][5],'Include');assert.equal(sheets[1].rows[1][19],'Eligible, kept');
+  assert.equal(sheets[2].rows[1][2],'No eligible record was missed.');
+  assert.equal(sheets[3].rows.length,4,'One row per model');
+  const xlsx=require('../app/extraction-results.js').workbook(sheets);
+  assert.equal(String.fromCharCode(xlsx[0],xlsx[1]),'PK','A valid Excel (zip) file');
   assert.match(results.innerHTML,/Sensitivity \(95% CI /);
   assert.match(results.innerHTML,/0 \/ 50/);
   assert.match(results.innerHTML,/data-ensemble="report"/);
