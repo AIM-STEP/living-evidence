@@ -4,6 +4,7 @@
 const fields=['criteria_epoch','eligibilityV3Snapshot','eligibility_v3_revision','framework','manualFramework','question','reviewType','activeGenerator','generationMethodChoice','generationMode','generationMethod','criteria','machineCriteria','machineRun','machineSourceRevision','manualRefinement','machineRefinement','finalCriteria','resolvedPending','pendingDecisions','visibleDescription','dateRange','language','limitsOther','years','dateEnd','reportType','reportTypeOther','limitsReason','outcomeGate','outcomeReason','protocolSource','confirmed'];
 const clone=value=>JSON.parse(JSON.stringify(value));
 const key=id=>'aimstep-eligibility-library:'+id;
+const notGeneratedMessage='Generate Eligibility criteria from the current input before using them here.';
 const incompleteMessage='Eligibility criteria generation is incomplete. Open Eligibility criteria to review the unresolved source clauses and generate again.';
 function incompleteCriteria(value){
  return !!(value?.activeGenerator==='machine'&&value.machineRun&&
@@ -22,7 +23,7 @@ function manualInputSignature(value){
 function criteriaHandoffBlock(value){
  if(value?.activeGenerator!=='machine')return '';
  const run=value.machineRun,snapshot=value.eligibilityV3Snapshot;
- if(!run)return value.generationMethodChoice?'Generate Eligibility criteria from the current input before using them here.':'';
+ if(!run)return value.generationMethodChoice?notGeneratedMessage:'';
  const question=String(value.question||'').trim();
  const stale=value.generationMethodChoice==='manual'&&run.inputMode==='manual'?
   typeof run.manualSignature==='string'&&run.manualSignature!==manualInputSignature(value):
@@ -42,6 +43,12 @@ function savedCriteriaHandoffBlock(storage,id,source){
  if(source==='upload'||source==='removed')return '';
  try{return criteriaHandoffBlock(JSON.parse(storage.getItem('aimstep-eligibility:'+id)||'null'));}
  catch{return 'The saved eligibility criteria could not be read.';}
+}
+// The screening page treats criteria that were never generated as absent, so saved Screening
+// criteria and the prompt still work; stale or unresolved generated criteria keep blocking.
+function screeningCriteriaHandoffBlock(storage,id){
+ const block=savedCriteriaHandoffBlock(storage,id);
+ return block===notGeneratedMessage?'':block;
 }
 function blankWorkspace(previous={}){
  const inputFields=['reviewType','generationMethodChoice','generationMode','activeGenerator','criteria_epoch'];
@@ -120,5 +127,5 @@ function plan(storage,id,value,options={}){
 function write(storage,values){const before=values.map(([key])=>storage.getItem(key));try{for(const [key,value]of values)value===null?storage.removeItem(key):storage.setItem(key,JSON.stringify(value));}catch(error){values.forEach(([key],index)=>{try{before[index]===null?storage.removeItem(key):storage.setItem(key,before[index]);}catch(_){}});throw error;}}
 function commit(storage,id,value,options={}){const result=plan(storage,id,value,options);write(storage,[[key(id),result.library],['aimstep-eligibility:'+id,result.state]]);return result.state;}
 function remove(storage,id,entryId,value){assertCurrent(storage,id,value);const library=read(storage,id),active=library.activeId===entryId||value.criteriaLibraryId===entryId;library.entries=library.entries.filter(entry=>entry.id!==entryId);let state=value;if(active){library.activeId=null;state={...value,criteriaLibraryId:null,criteria:[],machineCriteria:[],machineRun:null,manualRefinement:null,machineRefinement:null,finalCriteria:null,pendingDecisions:{},resolvedPending:[],visibleDescription:null,confirmed:false};if(state.protocolSource)state.protocolSource={...state.protocolSource,sharedCriteria:false};}const values=[[key(id),library]];if(active)values.push(['aimstep-eligibility:'+id,state],['aimstep-eligibility-summary:'+id,null]);write(storage,values);return {state,active};}
-const api={key,read,manualInputSignature,criteriaHandoffBlock,savedCriteriaHandoffBlock,incompleteCriteria,hasIncompleteCriteria,incompleteMessage,hasRules,plan,commit,remove,blankWorkspace,stripLinkedSearchCriteria,clearChanges};if(typeof module==='object'&&module.exports)module.exports=api;else root.AimstepEligibilityLibrary=api;
+const api={key,read,manualInputSignature,criteriaHandoffBlock,savedCriteriaHandoffBlock,screeningCriteriaHandoffBlock,incompleteCriteria,hasIncompleteCriteria,incompleteMessage,notGeneratedMessage,hasRules,plan,commit,remove,blankWorkspace,stripLinkedSearchCriteria,clearChanges};if(typeof module==='object'&&module.exports)module.exports=api;else root.AimstepEligibilityLibrary=api;
 })(globalThis);
