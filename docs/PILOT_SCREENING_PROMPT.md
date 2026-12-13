@@ -15,7 +15,7 @@ Eligibility criteria 弹窗提供 Clear，与旁边 Import from local、Edit eli
 嵌入预览启动及编辑均不得自动写入上游标准或标准库；只有独立 Eligibility 页面可以在启动时维护其标准库。弹窗打开时暂停源数据自动同步，避免重复去重和忙碌状态干扰操作。编辑器通过同源就绪消息初始化，无需等待字体、图片等完整加载；Clear 直接处理当前标准快照，不依赖嵌入编辑器加载成功。高度按预览内容测量，迟到的加载事件不得覆盖编辑或恢复已清空内容。操作被忙碌状态阻止时显示提示。
 
 1. 可以先编辑两个弹窗；自动生成 Prompt 或开始筛选前，先保存 Screening criteria，保留本阶段需要判断的元素。
-2. 每次打开 Screening prompt，编辑区均为空，不读取或回填以前保存、导入、生成的文本，Save 与 Export 暂不可用。只有点击 Generate、手动输入或本地导入才填充本次编辑区。Generate 重新读取已保存的有效 Screening criteria，再调用现有 `/api/eligibility/model` AI 服务。模型解释每一条当前标准，输出四部分：Role、Screening rules、How to use the rules、Assessment instructions。没有有效标准时不发请求；AI 失败或条件版本变化时保留草稿并报错，不以固定模板代替结果。等待期间可点击 Stop，停止后不应用迟到的响应。打开弹窗本身不删除后台已保存的执行指令。
+2. 打开 Screening prompt 时，编辑区显示已保存的 Prompt，状态行说明它是否已用于筛选（若保存时 Screening criteria 尚未保存或之后有改动，提示保存当前 Screening criteria 后再保存一次 Prompt）；没有已保存的 Prompt 时编辑区为空，Save 与 Export 暂不可用。点击 Generate、手动输入或本地导入可替换本次编辑区内容。Generate 重新读取已保存的有效 Screening criteria，再调用现有 `/api/eligibility/model` AI 服务。模型解释每一条当前标准，输出四部分：Role、Screening rules、How to use the rules、Assessment instructions。没有有效标准时不发请求；AI 失败或条件版本变化时保留草稿并报错，不以固定模板代替结果。等待期间可点击 Stop，停止后不应用迟到的响应。打开弹窗本身不删除后台已保存的执行指令。
 3. 可直接编辑文本，或点击 Import from local 导入 `.txt`、`.md`、`.json`。JSON 支持字符串，或含 `text`、`prompt`、`instructions` 字符串字段的对象；本工具导出的 JSON 可往返导入。文件最多 1 MB，提示词最多 20,000 字符。
 4. Generate 请求 AI 根据当前标准重新起草。点击 Export 打开 TXT / Markdown / JSON 格式菜单，选定后下载当前草稿；TXT 与 Markdown 保留提示词正文，JSON 另外携带版本及标准指纹。尚未保存的草稿不会自动生效。
 5. Save 保存并应用当前文本。修改了实际指令时，旧 Pilot 和正式筛选结果归档，批准失效，需要重新预筛。保存本身不会调用模型或自动开始筛选。
