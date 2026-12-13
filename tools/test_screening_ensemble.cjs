@@ -87,7 +87,7 @@ vm.runInNewContext(code.replace(/\ninit\(\);/, `
     this.useRecords=available=>{source.records=available?records:[];};
     this.startRefresh=()=>{busy='source-refresh';refreshPromise=Promise.resolve().then(()=>{busy='';refreshPromise=null;});};
     this.setBusy=value=>{busy=value;};
-  },registerEnsemble,ensembleRequestedSize,ensembleReportSheets,showEnsembleMetric,screeningNotesText,renderPilotDocumentLock,ensembleLegacyNotesText,ensembleState,ensembleTestSetFile,ensembleReferenceEntries,ensembleAction,ensembleAudit,ensembleTestReport,ensembleCurrent,importEnsembleReference,
+  },registerEnsemble,ensembleRequestedSize,ensembleReportSheets,showEnsembleMetric,ensembleMetrics,screeningNotesText,renderPilotDocumentLock,ensembleLegacyNotesText,ensembleState,ensembleTestSetFile,ensembleReferenceEntries,ensembleAction,ensembleAudit,ensembleTestReport,ensembleCurrent,importEnsembleReference,
     restoreLegacyResults(id){
       screeningStagesReady=()=>true;
       workspace.pilot.rounds=[{ids:[id]}];
@@ -492,5 +492,29 @@ el('ensemble-size-prevalence').value='100';
   assert.equal(answer.textContent,'Test set: 25 records.');
   el('ensemble-size-custom').value='';el('ensemble-size-mode-entered').checked=false;calculator.handlers.change();
   assert.equal(el('ensemble-calculate').disabled,false);assert.equal(el('ensemble-size-custom').disabled,true);
+  // Pass rule: with too few eligible records, sensitivity ≥ 95% decides; identical rounds are pooled.
+  {
+    const inc={votes:{gpt:'yes',deepseek:'yes',jev:'yes'},route:'include',confidence:'low',evidence:[],badQuote:false,invalid:[]};
+    const exc={votes:{gpt:'no',deepseek:'no',jev:'no'},route:'exclude',confidence:'high',evidence:[],badQuote:false,invalid:[]};
+    const mk=(tag,n,eligible,misses,notes='')=>{const ids=Array.from({length:n},(_,i)=>tag+i);
+      return {version:method.version,sourceSig:'pool-source',protocol:{prompt:'Synthetic prompt',criteria:[],...(notes?{notes}:{})},models,eligibleTarget:39,libraryTotal:100000,seed:7,cutoffs:{},replay:{},votes:{a:{},b:{}},ids,
+        gold:Object.fromEntries(ids.map((id,i)=>[id,i<eligible?'yes':'no'])),results:Object.fromEntries(ids.map((id,i)=>[id,i<eligible&&i>=misses?inc:exc]))};};
+    const st=w.ensembleState();st.archives=[];
+    const few=mk('f',100,12,0);st.test=few;
+    let r=w.ensembleTestReport(few);
+    assert(r.passed&&r.basis==='sensitivity','12 eligible, none missed: passes on sensitivity');
+    const items=w.ensembleMetrics(few,r);
+    assert.match(items.find(m=>m.key==='lower').target,/Not used: 12 of 39 eligible records/);
+    assert.match(items.find(m=>m.key==='sensitivity').target,/Target ≥ 95% while eligible records < 39 · met/);
+    const fewMiss=mk('g',100,12,1);st.test=fewMiss;r=w.ensembleTestReport(fewMiss);
+    assert(!r.passed&&r.basis==='sensitivity','11 of 12: sensitivity below 95% fails');
+    const earlier=mk('a',300,100,0),later=mk('b',150,50,1);st.archives=[{test:earlier}];st.test=later;
+    r=w.ensembleTestReport(later);
+    assert.equal(r.basis,'lower');assert(r.pooled&&r.pooled.rounds===2);assert(r.passedOnPooled&&r.passed,'Fails alone, passes on 2 identical pooled rounds');
+    assert.equal(r.pooled.report.eligible,150);assert.equal(r.pooled.report.missed.length,1);
+    assert.equal(w.ensembleMetrics(later,r).find(m=>m.key==='sensitivity').pooled,'99.33%','Pooled values sit beside each result');
+    const changed=mk('c',150,50,1,'Different notes');st.test=changed;
+    assert.equal(w.ensembleTestReport(changed).pooled,undefined,'Rounds with different notes are not pooled');
+  }
   console.log('PASS sample calculator, three-model routing, quotes, exact thresholds, offline test-set draw, export and gold-standard import, round history for existing projects, sensitivity gate, optional repeats, and Main audit failover/export');
 })().catch(error=>{console.error(error);process.exitCode=1;});
