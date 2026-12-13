@@ -2817,7 +2817,7 @@ const ensembleFastReport=new WeakMap(),ensembleAuditCache=new WeakMap();
 let ensembleSaving=false;
 let ensembleBrowse='',ensembleLimit=20,ensembleSized=false;
 const ensembleSizeRestored=new WeakSet();
-const ENSEMBLE_RETRIES=2;
+const ENSEMBLE_RETRIES=2,ENSEMBLE_NOTES_LIMIT=8000;
 let ensembleRetryMs=3000;
 const ensembleLabels={yes:'Include',no:'Exclude',maybe:'Uncertain',human:'Human review',include:'Include',exclude:'Exclude'};
 const ensembleNames={gpt:'GPT',deepseek:'DeepSeek',jev:'JEV'};
@@ -3535,7 +3535,9 @@ async function ensembleRun(kind){
     }
     if(!test.models||!test.protocolSig){
       const previous={models:test.models,protocol:test.protocol,protocolSig:test.protocolSig};
-      const settings={models:config.models,protocol,protocolSig:fingerprint(protocol)};
+      // Screening notes are fixed with the test when it first runs, so later edits or added analyses do not change it.
+      const notes=screeningNotesText().trim().slice(-ENSEMBLE_NOTES_LIMIT);
+      const settings={models:config.models,protocol:notes?{...protocol,notes}:protocol,protocolSig:fingerprint(protocol)};
       await ensembleCommit(()=>Object.assign(test,settings),()=>Object.assign(test,previous));
     }
     if(isMain&&!state.main){
@@ -3641,7 +3643,7 @@ function ensembleReportSheets(test,report){
   const registration=[['Setting','Value'],['Drawn at',test.at||''],['Library records',test.libraryTotal||''],['Estimated eligible proportion',pct(test.prevalence)],
     ['Calculated test set size',test.planned],['Entered test set size',test.requested||''],['Random seed',test.seed],['Sample token',ensembleSampleToken(test)],
     ['Screening policy',test.version],...ensembleMethod.roles.map(role=>[ensembleNames[role]+' model',test.models?.[role]||'']),
-    ['Human results uploaded',test.referenceImportedAt||''],['Screening prompt',protocol.prompt||''],
+    ['Human results uploaded',test.referenceImportedAt||''],['Screening prompt',protocol.prompt||''],['Screening notes used',protocol.notes||''],
     ...(protocol.criteria||[]).map((c,i)=>['Criterion '+(i+1)+': '+c.dimension,['Include: '+(c.inclusionRule||''),'Exclude: '+(c.exclusionRule||'')].join('\n')])];
   return [{name:'Summary',layout:'table',rows:summary},{name:'Records',layout:'table',rows:[head,...rows]},{name:'Missed',layout:'table',rows:missed},
     {name:'Models',layout:'table',rows:models},{name:'Registration',layout:'table',rows:registration},
@@ -3663,7 +3665,7 @@ function ensembleAnalysisInput(test,report){
       sensitivityPercent:pct(report.sensitivity),lowerBoundPercent:pct(report.lower),specificityPercent:pct(report.specificity),accuracyPercent:pct(report.accuracy),
       mcc:report.mcc,routes:report.routes,invalidReplies:report.invalidRecords,unverifiedQuotes:report.failedQuotes,
       models:Object.fromEntries(ensembleMethod.roles.map(role=>[ensembleNames[role],report.models[role].confusion]))},
-    prompt:test.protocol?.prompt||'',criteria:test.protocol?.criteria||[],
+    prompt:test.protocol?.prompt||'',screeningNotes:test.protocol?.notes||'',criteria:test.protocol?.criteria||[],
     missed:report.missed.slice(0,60).map(({id})=>{
       const r=recordById.get(id)||{},result=test.results[id]||{},raw=result.raw||{};
       return {record:number.get(id),title:r.title||'',abstract:String(r.abstract||'').slice(0,3000),human:label(test.gold[id]),

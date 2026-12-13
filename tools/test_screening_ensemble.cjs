@@ -96,7 +96,7 @@ vm.runInNewContext(code.replace(/\ninit\(\);/, `
     finalDecision,summary,selectedExportRecords,renderEnsemble,changeSource(){source.sourceSig='new-source';}};
 `),context);
 const w=context.workflow;
-let requests=0,main=false,pilotProgress='',dropped=0,stopAt=0;const analysisRequests=[];let condenseRequests=0;
+let requests=0,main=false,pilotProgress='',dropped=0,stopAt=0;const analysisRequests=[];let condenseRequests=0,lastProtocol=null;
 w.setup(records,protocol,async (_base,request)=>{
   if(request.action==='screening-ensemble-config')return {version:method.version,models};
   if(request.action==='screening-pilot-analysis'){analysisRequests.push(request.report);return {model:'gpt-6.2-astra',summary:'Synthetic summary of the failed pilot.',
@@ -400,6 +400,7 @@ el('ensemble-size-prevalence').value='100';
     if(request.action==='screening-pilot-notes'){condenseRequests++;return {model:'gpt-6.2-astra',notes:['Condensed point one.','Condensed point two.']};}
     if(request.action==='screening-pilot-analysis'){analysisRequests.push(request.report);return {model:'gpt-6.2-astra',summary:'Synthetic summary of the failed pilot.',notes:['Mark criteria the abstract does not report as Uncertain, not Exclude.','Recheck human result #5.'],
       causes:[{cause:'Missing information treated as a reason to exclude',records:2,examples:[3,7]}],recommendations:[{target:'prompt',change:'Do not exclude when the abstract does not report the design.'}],possible_reference_errors:[5]};}
+    lastProtocol=request.protocol;
     return Number(request.record.title.split(' ').at(-1))>=200?readings('no','no','no'):readings('yes','yes','yes');
   });
   el('ensemble-size-total').value='';el('ensemble-size-prevalence').value='100';el('ensemble-size-mode-entered').checked=false;
@@ -451,6 +452,13 @@ el('ensemble-size-prevalence').value='100';
   w.renderEnsemble();await new Promise(resolve=>setTimeout(resolve,20));assert.equal(condenseRequests,1);
   await w.ensembleAction('next-round');
   const repilot=w.ensembleState().test;
+  // The next pilot sends the Screening notes with the prompt; they are fixed when it first runs.
+  assert.equal(lastProtocol.notes,undefined,'The first pilot ran before any notes existed');
+  const notesAtRun=w.screeningNotesText().trim();
+  await runPilot();
+  assert.equal(lastProtocol.notes,notesAtRun,'Models receive the Screening notes');assert.equal(repilot.protocol.notes,notesAtRun);
+  el('open-screening-notes').handlers.click();el('screening-notes-text').value=notesAtRun+'\nA later edit.';el('screening-notes-text').handlers.input();await el('save-screening-notes').handlers.click();el('close-screening-notes').handlers.click();
+  assert(w.ensembleCurrent(),'Editing notes later does not invalidate the running pilot');assert.equal(repilot.protocol.notes,notesAtRun,'The pilot keeps the notes it started with');
   assert.notEqual(repilot,failing);assert(repilot.ids.every(id=>!failing.ids.includes(id)),'Re-pilot draws records not used before');
   assert.match(w.screeningNotesText(),/Condensed point one\./,'Screening notes keep the analysis for the next pilot');
   // An entered Test set size replaces the calculated size; invalid entries say so and draw nothing.
