@@ -215,7 +215,7 @@ th{background:#f4f4f4}
 .btn.clear-action{height:26px;min-height:26px;min-width:60px;padding:4px 8px;line-height:1.2}
 .clear-action svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
 
-#screening-stages-dialog{width:min(900px,calc(100vw - 28px));max-height:85vh}
+#screening-stages-dialog{width:min(900px,calc(100vw - 28px));max-height:85vh}#screening-notes-dialog{width:min(900px,calc(100vw - 28px))}
 #ensemble-metric-dialog{width:min(1100px,calc(100vw - 28px))}#ensemble-metric-body{max-height:calc(85vh - 70px);overflow:auto;font-size:13px;line-height:1.55}#ensemble-metric-body .table-scroll{overflow-x:auto}#ensemble-metric-body table{width:100%;border-collapse:collapse;font-size:12px;line-height:1.5;margin:6px 0 12px}#ensemble-metric-body th,#ensemble-metric-body td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;white-space:normal;overflow-wrap:anywhere}#ensemble-metric-body tbody th{width:30%;font-weight:600;color:var(--ink2)}#ensemble-metric-body .records td:nth-child(2){min-width:220px}#ensemble-metric-body .records td:nth-child(5){min-width:320px}#ensemble-metric-body .metric-value{font-size:22px;font-weight:700;margin:0 0 8px}.pilot-notes{margin:12px 0;padding:10px 14px;border:1px solid var(--line);border-radius:9px;background:#fbfbfe;font-size:13px;line-height:1.55}.pilot-notes h4{margin:10px 0 4px;font-size:12px}.pilot-notes ul{margin:0;padding-left:20px}.pilot-notes p{margin:4px 0}.pilot-notes summary{cursor:pointer;font-weight:600}.metric-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:9px;overflow:hidden}.metric-tile{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:8px 12px;border:0;background:#f7f7f7;text-align:left;font:inherit;cursor:pointer;min-width:0}.metric-tile:hover{background:#efeff5}.metric-tile:focus-visible{outline:2px solid var(--plum);outline-offset:-2px}.metric-tile strong{font-size:18px}.metric-tile span{font-size:11px;color:var(--muted);line-height:1.35}@media(max-width:760px){.metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #screening-stages-dialog .panel-head,#screening-stages-dialog .panel-body{padding:10px 16px}
 .stage-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid #e8e9ef}
@@ -282,7 +282,7 @@ th{background:#f4f4f4}
 </div>
 <div class="stack">
 <section class="panel">
-<div class="panel-head pilot-panel-head"><div class="pilot-heading"><div class="pilot-title-actions"><h2 data-ui-localize>Pilot screening</h2><button class="pilot-help-button" id="pilot-help-button" type="button" aria-label="How pilot screening works" aria-describedby="pilot-help-tooltip"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v5"/><circle class="pilot-help-dot" cx="10" cy="6" r=".8"/></svg></button></div><div class="toolbar pilot-criteria-actions" id="pilot-criteria-actions"><button class="btn small pilot-criteria-button" id="open-criteria" type="button" aria-haspopup="dialog" aria-controls="criteria-dialog" data-ui-localize><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5h10v15H5V5h4m0-2h6v4H9zM8 11l1 1 2-2m2 1h3M8 16l1 1 2-2m2 1h3"/></svg>Eligibility criteria</button><button class="btn small pilot-criteria-button" id="open-screening-criteria" type="button" aria-haspopup="dialog" aria-controls="screening-stages-dialog" data-ui-localize><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16M8 3v4M16 10v4M10 17v4"/></svg>Screening criteria</button><button class="btn small pilot-criteria-button" id="open-screening-prompt" type="button" aria-haspopup="dialog" aria-controls="screening-prompt-dialog" data-ui-localize><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H5v18h14V8l-5-5Zm0 0v5h5M8 12l2 2-2 2m4 0h4"/></svg>Screening prompt</button></div></div><div class="toolbar"><button class="btn small gate" id="approve-pilot" type="button" aria-pressed="false" disabled title="Available after at least one completed pilot round" data-ui-localize>Approve pilot</button><button class="btn small clear-action" id="clear-pilot" type="button" aria-label="Clear pilot screening" data-ui-localize><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V4h6v2M5 6l1 14h12l1-14M10 10v6M14 10v6"/></svg>Clear</button><button class="collapse-toggle" type="button" id="toggle-pilot" aria-expanded="true" aria-controls="pilot-body" title="Collapse Pilot screening"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.4 15.4 12 10.8l4.6 4.6L18 14l-6-6-6 6z"/></svg><span class="sr-only" data-ui-localize>Collapse Pilot screening</span></button></div></div>
+<div class="panel-head pilot-panel-head"><div class="pilot-heading"><div class="pilot-title-actions"><h2 data-ui-localize>Pilot screening</h2><button class="pilot-help-button" id="pilot-help-button" type="button" aria-label="How pilot screening works" aria-describedby="pilot-help-tooltip"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v5"/><circle class="pilot-help-dot" cx="10" cy="6" r=".8"/></svg></button></div><div class="toolbar pilot-criteria-actions" id="pilot-criteria-actions"><button class="btn small pilot-criteria-button" id="open-criteria" type="button" aria-haspopup="dialog" aria-controls="criteria-dialog" data-ui-localize><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5h10v15H5V5h4m0-2h6v4H9zM8 11l1 1 2-2m2 1h3M8 16l1 1 2-2m2 1h3"/></svg>Eligibility criteria</button><button class="btn small pilot-criteria-button" id="open-screening-criteria" type="button" aria-haspopup="dialog" aria-controls="screening-stages-dialog" data-ui-localize><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16M8 3v4M16 10v4M10 17v4"/></svg>Screening criteria</button><button class="btn small pilot-criteria-button" id="open-screening-prompt" type="button" aria-haspopup="dialog" aria-controls="screening-prompt-dialog" data-ui-localize><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H5v18h14V8l-5-5Zm0 0v5h5M8 12l2 2-2 2m4 0h4"/></svg>Screening prompt</button><button class="btn small pilot-criteria-button" id="open-screening-notes" type="button" aria-haspopup="dialog" aria-controls="screening-notes-dialog" data-ui-localize><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10l4 4v14H5V3Zm10 0v4h4M8 11h8M8 15h8M8 19h5"/></svg>Screening notes</button></div></div><div class="toolbar"><button class="btn small gate" id="approve-pilot" type="button" aria-pressed="false" disabled title="Available after at least one completed pilot round" data-ui-localize>Approve pilot</button><button class="btn small clear-action" id="clear-pilot" type="button" aria-label="Clear pilot screening" data-ui-localize><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V4h6v2M5 6l1 14h12l1-14M10 10v6M14 10v6"/></svg>Clear</button><button class="collapse-toggle" type="button" id="toggle-pilot" aria-expanded="true" aria-controls="pilot-body" title="Collapse Pilot screening"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.4 15.4 12 10.8l4.6 4.6L18 14l-6-6-6 6z"/></svg><span class="sr-only" data-ui-localize>Collapse Pilot screening</span></button></div></div>
 <div class="panel-body" id="pilot-body">
 <form class="audit" id="ensemble-size-form" hidden>
   <h3 class="sub-head">Test set</h3>
@@ -399,6 +399,12 @@ th{background:#f4f4f4}
 <p class="hint" id="screening-prompt-status" role="status" hidden></p>
 <label class="label" for="screening-prompt-text" data-ui-localize>Prompt instructions</label><textarea class="textarea" id="screening-prompt-text" rows="20" maxlength="20000" autocomplete="off" spellcheck="false" style="width:100%;font-family:ui-monospace,monospace"></textarea>
 <p class="notice error" id="screening-prompt-error" role="alert" hidden></p><div class="toolbar"><button type="button" class="btn small" id="export-screening-prompt" aria-haspopup="menu" aria-expanded="false" aria-controls="screening-prompt-export-menu" disabled><span data-ui-localize>Export</span><span aria-hidden="true"> ▾</span></button><div id="screening-prompt-export-menu" class="source-export-menu" role="menu" aria-labelledby="export-screening-prompt" hidden><button type="button" role="menuitem" data-prompt-export="txt">TXT (.txt)</button><button type="button" role="menuitem" data-prompt-export="md">Markdown (.md)</button><button type="button" role="menuitem" data-prompt-export="json">JSON (.json)</button></div><button type="button" class="btn small" id="save-screening-prompt" data-ui-localize disabled>Save</button></div>
+</div></dialog>
+<dialog id="screening-notes-dialog" class="dialog" aria-labelledby="screening-notes-title"><div class="panel-head"><h2 id="screening-notes-title" data-ui-localize>Screening notes</h2><button type="button" class="source-delete" id="close-screening-notes" aria-label="Close screening notes">×</button></div><div class="panel-body">
+<p class="hint" data-ui-localize>Notes for the next pilot. When a pilot fails, the AI analysis of its validation report is added here; edit freely and use the notes to revise the Screening prompt or criteria.</p>
+<p class="hint" id="screening-notes-status" role="status" hidden></p>
+<label class="label" for="screening-notes-text" data-ui-localize>Notes</label><textarea class="textarea" id="screening-notes-text" rows="15" maxlength="100000" autocomplete="off" style="width:100%"></textarea>
+<p class="notice error" id="screening-notes-error" role="alert" hidden></p><div class="toolbar"><button type="button" class="btn small" id="save-screening-notes" data-ui-localize disabled>Save</button></div>
 </div></dialog>
 <script src="app/study-links.js?v=study-links-v1"></script>
 <script src="app/extraction-results.js?v=20261116-study-links"></script>
@@ -1335,7 +1341,7 @@ function pilotCard(rec,st,index){
   return '<article id="pilot-record-'+esc(id)+'" class="record'+(saved&&h.review==='mistake'?' differ':'')+'"><div class="record-head"><div><div class="source-record-number">'+esc(recordHeadingMeta(rec))+'</div><h3>'+excerpt(rec.title,quotes)+'</h3><div class="meta">'+esc([rec.authors.slice(0,3).join(', '),rec.year,rec.journal,rec.doi?'DOI: '+rec.doi:''].filter(Boolean).join(' · '))+'</div></div>'+(saved?'<button type="button" class="badge pilot-review-toggle" data-toggle-assessment="'+esc(id)+'" aria-expanded="'+!collapsed+'" aria-controls="'+esc(assessmentId)+'">'+(h.review==='agree'?'Agreed':'Corrected')+'<span class="review-chevron" aria-hidden="true">⌄</span></button>':'')+'</div>'+abstractBlock(id,rec.abstract,quotes)+'<div id="'+esc(assessmentId)+'" data-pilot-assessment'+(collapsed?' hidden':'')+'>'+ai+buttons+correction+(pilotReviewErrors.has(id)?'<p class="notice error" role="alert">'+esc(pilotReviewErrors.get(id))+'</p>':'')+'</div></article>';
 }
 function renderPilot(){
-  if(globalThis.AimstepScreeningEnsemble){if(globalThis.AimstepScreeningPrompt)$('open-screening-prompt').disabled=clearActionsBlocked();renderEnsemble();return;}
+  if(globalThis.AimstepScreeningEnsemble){if(globalThis.AimstepScreeningPrompt)$('open-screening-prompt').disabled=clearActionsBlocked();$('open-screening-notes').disabled=!workspace;renderEnsemble();return;}
   if(!workspace?.pilot)return;
   const p=workspace.pilot,last=p.rounds.length-1;
   if(pilotView<0||pilotView>last)pilotView=last;
@@ -2990,7 +2996,7 @@ function renderEnsemblePilotResults(test){
       (ensembleAnalysing===test?'<p class="hint">Analysing the validation report with '+esc(ENSEMBLE_ANALYSIS_NAME)+'…</p>':
         test.analysis?ensembleNotesHtml(test.analysis):
         '<p class="hint">'+esc(ensembleAnalysisError.get(test)||'The analysis has not run yet.')+'</p>'+ensembleButton('analyse','Analyse the validation report',!!busy))+
-      '<p class="hint">Revise the Screening prompt or criteria using these notes, then re-pilot. Re-pilot draws a new random test set from records not used before; upload the human screening results for it.</p></div>';
+      '<p class="hint">These notes are also added to Screening notes. Revise the Screening prompt or criteria using them, then re-pilot. Re-pilot draws a new random test set from records not used before; upload the human screening results for it.</p></div>';
   }
   content+='<div class="toolbar">'+
     (failed?ensembleButton('next-round','Re-pilot screening (new test set)',!!busy||ensembleAnalysing===test):'')+
@@ -3638,7 +3644,9 @@ async function runEnsembleAnalysis(test){
     if(!ensembleCurrent()||ensembleState().test!==test)return;
     const analysis={at:now(),model:result.model,summary:result.summary,causes:result.causes||[],recommendations:result.recommendations||[],
       possibleReferenceErrors:result.possible_reference_errors||[]};
-    await ensembleCommit(()=>{test.analysis=analysis;},()=>{delete test.analysis;});
+    const previousNotes=workspace.screeningNotes,entry=ensembleNotesText(test,report,analysis);
+    await ensembleCommit(()=>{test.analysis=analysis;workspace.screeningNotes={text:(screeningNotesText()?screeningNotesText().replace(/\s+$/,'')+'\n\n':'')+entry,updatedAt:now()};},
+      ()=>{delete test.analysis;workspace.screeningNotes=previousNotes;});
   }catch(error){ensembleAnalysisError.set(test,'The analysis could not run: '+error.message);}
   finally{ensembleAnalysing=null;render();}
 }
@@ -3650,6 +3658,25 @@ function ensembleNotesHtml(analysis){
     (analysis.recommendations?.length?'<h4>What to change before the next pilot</h4>'+list(analysis.recommendations.map(r=>'<li><strong>'+esc(r.target||'other')+':</strong> '+esc(r.change||'')+'</li>')):'')+
     (analysis.possibleReferenceErrors?.length?'<h4>Human results to recheck</h4><p>'+analysis.possibleReferenceErrors.map(n=>'#'+esc(String(n))).join(', ')+'</p>':'')+
     '<p class="hint">'+esc(analysis.model||'')+' · '+esc(String(analysis.at||'').replace('T',' ').slice(0,16))+'. Record numbers match the Records sheet of the Excel report.</p>';
+}
+// Screening notes: one editable text per project. Failed-pilot analyses are appended to it.
+let screeningNotesOpened='';
+function screeningNotesText(){return String(workspace?.screeningNotes?.text||'')}
+function screeningNotesStatus(message){$('screening-notes-status').textContent=message;$('screening-notes-status').hidden=!message;}
+function closeScreeningNotes(event){
+  if($('screening-notes-text').value!==screeningNotesOpened&&!confirm('Discard unsaved screening notes?')){event?.preventDefault();return;}
+  $('screening-notes-dialog').close();
+}
+// A failed pilot's analysis as plain text for the Screening notes.
+function ensembleNotesText(test,report,analysis){
+  const refs=numbers=>numbers?.length?' (records '+numbers.map(n=>'#'+n).join(', ')+')':'';
+  return ['Pilot of '+String(test.at||'').slice(0,10)+' · '+test.ids.length+' records · sensitivity '+ensemblePercent(report.sensitivity)+', lower bound '+ensemblePercent(report.lower)+
+      ', '+report.missed.length+' of '+report.eligible+' eligible missed · not passed · analysed by '+(analysis.model||ENSEMBLE_ANALYSIS_NAME),
+    analysis.summary||'',
+    ...(analysis.causes?.length?['Why eligible records were missed:',...analysis.causes.map(c=>'- '+(c.cause||'')+refs(c.examples))]:[]),
+    ...(analysis.recommendations?.length?['What to change before the next pilot:',...analysis.recommendations.map(r=>'- ['+(r.target||'other')+'] '+(r.change||''))]:[]),
+    ...(analysis.possibleReferenceErrors?.length?['Human results to recheck: '+analysis.possibleReferenceErrors.map(n=>'#'+n).join(', ')]:[])
+  ].filter(Boolean).join('\n');
 }
 async function ensembleAction(action,id){
   if(action==='stop'){controller?.abort();return;}
@@ -3737,6 +3764,24 @@ function syncEnsembleSizeMode(){
 }
 function bindEnsemble(){
   if(!ensembleMethod||!$('ensemble-run-pilot'))return;
+  $('open-screening-notes').addEventListener('click',()=>{
+    if(!workspace)return;
+    screeningNotesOpened=screeningNotesText();
+    $('screening-notes-text').value=screeningNotesOpened;$('save-screening-notes').disabled=true;$('screening-notes-error').hidden=true;
+    screeningNotesStatus(workspace.screeningNotes?.updatedAt?'Last saved '+String(workspace.screeningNotes.updatedAt).replace('T',' ').slice(0,16)+'.':'');
+    $('screening-notes-dialog').showModal();
+  });
+  $('screening-notes-text').addEventListener('input',()=>{$('save-screening-notes').disabled=$('screening-notes-text').value===screeningNotesOpened;screeningNotesStatus('');});
+  $('save-screening-notes').addEventListener('click',async()=>{
+    const text=$('screening-notes-text').value,error=$('screening-notes-error');error.hidden=true;
+    if(screeningNotesText()!==screeningNotesOpened){error.textContent='The notes changed while this window was open (a pilot analysis was added). Copy your edits, then close and reopen.';error.hidden=false;return;}
+    const previous=workspace.screeningNotes;
+    workspace.screeningNotes={text,updatedAt:now()};
+    try{await save();screeningNotesOpened=text;$('save-screening-notes').disabled=true;screeningNotesStatus('Screening notes saved.');}
+    catch(e){workspace.screeningNotes=previous;error.textContent=e.message;error.hidden=false;}
+  });
+  $('close-screening-notes').addEventListener('click',closeScreeningNotes);
+  $('screening-notes-dialog').addEventListener('cancel',event=>{event.preventDefault();closeScreeningNotes();});
   const sizeForm=$('ensemble-size-form'),sizeResult=$('ensemble-size-result');
   sizeForm.hidden=false;
   sizeForm.addEventListener('input',()=>{sizeResult.textContent='';});

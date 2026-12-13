@@ -87,7 +87,7 @@ vm.runInNewContext(code.replace(/\ninit\(\);/, `
     this.useRecords=available=>{source.records=available?records:[];};
     this.startRefresh=()=>{busy='source-refresh';refreshPromise=Promise.resolve().then(()=>{busy='';refreshPromise=null;});};
     this.setBusy=value=>{busy=value;};
-  },registerEnsemble,ensembleRequestedSize,ensembleReportSheets,showEnsembleMetric,ensembleState,ensembleTestSetFile,ensembleReferenceEntries,ensembleAction,ensembleAudit,ensembleTestReport,ensembleCurrent,importEnsembleReference,
+  },registerEnsemble,ensembleRequestedSize,ensembleReportSheets,showEnsembleMetric,screeningNotesText,ensembleState,ensembleTestSetFile,ensembleReferenceEntries,ensembleAction,ensembleAudit,ensembleTestReport,ensembleCurrent,importEnsembleReference,
     restoreLegacyResults(id){
       screeningStagesReady=()=>true;
       workspace.pilot.rounds=[{ids:[id]}];
@@ -414,6 +414,16 @@ el('ensemble-size-prevalence').value='100';
   assert.equal(analysisRequests[0].missed.length,failedReport.missed.length);
   assert(analysisRequests[0].missed[0].abstract&&analysisRequests[0].missed[0].gptReason,'The analysis sees each missed record with its abstract and reasons');
   assert.equal(failing.analysis.summary,'Synthetic summary of the failed pilot.');
+  assert.match(w.screeningNotesText(),/not passed · analysed by gpt-6\.2-astra\nSynthetic summary of the failed pilot\.[\s\S]*- \[prompt\] Do not exclude when the abstract does not report the design\./,'The analysis is added to Screening notes');
+  // Screening notes open, edit and save like the other pilot dialogs.
+  el('screening-notes-dialog').showModal=function(){this.open=true;};el('screening-notes-dialog').close=function(){this.open=false;};
+  el('open-screening-notes').handlers.click();
+  assert(el('screening-notes-dialog').open);assert.equal(el('screening-notes-text').value,w.screeningNotesText());assert.equal(el('save-screening-notes').disabled,true);
+  el('screening-notes-text').value=w.screeningNotesText()+'\nReviewer note: check extension studies.';el('screening-notes-text').handlers.input();
+  assert.equal(el('save-screening-notes').disabled,false);
+  await el('save-screening-notes').handlers.click();
+  assert.match(w.screeningNotesText(),/Reviewer note: check extension studies\.$/);assert.equal(el('screening-notes-status').textContent,'Screening notes saved.');
+  el('close-screening-notes').handlers.click();assert(!el('screening-notes-dialog').open);
   w.renderEnsemble();
   assert.match(results.innerHTML,/Pilot notes · AI analysis of the validation report/);
   assert.match(results.innerHTML,/Do not exclude when the abstract does not report the design\./);
