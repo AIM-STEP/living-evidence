@@ -216,7 +216,7 @@ th{background:#f4f4f4}
 .clear-action svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
 
 #screening-stages-dialog{width:min(900px,calc(100vw - 28px));max-height:85vh}
-#ensemble-missed-body .table-scroll{overflow-x:auto}#ensemble-missed-body table{width:100%;border-collapse:collapse;font-size:12px;line-height:1.5}#ensemble-missed-dialog{width:min(1100px,calc(100vw - 28px))}#ensemble-missed-body{max-height:calc(85vh - 70px);overflow:auto}#ensemble-missed-body th,#ensemble-missed-body td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;white-space:normal;overflow-wrap:anywhere}#ensemble-missed-body td:nth-child(2){min-width:220px}#ensemble-missed-body td:nth-child(5){min-width:320px}#ensemble-missed-body td:first-child{color:var(--muted)}.pilot-results [data-ensemble-missed]{color:var(--plum);text-decoration:underline;text-underline-offset:3px;font-size:inherit}
+#ensemble-metric-dialog{width:min(1100px,calc(100vw - 28px))}#ensemble-metric-body{max-height:calc(85vh - 70px);overflow:auto;font-size:13px;line-height:1.55}#ensemble-metric-body .table-scroll{overflow-x:auto}#ensemble-metric-body table{width:100%;border-collapse:collapse;font-size:12px;line-height:1.5;margin:6px 0 12px}#ensemble-metric-body th,#ensemble-metric-body td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;white-space:normal;overflow-wrap:anywhere}#ensemble-metric-body tbody th{width:30%;font-weight:600;color:var(--ink2)}#ensemble-metric-body .records td:nth-child(2){min-width:220px}#ensemble-metric-body .records td:nth-child(5){min-width:320px}#ensemble-metric-body .metric-value{font-size:22px;font-weight:700;margin:0 0 8px}.metric-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:9px;overflow:hidden}.metric-tile{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:8px 12px;border:0;background:#f7f7f7;text-align:left;font:inherit;cursor:pointer;min-width:0}.metric-tile:hover{background:#efeff5}.metric-tile:focus-visible{outline:2px solid var(--plum);outline-offset:-2px}.metric-tile strong{font-size:18px}.metric-tile span{font-size:11px;color:var(--muted);line-height:1.35}@media(max-width:760px){.metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #screening-stages-dialog .panel-head,#screening-stages-dialog .panel-body{padding:10px 16px}
 .stage-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid #e8e9ef}
 .stage-text{flex:1;min-width:0;font-size:12px;white-space:pre-line;line-height:1.45}
@@ -392,7 +392,7 @@ th{background:#f4f4f4}
 <div class="toolbar stages-footer"><button type="button" class="btn small clear-action" id="reset-stages" data-ui-localize><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V4h6v2M5 6l1 14h12l1-14M10 10v6M14 10v6"/></svg>Clear</button><button type="button" class="btn small clear-action" id="save-stages" data-ui-localize><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12l4 4v12a2 2 0 0 1-2 2Z"/><path d="M7 3v6h10V3M7 21v-8h10v8"/></svg>Save</button></div>
 </div></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
-<dialog id="ensemble-missed-dialog" class="dialog" aria-labelledby="ensemble-missed-title"><div class="panel-head"><h2 id="ensemble-missed-title">Missed eligible records</h2><button class="btn small" type="button" id="ensemble-missed-close" aria-label="Close">×</button></div><div class="panel-body" id="ensemble-missed-body"></div></dialog>
+<dialog id="ensemble-metric-dialog" class="dialog" aria-labelledby="ensemble-metric-title"><div class="panel-head"><h2 id="ensemble-metric-title">Missed eligible records</h2><button class="btn small" type="button" id="ensemble-metric-close" aria-label="Close">×</button></div><div class="panel-body" id="ensemble-metric-body"></div></dialog>
 <dialog id="screening-prompt-dialog" class="dialog" aria-labelledby="screening-prompt-title"><div class="panel-head"><h2 id="screening-prompt-title" data-ui-localize>Screening prompt</h2><button type="button" class="source-delete" id="close-screening-prompt" aria-label="Close screening prompt">×</button></div><div class="panel-body">
 <div class="toolbar"><button type="button" class="btn small" id="generate-screening-prompt" data-ui-localize>Generate</button><button type="button" class="btn small" id="stop-screening-prompt" hidden data-ui-localize>Stop</button><button type="button" class="btn small" id="import-screening-prompt" data-ui-localize>Import from local</button><button type="button" class="btn small" id="clear-screening-prompt" data-ui-localize>Clear</button><input id="screening-prompt-file" type="file" accept=".docx,.txt,.md,.json,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown,application/json" hidden></div>
 <p class="hint" id="screening-prompt-status" role="status" hidden></p>
@@ -2976,37 +2976,92 @@ function renderEnsemblePilotResults(test){
   const verdict=report.passed?'Passed. Main screening is open.':incomplete?
     'Not yet assessable. The reference set has '+report.eligible+' eligible records; '+test.eligibleTarget+' are required.':
     'Not passed. The one-sided 95% lower bound for sensitivity is below 95%.';
-  const ci=report.ci?' (95% CI '+ensemblePercent(report.ci[0])+'–'+ensemblePercent(report.ci[1])+')':'';
-  const metrics=[
-    ['Sensitivity'+ci,ensemblePercent(report.sensitivity)],
-    ['One-sided 95% lower bound (pass ≥ 95%)',ensemblePercent(report.lower)],
-    ['Eligible records missed',report.missed.length?'<button type="button" class="source-heading" data-ensemble-missed title="Show the missed eligible records">'+report.missed.length+' / '+report.eligible+'</button>':report.missed.length+' / '+report.eligible],
-    ['Specificity (ineligible records excluded)',ensemblePercent(report.specificity)]
-  ];
   let content=heading+'<p class="verdict '+(report.passed?'pass':'fail')+'">'+esc(verdict)+'</p>'+
-    '<div class="source-summary">'+metrics.map(([name,value])=>'<div><strong>'+value+'</strong><span title="'+esc(name)+'">'+esc(name)+'</span></div>').join('')+'</div>';
+    '<div class="metric-grid">'+ensembleMetrics(test,report).map(m=>'<button type="button" class="metric-tile" data-ensemble-metric="'+m.key+'" title="How this is calculated">'+
+      '<strong>'+esc(m.value)+'</strong><span>'+esc(m.label)+'</span></button>').join('')+'</div>';
   content+='<div class="toolbar">'+
     (incomplete?ensembleButton('append','Randomly draw more records',!!busy):'')+
     ensembleButton('report','Download validation report (Excel)',!!busy)+
     (report.replay.n<report.replay.planned?ensembleButton('repeat',report.replay.n?'Resume stability check':'Run stability check (10%)',!!busy):'')+'</div>';
   panel.innerHTML=content;
 }
-// Opened from "Eligible records missed": each missed record with the human and model decisions.
-function showEnsembleMissed(){
+// The headline pilot results. Each tile opens how it was calculated, with this test's numbers.
+function ensembleModelSensitivity(report,role){
+  const c=report.models[role].confusion;
+  return c.tp+c.fn?c.tp/(c.tp+c.fn):null;
+}
+function ensembleMetrics(test,report){
+  const pct=ensemblePercent,r=report.routes;
+  return [
+    {key:'sensitivity',value:pct(report.sensitivity),label:'Sensitivity'+(report.ci?' (95% CI '+pct(report.ci[0])+'–'+pct(report.ci[1])+')':'')},
+    {key:'lower',value:pct(report.lower),label:'One-sided 95% lower bound (pass ≥ 95%)'},
+    {key:'missed',value:report.missed.length+' / '+report.eligible,label:'Eligible records missed'},
+    {key:'specificity',value:pct(report.specificity),label:'Specificity (ineligible records excluded)'},
+    {key:'eligible',value:report.eligible+' / '+test.eligibleTarget,label:'Eligible records in the reference set / required'},
+    {key:'routes',value:r.include+' · '+r.human+' · '+r.exclude,label:'Auto-include · human review · auto-exclude'},
+    {key:'models',value:ensembleMethod.roles.map(role=>pct(ensembleModelSensitivity(report,role))).join(' · '),label:'Sensitivity of GPT · DeepSeek · JEV alone'},
+    {key:'reliability',value:report.invalidRecords+' · '+report.failedQuotes,label:'Invalid model replies · unverified quotes'}
+  ];
+}
+function showEnsembleMetric(key){
   const test=ensembleCurrent()?ensembleState().test:null,report=ensembleTestReport(test);
-  if(!report?.missed.length)return;
-  const label=value=>ensembleLabels[value]||value||'—';
-  const rows=report.missed.map(({id},i)=>{
-    const r=recordById.get(id)||{},result=test.results[id]||{},raw=result.raw||{};
-    const evidence=(result.evidence||[]).filter(item=>item.quote).map(item=>esc(item.dimension)+': “'+esc(item.quote)+'”').join('<br>');
-    return '<tr><td>'+(i+1)+'</td><td><strong>'+esc(r.title||id)+'</strong>'+(r.year||r.doi?'<br><span class="hint">'+esc([r.year,r.doi].filter(Boolean).join(' · '))+'</span>':'')+'</td>'+
-      '<td>'+esc(label(test.gold[id]))+'</td><td>'+ensembleMethod.roles.map(role=>esc(ensembleNames[role])+': '+esc(label(result.votes?.[role]))).join('<br>')+'</td>'+
-      '<td>'+(raw.gpt?.reason?'<strong>GPT:</strong> '+esc(raw.gpt.reason)+'<br>':'')+(raw.deepseek?.reason?'<strong>DeepSeek:</strong> '+esc(raw.deepseek.reason)+'<br>':'')+(evidence?'<strong>JEV evidence:</strong> '+evidence:'')+'</td></tr>';
-  }).join('');
-  $('ensemble-missed-title').textContent='Missed eligible records ('+report.missed.length+')';
-  $('ensemble-missed-body').innerHTML='<p class="hint">Eligible in the human screening results (Include or Uncertain) but excluded by all three models. The Excel validation report has every record.</p>'+
-    '<div class="table-scroll"><table class="results-like"><thead><tr><th>#</th><th>Record</th><th>Human decision</th><th>Models</th><th>Reasons and abstract evidence</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
-  $('ensemble-missed-dialog').showModal();
+  const metric=report&&ensembleMetrics(test,report).find(m=>m.key===key);
+  if(!metric)return;
+  const pct=ensemblePercent,{tp,fn,fp,tn}=report.confusion,r=report.routes,n=test.ids.length,label=value=>ensembleLabels[value]||value||'—';
+  const table=rows=>'<table><tbody>'+rows.map(([a,b])=>'<tr><th>'+esc(a)+'</th><td>'+b+'</td></tr>').join('')+'</tbody></table>';
+  const p=text=>'<p>'+text+'</p>';
+  const terms=p('<strong>Eligible</strong> = the human screening result is Include or Uncertain (Uncertain records go on to full-text assessment). '+
+    '<strong>Kept</strong> = the models routed the record to Include or Human review; <strong>excluded</strong> = routed to Exclude without human review.');
+  let body='';
+  if(key==='sensitivity')body=terms+table([['Formula','Eligible records kept ÷ all eligible records = TP ÷ (TP + FN)'],
+    ['This test',tp+' ÷ ('+tp+' + '+fn+') = '+pct(report.sensitivity)],
+    ['95% CI','Exact (Clopper–Pearson) two-sided interval: '+(report.ci?pct(report.ci[0])+' to '+pct(report.ci[1]):'—')]]);
+  else if(key==='lower'){
+    const E=report.libraryEligible,misses=fn,D=E?Math.round((1-report.lower)*E):null;
+    body=p('The test set is a sample. The lower bound is the lowest sensitivity across the whole library that is still compatible with this sample at one-sided 95% confidence. Main screening opens only when it reaches 95%.')+
+      table([['Eligible records in the test set (n)',String(report.eligible)],['Missed in the test set (m)',String(misses)],
+        ['Eligible records in the library (E)',E?E.toLocaleString()+' = '+report.eligible+' × '+(test.libraryTotal||0).toLocaleString()+' library records ÷ '+n.toLocaleString()+' test records':'Not recorded; the binomial (infinite library) bound is used'],
+        ['Method',E?'Hypergeometric exact bound. D is the largest number of eligible library records the models could miss while P(m or fewer misses among n drawn from E) stays above 5%. Lower bound = 1 − D ÷ E.':'Clopper–Pearson one-sided exact bound.'],
+        ...(E?[['This test','D = '+D.toLocaleString()+'; 1 − '+D.toLocaleString()+' ÷ '+E.toLocaleString()+' = '+pct(report.lower)]]:[['This test',pct(report.lower)]]),
+        ['Pass','At least 95%, with at least '+test.eligibleTarget+' eligible records in the reference set: '+(report.passed?'passed':'not passed')]]);
+  }else if(key==='missed'){
+    body=p('A record is excluded without human review only when all three models answer Exclude, JEV also excludes it independently, JEV quotes abstract text that rules it out and that quote is found in the abstract, and JEV confirms the GPT and DeepSeek reasons. A missed record is an eligible record excluded this way.')+
+      table([['This test',fn+' of '+report.eligible+' eligible records were excluded (FN = '+fn+')']]);
+    if(report.missed.length)body+='<h3 class="sub-head">Missed records</h3><div class="table-scroll"><table class="records"><thead><tr><th>#</th><th>Record</th><th>Human decision</th><th>Models</th><th>Reasons and abstract evidence</th></tr></thead><tbody>'+
+      report.missed.map(({id},i)=>{
+        const rec=recordById.get(id)||{},result=test.results[id]||{},raw=result.raw||{};
+        const evidence=(result.evidence||[]).filter(item=>item.quote).map(item=>esc(item.dimension)+': “'+esc(item.quote)+'”').join('<br>');
+        return '<tr><td>'+(i+1)+'</td><td><strong>'+esc(rec.title||id)+'</strong>'+(rec.year||rec.doi?'<br><span class="hint">'+esc([rec.year,rec.doi].filter(Boolean).join(' · '))+'</span>':'')+'</td>'+
+          '<td>'+esc(label(test.gold[id]))+'</td><td>'+ensembleMethod.roles.map(role=>esc(ensembleNames[role])+': '+esc(label(result.votes?.[role]))).join('<br>')+'</td>'+
+          '<td>'+(raw.gpt?.reason?'<strong>GPT:</strong> '+esc(raw.gpt.reason)+'<br>':'')+(raw.deepseek?.reason?'<strong>DeepSeek:</strong> '+esc(raw.deepseek.reason)+'<br>':'')+(evidence?'<strong>JEV evidence:</strong> '+evidence:'')+'</td></tr>';
+      }).join('')+'</tbody></table></div>';
+  }else if(key==='specificity')body=terms+table([['Formula','Ineligible records excluded ÷ all ineligible records = TN ÷ (TN + FP)'],
+    ['This test',tn+' ÷ ('+tn+' + '+fp+') = '+pct(report.specificity)],
+    ['Meaning','The share of human-excluded records the models removed without human review. The rest go to human review, which costs time but loses no evidence.']]);
+  else if(key==='eligible'){
+    const total=test.libraryTotal||0,expected=Math.max(1,Math.round(total*test.prevalence));
+    body=p('Enough eligible records are needed for a 95% sensitivity claim to be possible at all.')+table([
+      ['Expected eligible records in the library',expected.toLocaleString()+' = '+total.toLocaleString()+' records × '+pct(test.prevalence)+' estimated eligible proportion'],
+      ['Required',test.eligibleTarget+': the smallest number of eligible records for which zero misses gives a one-sided 95% lower bound of at least 95% (hypergeometric, '+expected.toLocaleString()+' eligible in the library)'],
+      ['This test',report.eligible+' eligible records in the reference set (human Include '+test.ids.filter(id=>test.gold[id]==='yes').length+', Uncertain '+test.ids.filter(id=>test.gold[id]==='maybe').length+')'],
+      ['If too few',report.eligible<test.eligibleTarget?'Randomly draw more records to add eligible records.':'Enough.']]);
+  }else if(key==='routes')body=p('How each record was routed from the three model answers. Invalid replies always go to human review.')+table([
+    ['Auto-include ('+r.include+')','JEV answers Include and at least one of GPT and DeepSeek does not answer Exclude; or JEV answers Uncertain, neither GPT nor DeepSeek answers Exclude, and at least one of them answers Include.'],
+    ['Auto-exclude ('+r.exclude+')','All three answer Exclude, JEV excludes independently, its quoted abstract evidence is found in the abstract, and it confirms both other reasons.'],
+    ['Human review ('+r.human+')','Every other record.'],
+    ['Share sent to human review',r.human+' ÷ '+n+' = '+pct(report.humanShare)]]);
+  else if(key==='models')body=p('Each model on its own, counting its Include or Uncertain answer as keeping the record. The final route needs agreement, so it misses fewer records than any single model.')+table(
+    ensembleMethod.roles.map(role=>{
+      const c=report.models[role].confusion;
+      return [ensembleNames[role]+' ('+(test.models?.[role]||'')+')','Sensitivity '+c.tp+' ÷ ('+c.tp+' + '+c.fn+') = '+pct(ensembleModelSensitivity(report,role))+
+        '; specificity '+c.tn+' ÷ ('+c.tn+' + '+c.fp+') = '+pct(c.tn+c.fp?c.tn/(c.tn+c.fp):null)+(report.models[role].invalid?'; '+report.models[role].invalid+' invalid replies':'')];
+    }));
+  else if(key==='reliability')body=table([
+    ['Invalid model replies','Records where at least one model gave no usable answer: '+report.invalidRecords+' of '+n+'. They are counted as Uncertain and sent to human review.'],
+    ['Unverified quotes','Records where JEV quoted text that is not in the abstract: '+report.failedQuotes+(report.quoteFailureShare!=null?' ('+pct(report.quoteFailureShare)+' of records with quoted evidence)':'')+'. Such records are never auto-excluded.']]);
+  $('ensemble-metric-title').textContent=metric.label+(key==='missed'?' ('+fn+')':'');
+  $('ensemble-metric-body').innerHTML='<p class="metric-value">'+esc(metric.value)+'</p>'+body;
+  $('ensemble-metric-dialog').showModal();
 }
 function ensembleMainQueue(main,audit){
   if(!main)return [];
@@ -3690,8 +3745,8 @@ function bindEnsemble(){
   document.addEventListener('click',event=>{
     if(!downloadButton.contains(event.target)&&!downloadMenu.contains(event.target))setEnsembleDownloadOpen(false);
   });
-  $('ensemble-pilot-results').addEventListener('click',event=>{if(event.target.closest?.('[data-ensemble-missed]'))showEnsembleMissed();});
-  $('ensemble-missed-close').addEventListener('click',()=>$('ensemble-missed-dialog').close());
+  $('ensemble-pilot-results').addEventListener('click',event=>{const tile=event.target.closest?.('[data-ensemble-metric]');if(tile)showEnsembleMetric(tile.dataset.ensembleMetric);});
+  $('ensemble-metric-close').addEventListener('click',()=>$('ensemble-metric-dialog').close());
   const referenceFile=$('ensemble-reference-file');
   $('ensemble-reference-import').addEventListener('click',()=>referenceFile.click());
   referenceFile.addEventListener('change',async()=>{
