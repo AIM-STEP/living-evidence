@@ -473,7 +473,7 @@ el('ensemble-size-prevalence').value='100';
   const custom=w.ensembleState().test;
   assert.equal(custom.ids.length,25,'The entered size is drawn');
   assert.equal(custom.requested,25,'The entered size is recorded with the test');
-  assert.match(answer.textContent,/^Test set: 25 records \(entered; calculated size [\d,]+\)\.$/);
+  assert.equal(answer.textContent,'Test set: 25 records.');
   el('ensemble-size-custom').value='';el('ensemble-size-mode-entered').checked=false;calculator.handlers.change();
   assert.equal(el('ensemble-calculate').disabled,false);assert.equal(el('ensemble-size-custom').disabled,true);
   console.log('PASS sample calculator, three-model routing, quotes, exact thresholds, offline test-set draw, export and gold-standard import, round history for existing projects, sensitivity gate, optional repeats, and Main audit failover/export');

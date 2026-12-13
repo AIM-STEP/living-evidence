@@ -3797,11 +3797,11 @@ async function ensembleAction(action,id){
 }
 
 // A test set can never exceed the pool; when it would, every available record is drawn.
-// An entered size replaces the calculated one; the calculated size is still shown for comparison.
+// An entered size replaces the calculated one.
 function ensembleSampleSizeText(planned,total=null,requested=null){
   const size=requested??planned;
   if(total!==null&&size>total)return 'Test set: all '+total.toLocaleString()+' available records.';
-  if(requested)return 'Test set: '+requested.toLocaleString()+' records (entered; calculated size '+planned.toLocaleString()+').';
+  if(requested)return 'Test set: '+requested.toLocaleString()+' records.';
   return 'Required test set: '+planned.toLocaleString()+' records.';
 }
 // Test set size is either calculated or entered; only the chosen option's field is editable.
