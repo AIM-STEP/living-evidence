@@ -74,9 +74,11 @@ const code=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(m
 vm.runInNewContext(code.replace(/\ninit\(\);/, `
   globalThis.workflow={setup(records,protocol,api){
     workspace=defaults();source={records,sourceSig:'test-source',criteriaSig:'test-criteria',runs:[]};
+    workspace.sourceSig=source.sourceSig;workspace.criteriaSig=source.criteriaSig;
     for(const record of records)recordById.set(record.uid,record);
     let modelReady=true;
     ensembleProtocol=()=>modelReady?protocol:null;
+    ensembleInstructions=()=>modelReady?{protocol}:{block:'Save Screening criteria or a Screening prompt before screening.'};
     ensembleCriteria=()=>modelReady?{question:'',criteria:protocol.criteria}:null;
     readySource=()=>modelReady;save=async()=>{};publishSummary=()=>{};
     render=renderEnsemble;updateExportCount=()=>{};findTypesafeBackend=async()=>'/mock';
@@ -206,7 +208,7 @@ el('ensemble-size-prevalence').value='100';
   assert.equal(upload.textContent,'Human screening results uploaded');
   await runPilot();
   assert.equal(requests,0,'Gold can be uploaded before the prompt is configured');
-  assert.match(el('ensemble-pilot-status').textContent,/Save the screening criteria and prompt/);
+  assert.match(el('ensemble-pilot-status').textContent,/Save Screening criteria or a Screening prompt/);
   assert.equal(results.hidden,true,'An uploaded gold standard alone shows nothing below the run button');
   w.allowModels(true);
   await w.ensembleAction('main');

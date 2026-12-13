@@ -1367,7 +1367,7 @@ function renderPilot(){
   renderCalibration();
   const approved=pilotApprovalValid();renderPilotApproval();
   // Status lines set here are replaced or cleared here; messages from a run stay.
-  const msg=$('pilot-message'),status=globalThis.AimstepScreeningPrompt&&screeningStagesReady()&&!currentScreeningPrompt()?.current?(!workspace.screeningPrompt||workspace.screeningPromptCleared?'Save a Screening prompt before screening.':'Screening criteria changed. Review and save Screening prompt before screening.'):!screeningStagesReady()&&source.criteria?.rows?.length?'Set and save Screening criteria before starting the pilot.':p.approved&&!approved?'The criteria or calibration feedback changed. Review corrections and approve the current version.':
+  const msg=$('pilot-message'),status=globalThis.AimstepScreeningEnsemble?(stale()?'The screening source is being updated. Please wait for it to finish.':source.records.length<3?'Import at least 3 records in Screening source.':ensembleInstructions().block||''):globalThis.AimstepScreeningPrompt&&screeningStagesReady()&&!currentScreeningPrompt()?.current?(!workspace.screeningPrompt||workspace.screeningPromptCleared?'Save a Screening prompt before screening.':'Screening criteria changed. Review and save Screening prompt before screening.'):!screeningStagesReady()&&source.criteria?.rows?.length?'Set and save Screening criteria before starting the pilot.':p.approved&&!approved?'The criteria or calibration feedback changed. Review corrections and approve the current version.':
     !ready?(stale()?'The screening source is being updated. Please wait for it to finish.':source.records.length<3?'Import at least 3 records in Screening source.':!screeningStagesReady()?'Set and save Screening criteria before starting the pilot.':'Review and save Screening prompt before screening.'):'';
   if(!busy&&status){showNotice('pilot-message',status,'warning');msg.dataset.status='1'}
   else if(!busy&&msg.dataset.status){showNotice('pilot-message','');delete msg.dataset.status}
@@ -2782,9 +2782,21 @@ function ensembleCriteria(){
     dimension:row.title,inclusionRule:[row.condition,row.definition].filter(Boolean).join('\n'),exclusionRule:row.uncertain
   }))};
 }
+// Screening needs saved Screening criteria or a saved Screening prompt; either one is enough.
+// The model service takes both, so the missing one is filled in: criteria alone get a fixed
+// instruction, and a prompt alone becomes the single criterion that JEV checks against the abstract.
+// A prompt saved for older criteria still has to be reviewed rather than silently ignored.
+const ENSEMBLE_CRITERIA_ONLY_PROMPT='Screen the record against the eligibility criteria below.';
+const ENSEMBLE_PROMPT_ONLY_CRITERION={dimension:'Screening prompt',inclusionRule:'Eligible as defined in the screening prompt.',exclusionRule:'Excluded as defined in the screening prompt.'};
+function ensembleInstructions(){
+  const criteria=ensembleCriteria(),prompt=currentScreeningPrompt(),hasCriteria=!!criteria?.criteria.length;
+  if(hasCriteria&&prompt&&!prompt.current)return {block:'Screening criteria changed. Review and save Screening prompt before screening.'};
+  if(hasCriteria)return {protocol:prompt?{prompt:prompt.text,promptHash:prompt.hash,...criteria}:{prompt:ENSEMBLE_CRITERIA_ONLY_PROMPT,promptHash:null,...criteria}};
+  if(prompt)return {protocol:{prompt:prompt.text,promptHash:prompt.hash,question:criteria?.question||'',criteria:[ENSEMBLE_PROMPT_ONLY_CRITERION]}};
+  return {block:'Save Screening criteria or a Screening prompt before screening.'};
+}
 function ensembleProtocol(){
-  const prompt=currentScreeningPrompt(),criteria=ensembleCriteria();
-  return prompt?.current&&criteria?{prompt:prompt.text,promptHash:prompt.hash,...criteria}:null;
+  return ensembleInstructions().protocol||null;
 }
 function ensembleCurrent(){
   const test=ensembleState()?.test;
@@ -3263,7 +3275,9 @@ function ensembleInitializeAudit(main){
 async function ensembleRun(kind){
   const state=ensembleState(),test=state?.test;
   if(busy||!ensembleCurrent())return;
-  if(!readySource())throw new Error('Save the screening criteria and prompt before running pilot screening.');
+  if(stale()||source.records.length<3)throw new Error(stale()?'The screening source is being updated. Please wait for it to finish.':'Import at least 3 records in Screening source.');
+  const instructions=ensembleInstructions();
+  if(instructions.block)throw new Error(instructions.block);
   const protocol=test.protocol||ensembleProtocol();
   if(!protocol)return;
   const isMain=kind==='main',isRepeat=kind==='repeat';

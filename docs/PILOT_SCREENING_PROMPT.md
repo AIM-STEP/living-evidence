@@ -6,7 +6,7 @@
 
 Pilot screening 标题旁依次提供 Eligibility criteria、Screening criteria、Screening prompt。
 
-Eligibility criteria 不是编辑后两者的前置条件。没有上游标准时，Screening criteria 仍可打开，通过 Add criteria 添加、命名并保存纳排条件；不自动请求生成建议。Screening prompt 可先行输入、从本地导入、导出和保存，即使 Screening criteria 尚未保存。此时不能直接启动筛选；自动 Generate 需要有效的、已保存的 Screening criteria。稍后补充或修改标准后，自定义 Prompt 按原有版本保护要求复核保存。实际筛选依据已保存的 Screening criteria；没有上游标准时，向全文评估传递这些有效条件。
+Eligibility criteria 不是编辑后两者的前置条件。没有上游标准时，Screening criteria 仍可打开，通过 Add criteria 添加、命名并保存纳排条件；不自动请求生成建议。Screening prompt 可先行输入、从本地导入、导出和保存，即使 Screening criteria 尚未保存。Pilot screening 只需已保存的 Screening criteria 或 Screening prompt 其中之一：只有 criteria 时使用固定指令“按下列纳排标准筛选”；只有 prompt 时把整个 prompt 作为唯一一条标准交给 JEV 逐条核对摘要原文；两者都有但 prompt 保存于标准修改之前时，须先复核保存 prompt。自动 Generate 需要有效的、已保存的 Screening criteria。稍后补充或修改标准后，自定义 Prompt 按原有版本保护要求复核保存。实际筛选依据已保存的 Screening criteria；没有上游标准时，向全文评估传递这些有效条件。
 
 当前 Eligibility 工作区是标准内容的唯一自动来源；该弹窗本地导入或编辑通过共享事务先保存到当前工作区。Search strategy 历史快照、旧上传副本和未激活的生成模式不再作为空值回退，空白与删除都保持为空。Eligibility 弹窗也不从旧工作区补填空快照。Screening criteria 只恢复与当前标准版本匹配的保存配置；Clear 确认后立即保存空配置并移除生成建议缓存，不需再按 Save。保存失败恢复原工作区及可见草稿。仅有元素名称而无任何纳排规则的行不属于有效生成输入；没有有效 Screening criteria 时禁止生成 Prompt。
 
