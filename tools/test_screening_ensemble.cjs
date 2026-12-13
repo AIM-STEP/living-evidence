@@ -540,6 +540,27 @@ el('ensemble-size-prevalence').value='100';
     const promptChanged=mk('d',150,50,1);promptChanged.protocol={...promptChanged.protocol,prompt:'Revised prompt'};st.test=promptChanged;
     assert.equal(w.ensembleTestReport(promptChanged).pooled,undefined,'Rounds with a different prompt are not pooled');
   }
+  // A round with too few eligible records to judge is still analysed when it missed an eligible record.
+  {
+    const before=analysisRequests.length;
+    w.setup(records,protocol,async (_base,request)=>{
+      if(request.action==='screening-ensemble-config')return {version:method.version,models};
+      if(request.action==='screening-pilot-analysis'){analysisRequests.push(request.report);return {model:'gpt-6.2-astra',summary:'Small round.',notes:['Small-round lesson.'],causes:[],recommendations:[]};}
+      return Number(request.record.title.split(' ').at(-1))>=200?readings('no','no','no'):readings('yes','yes','yes');
+    });
+    el('ensemble-size-total').value='';el('ensemble-size-prevalence').value='100';el('ensemble-size-mode-entered').checked=true;el('ensemble-size-custom').value='20';
+    await calculator.handlers.submit({preventDefault(){}});
+    const small=w.ensembleState().test;
+    const [smallHeader,...smallRows]=w.ensembleTestSetFile(small,'csv').text.replace(/^﻿/,'').trimEnd().split('\r\n');
+    await runPilot();
+    await w.importEnsembleReference([smallHeader,...smallRows.map(row=>fill(row,'Include'))].join('\r\n'));
+    w.renderEnsemble();await new Promise(resolve=>setTimeout(resolve,20));
+    const smallReport=w.ensembleTestReport(small);
+    assert.equal(smallReport.basis,'insufficient');assert(smallReport.missed.length>0,'The synthetic round misses eligible records');
+    assert.equal(analysisRequests.length,before+1,'A not-yet-assessable round with misses is analysed');
+    assert.match(w.screeningNotesText(),/Small-round lesson\./);
+    el('ensemble-size-mode-entered').checked=false;el('ensemble-size-custom').value='';
+  }
   // Skip pilot screening: Main screening opens without a pilot; undo is possible until Main starts.
   {
     let mainRequests=0;

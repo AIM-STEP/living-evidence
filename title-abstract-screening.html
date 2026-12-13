@@ -3100,7 +3100,8 @@ function renderEnsemblePilotResults(test){
         '<strong>'+esc(m.value)+'</strong><span>'+esc(m.label)+'</span>'+(m.target?'<small class="metric-target">'+esc(m.target)+'</small>':'')+'</div>'+
         (m.pooled!=null?'<div class="metric-pooled"><strong>'+esc(m.pooled)+'</strong><span>All '+report.pooled.rounds+' rounds</span></div>':'')+'</div>';
     }).join('')+'</div>';
-  const failed=!report.passed&&!test.approved&&(report.basis==='lower'||report.basis==='sensitivity');
+  // Any round that missed an eligible record is analysed, whether it failed or cannot be judged yet (decision 2026-12-14).
+  const failed=!report.passed&&!test.approved&&report.missed.length>0;
   if(failed){
     if(!test.analysis&&!ensembleAnalysisTried.has(test)){ensembleAnalysisTried.add(test);setTimeout(()=>runEnsembleAnalysis(test).catch(()=>{}),0);}
     // The analysis runs in the background and goes into Screening notes; only a failure is shown here.

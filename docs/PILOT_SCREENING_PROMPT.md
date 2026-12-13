@@ -136,3 +136,4 @@ cd tools && python3 -B -m unittest test_typesafe_model.py
 - 风险说明：29 篇至所需数之间按点估计判定，证明力弱于下限判定；审核时应结合合格记录数与置信区间。
 - 跳过试筛（2026-12-14 用户决定）：Test set 标题旁的 Skip pilot screening 经确认后直接开放 Main screening，不做三模型与人工金标准的对照验证；自动排除仍经 Main screening 的随机排除抽查（exclusion audit）核对。跳过记录在 Main screening 报告的 registration.pilotSkipped 中；Main screening 开始前可 Undo skip 恢复原测试集，Pilot 的 Clear 一并清除跳过状态。
 - 人工批准（2026-12-14 用户决定）：完成至少一轮、结果未达通过标准时，右上角 Approve（位于 Skip 前）经确认后由审阅者批准该轮并开放 Main screening，沿用该轮的 prompt、标准、Screening notes 与模型。验证报告 Summary 标明 “Approved by the reviewer … (pass criterion not met)”，Main screening 报告记录 registration.pilotApprovedManually；Main screening 开始前可 Undo approval。
+- 失败分析触发条件（2026-12-14 用户决定）：一轮试筛只要漏检至少 1 篇合格记录，且未通过、未经人工批准（包括合格记录不足 29 篇、暂不判定的轮次），即自动调用 GPT 分析并写入 Screening notes；无漏检的轮次不分析。

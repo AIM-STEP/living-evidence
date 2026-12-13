@@ -134,7 +134,8 @@ def jev_review(model, key, protocol, record, gpt, deepseek):
 
 ANALYSIS_MODEL = 'gpt-6.2-astra'
 ANALYSIS_PROMPT = (
-    'You review a failed pilot of three-model title/abstract screening for a systematic review. '
+    'You review a pilot of three-model title/abstract screening for a systematic review that missed eligible records '
+    '(it failed, or has too few eligible records to be judged yet). '
     'GPT and DeepSeek screen each record; JEV checks them and quotes the abstract. A record is excluded without human '
     'review only when all three exclude it with verified abstract evidence. The pilot fails when the one-sided 95% lower '
     'bound for sensitivity is below 95%; eligible means the human result is Include or Uncertain. '
