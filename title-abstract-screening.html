@@ -296,8 +296,8 @@ th{background:#f4f4f4}
     <span id="ensemble-size-drawn" hidden></span>
     <button class="btn small" type="button" id="ensemble-test-download" hidden aria-haspopup="menu" aria-expanded="false" aria-controls="ensemble-test-download-menu">Download test set<span aria-hidden="true"> ▾</span></button>
     <div id="ensemble-test-download-menu" class="source-export-menu" role="menu" aria-labelledby="ensemble-test-download" hidden><button type="button" role="menuitem" data-test-export="csv">CSV (Excel, Google Sheets, ASReview)</button><button type="button" role="menuitem" data-test-export="ris">RIS (EndNote, Zotero, Mendeley, Covidence, EPPI-Reviewer, DistillerSR)</button><button type="button" role="menuitem" data-test-export="rayyan">Rayyan (CSV)</button><button type="button" role="menuitem" data-test-export="bib">BibTeX (JabRef, Zotero)</button></div>
-    <button class="btn small" type="button" id="ensemble-reference-import" hidden title="CSV, TSV or RIS exported from Excel, Rayyan, Covidence, ASReview, EndNote, Zotero or this test set">Upload human screening results</button>
-    <input id="ensemble-reference-file" type="file" accept=".csv,.tsv,.txt,.ris,text/csv,text/tab-separated-values,text/plain,application/x-research-info-systems" hidden>
+    <button class="btn small" type="button" id="ensemble-reference-import" hidden title="Excel, CSV, TSV, RIS, BibTeX, EndNote (XML or .enw) or JSON exported from Rayyan, Covidence, ASReview, DistillerSR, EPPI-Reviewer, EndNote, Zotero or this test set">Upload human screening results</button>
+    <input id="ensemble-reference-file" type="file" accept=".csv,.tsv,.txt,.xlsx,.xls,.ris,.bib,.enw,.xml,.json,text/csv,text/tab-separated-values,text/plain,application/x-research-info-systems,application/x-bibtex,application/xml,text/xml,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" hidden>
   </div>
   <div id="ensemble-pilot-content">
     <button class="btn primary" id="ensemble-run-pilot" type="button" data-ensemble="validate" disabled>Run pilot screening</button>
@@ -1970,7 +1970,8 @@ async function docxCriteria(bytes,origin){
   }
   return textCriteria(textOf(doc.documentElement),origin);
 }
-async function xlsxCriteria(bytes,origin){
+// The rows of the first worksheet that has any cells, or null.
+async function xlsxRows(bytes){
   const sharedXml=await zipEntry(bytes,'xl/sharedStrings.xml'),shared=sharedXml?[...xmlDoc(sharedXml).getElementsByTagName('si')].map(si=>[...si.getElementsByTagName('t')].map(t=>t.textContent).join('')):[];
   for(let n=1;n<=50;n++){
     const xml=await zipEntry(bytes,'xl/worksheets/sheet'+n+'.xml');if(!xml){if(n>1)break;continue}
@@ -1982,8 +1983,13 @@ async function xlsxCriteria(bytes,origin){
       (grid[rowIndex]||=[])[col]=value;
     }
     const rows=grid.filter(Boolean).map(r=>Array.from(r,v=>v??'')).filter(r=>r.some(v=>String(v).trim()));
-    if(rows.length)return gridCriteria(rows,origin);
+    if(rows.length)return rows;
   }
+  return null;
+}
+async function xlsxCriteria(bytes,origin){
+  const rows=await xlsxRows(bytes);
+  if(rows)return gridCriteria(rows,origin);
   throw new Error('The workbook has no cells with criteria.');
 }
 function csvGrid(t,separator){const rows=[];let row=[],cell='',quoted=false;for(let i=0;i<t.length;i++){const c=t[i];if(c==='"'){if(quoted&&t[i+1]==='"'){cell+='"';i++}else if(!cell||quoted)quoted=!quoted;else cell+=c}else if(c===separator&&!quoted){row.push(cell);cell=''}else if((c==='\n'||c==='\r')&&!quoted){if(c==='\r'&&t[i+1]==='\n')i++;row.push(cell);if(row.some(x=>x.trim()))rows.push(row);row=[];cell=''}else cell+=c}if(quoted)throw new Error('The file contains an unclosed quoted field.');row.push(cell);if(row.some(x=>x.trim()))rows.push(row);return rows}
@@ -3043,7 +3049,7 @@ function renderEnsemble(){
   upload.hidden=!shown;
   upload.disabled=!test||!!busy||uploaded;
   if(missing)upload.title=missing;
-  else upload.title='CSV, TSV or RIS exported from Excel, Rayyan, Covidence, ASReview, EndNote, Zotero or this test set';
+  else upload.title='Excel, CSV, TSV, RIS, BibTeX, EndNote (XML or .enw) or JSON exported from Rayyan, Covidence, ASReview, DistillerSR, EPPI-Reviewer, EndNote, Zotero or this test set';
   upload.textContent=uploaded?'Human screening results uploaded':'Upload human screening results';
   $('legacy-pilot').hidden=true;
   $('ensemble-full-content').hidden=false;
@@ -3168,8 +3174,90 @@ function ensembleReferenceEntry(fields){
   if(!a&&!b&&!final)final=fields.labels.map(ensembleDecision).find(Boolean)||'';
   return {keys,sample,doi:fields.doi,title:fields.title,a,b,final};
 }
+// Reference files from other screening tools. Each parser keeps the title, DOI, IDs, notes and
+// labels/keywords, where those tools record screening decisions.
+function ensembleBibtexEntries(text){
+  // Escaped braces survive as text; grouping braces are dropped.
+  const clean=v=>String(v||'').replace(/\\textbackslash\{\}/g,'\uE002').replace(/\\\{/g,'\uE000').replace(/\\\}/g,'\uE001').replace(/[{}]/g,'')
+    .replace(/\\([&%$#_])/g,'$1').replace(/\uE000/g,'{').replace(/\uE001/g,'}').replace(/\uE002/g,'\\').replace(/\s+/g,' ').trim();
+  const out=[];
+  const re=/@(\w+)\s*([{(])/g;let match;
+  while((match=re.exec(text))){
+    const type=match[1].toLowerCase(),close=match[2]==='{'?'}':')';
+    let i=re.lastIndex,depth=1,body='';
+    for(;i<text.length&&depth;i++){
+      const c=text[i];
+      if(c==='\\'){body+=c+(text[i+1]??'');i++;continue;}
+      if(c===match[2])depth++;else if(c===close)depth--;
+      if(depth)body+=c;
+    }
+    re.lastIndex=i;
+    if(['comment','string','preamble'].includes(type))continue;
+    const comma=body.indexOf(','),key=comma<0?body.trim():body.slice(0,comma).trim(),fields={};
+    let rest=comma<0?'':body.slice(comma+1),pos=0;
+    while(pos<rest.length){
+      const name=/^\s*([\w:.-]+)\s*=\s*/.exec(rest.slice(pos));if(!name)break;
+      pos+=name[0].length;let value='';
+      if(rest[pos]==='{'){let d=0;for(;pos<rest.length;pos++){const c=rest[pos];if(c==='{'&&rest[pos-1]!=='\\')d++;else if(c==='}'&&rest[pos-1]!=='\\')d--;value+=c;if(!d){pos++;break;}}}
+      else if(rest[pos]==='"'){pos++;let d=0;for(;pos<rest.length;pos++){const c=rest[pos];if(c==='"'&&!d&&rest[pos-1]!=='\\'){pos++;break;}if(c==='{')d++;if(c==='}')d--;value+=c;}}
+      else{const bare=/^[^,]*/.exec(rest.slice(pos))[0];value=bare;pos+=bare.length;}
+      fields[name[1].toLowerCase()]=clean(value);
+      const next=rest.indexOf(',',pos);if(next<0)break;pos=next+1;
+    }
+    const list=v=>String(v||'').split(/[,;]/).map(x=>x.trim()).filter(Boolean);
+    const notes=['note','annote','annotation','comment','comments'].map(k=>fields[k]).filter(Boolean);
+    out.push(ensembleReferenceEntry({keys:[key,fields.id].filter(Boolean),sample:'',doi:fields.doi||'',title:fields.title||'',notes,
+      labels:[...list(fields.keywords),...list(fields['mendeley-tags']),...list(fields.groups),fields.label,...notes].filter(Boolean),a:'',b:'',final:''}));
+  }
+  return out;
+}
+// EndNote XML (EndNote, Covidence). Read with patterns so a malformed record does not stop the rest.
+function ensembleEndnoteXmlEntries(text){
+  const decode=v=>v.replace(/<[^>]+>/g,'').replace(/&#x([0-9a-f]+);/gi,(_,h)=>String.fromCodePoint(parseInt(h,16))).replace(/&#(\d+);/g,(_,d)=>String.fromCodePoint(Number(d)))
+    .replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&').trim();
+  return [...text.matchAll(/<record\b[^>]*>([\s\S]*?)<\/record>/g)].map(([,record])=>{
+    const all=tag=>[...record.matchAll(new RegExp('<'+tag+'\\b[^>]*>([\\s\\S]*?)</'+tag+'>','g'))].map(m=>decode(m[1])).filter(Boolean);
+    const notes=[...all('notes'),...all('research-notes')],custom=[1,2,3,4,5,6,7].flatMap(n=>all('custom'+n));
+    return ensembleReferenceEntry({keys:[...all('accession-num'),...all('label')],sample:'',doi:all('electronic-resource-num')[0]||'',
+      title:all('title')[0]||'',notes,labels:[...all('keyword'),...all('label'),...custom,...notes],a:'',b:'',final:''});
+  });
+}
+// EndNote / Refer tagged text (.enw): %T title, %R DOI, %K keywords, %F label, %Z notes, %M accession number.
+function ensembleReferEntries(text){
+  const out=[];let tags={},last='';
+  const flush=()=>{
+    if(!Object.keys(tags).length)return;
+    const all=k=>tags[k]||[],keywords=all('K').flatMap(v=>v.split(/\n|;/)).map(v=>v.trim()).filter(Boolean);
+    out.push(ensembleReferenceEntry({keys:[...all('M'),...all('F')],sample:'',doi:all('R')[0]||'',title:all('T')[0]||'',notes:all('Z'),
+      labels:[...keywords,...all('F'),...all('Z'),...[1,2,3,4,5,6,7].flatMap(n=>all(String(n)))],a:'',b:'',final:''}));
+    tags={};last='';
+  };
+  for(const line of text.replace(/\r\n?/g,'\n').split('\n')){
+    const match=line.match(/^%(\S)\s?(.*)$/);
+    if(match){if(match[1]==='0')flush();last=match[1];(tags[last]||=[]).push(match[2].trim());}
+    else if(!line.trim())flush();
+    else if(last)tags[last][tags[last].length-1]+='\n'+line.trim();
+  }
+  flush();
+  return out;
+}
+// JSON: an array of records, or an object holding one under records/references/items/data.
+function ensembleJsonRows(text){
+  let data;
+  try{data=JSON.parse(text);}catch{throw new Error('The JSON file could not be read.');}
+  const list=Array.isArray(data)?data:[data?.records,data?.references,data?.items,data?.data].find(Array.isArray);
+  if(!list||!list.every(item=>item&&typeof item==='object'&&!Array.isArray(item)))throw new Error('The JSON file needs a list of records.');
+  const headers=[...new Set(list.flatMap(Object.keys))];
+  const cell=v=>v==null?'':Array.isArray(v)?v.join('; '):typeof v==='object'?JSON.stringify(v):String(v);
+  return [headers,...list.map(item=>headers.map(h=>cell(item[h])))];
+}
 function ensembleReferenceEntries(contents){
+  if(Array.isArray(contents))return ensembleTableEntries(contents);
   const text=contents.replace(/^\uFEFF/,'');
+  if(/^\s*[\[{]/.test(text))return ensembleTableEntries(ensembleJsonRows(text));
+  if(/<record\b/.test(text)&&/^\s*</.test(text))return ensembleEndnoteXmlEntries(text);
+  if(/^\s*@\w+\s*[{(]/m.test(text)&&!/^TY\s+-/m.test(text))return ensembleBibtexEntries(text);
+  if(/^%[0T]\s/m.test(text)&&!/^TY\s+-/m.test(text))return ensembleReferEntries(text);
   if(/^TY\s+-/m.test(text)){
     const out=[];let tags={};
     const flush=()=>{
@@ -3192,7 +3280,11 @@ function ensembleReferenceEntries(contents){
   const firstLine=text.split(/\r?\n/,1)[0];
   const counts=['\t',';',','].map(c=>firstLine.split(c).length);
   const separator=counts[0]>1?'\t':counts[1]>counts[2]?';':',';
-  const rows=csvRows(text,separator);
+  return ensembleTableEntries(csvRows(text,separator));
+}
+// Spreadsheet-style rows (CSV, TSV, Excel, JSON): a header row, then one record per row.
+function ensembleTableEntries(table){
+  const rows=table.map(row=>row.map(value=>String(value??'')));
   const headers=(rows.shift()||[]).map(value=>value.trim().toLowerCase().replace(/[\s_.\-()#]/g,''));
   const column=(...names)=>{
     for(const name of names){
@@ -3490,7 +3582,14 @@ function bindEnsemble(){
     const file=referenceFile.files?.[0];
     referenceFile.value='';
     if(!file)return;
-    try{await importEnsembleReference(await file.text());}
+    try{
+      if(/\.xls$/i.test(file.name))throw new Error('Older Excel (.xls) files cannot be read. Save the file as Excel (.xlsx) or CSV.');
+      if(/\.xlsx$/i.test(file.name)){
+        const rows=await xlsxRows(new Uint8Array(await file.arrayBuffer()));
+        if(!rows)throw new Error('The workbook has no cells.');
+        await importEnsembleReference(rows);
+      }else await importEnsembleReference(await file.text());
+    }
     catch(error){ensemblePilotNotice(error.message);}
   });
   for(const [stage,id] of [['pilot','pilot-body'],['full','ensemble-full-content']]){

@@ -337,6 +337,24 @@ el('ensemble-size-prevalence').value='100';
   const byTitle=['Title;Decision',...w.ensembleState().test.ids.map(id=>'Synthetic record '+id.slice(1)+';Included')].join('\n');
   await w.importEnsembleReference(byTitle);
   assert.equal(Object.keys(w.ensembleState().test.gold).length,10,'Semicolon CSV matched by title');
+  // More upload formats: BibTeX (round trip of our own export), EndNote XML, EndNote tagged, JSON and Excel rows.
+  w.setup(records.slice(0,10),protocol,async()=>{throw new Error('offline');});
+  el('ensemble-size-total').value='10';
+  await calculator.handlers.submit({preventDefault(){}});
+  const bibTest=w.ensembleState().test;
+  const bib=w.ensembleTestSetFile(bibTest,'bib').text.replace(/(@article\{[^,\n]+,\n)/g,'$1  keywords = {RCT; {Included}},\n');
+  await w.importEnsembleReference(bib);
+  assert.equal(Object.keys(bibTest.gold).length,10,'Our BibTeX export round-trips with a keyword decision');
+  assert(Object.values(bibTest.gold).every(d=>d==='yes'));
+  const xml=`<?xml version="1.0"?><xml><records><record><electronic-resource-num><style>10.1/A</style></electronic-resource-num><titles><title><style>T &amp; A</style></title></titles><label>Excluded</label></record>`+
+    `<record><titles><title>T B</title></titles><keywords><keyword>RCT</keyword><keyword>Include</keyword></keywords></record></records></xml>`;
+  assert.equal(JSON.stringify(w.ensembleReferenceEntries(xml).map(e=>[e.title,e.doi,e.final])),JSON.stringify([['T & A','10.1/A','no'],['T B','','yes']]),'EndNote XML');
+  const enw='%0 Journal Article\n%T Tagged A\n%R 10.2/A\n%K RCT\nExcluded\n\n%0 Journal Article\n%T Tagged B\n%F Include\n';
+  assert.equal(JSON.stringify(w.ensembleReferenceEntries(enw).map(e=>[e.title,e.doi,e.final])),JSON.stringify([['Tagged A','10.2/A','no'],['Tagged B','','yes']]),'EndNote tagged (.enw)');
+  const json=JSON.stringify({records:[{title:'Json A',doi:'10.3/A',decision:'Exclude'},{title:'Json B',decision:'Include'}]});
+  assert.equal(JSON.stringify(w.ensembleReferenceEntries(json).map(e=>[e.title,e.final])),JSON.stringify([['Json A','no'],['Json B','yes']]),'JSON');
+  assert.equal(JSON.stringify(w.ensembleReferenceEntries([['Title','Decision'],['Sheet A','Exclude'],['Sheet B',1]].map(r=>r)).map(e=>[e.title,e.final]).slice(0,1)),JSON.stringify([['Sheet A','no']]),'Excel rows');
+  assert.throws(()=>w.ensembleReferenceEntries('[1,2]'),/list of records/);
   // An entered Test set size replaces the calculated size; invalid entries say so and draw nothing.
   w.setup(records,protocol,async()=>{throw new Error('offline');});
   el('ensemble-size-total').value='';el('ensemble-size-prevalence').value='8';el('ensemble-size-custom').value='25';
