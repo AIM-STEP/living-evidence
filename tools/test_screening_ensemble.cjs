@@ -334,7 +334,7 @@ el('ensemble-size-prevalence').value='100';
   assert.equal(entries.length,10);
   assert.equal(entries[2].final,'no');
   await assert.rejects(w.importEnsembleReference(['title,decision','Unrelated record,Include'].join('\n')),/do(es)? not match the current test set/);
-  await assert.rejects(w.importEnsembleReference(['title,decision','Synthetic record 0,Perhaps'].join('\n')),/Unrecognised screening decision/);
+  await assert.rejects(w.importEnsembleReference(['title,decision','Synthetic record 0,Blue'].join('\n')),/Unrecognised screening decision/);
   await w.importEnsembleReference(labelled);
   assert.equal(Object.keys(small.gold).length,10);
   assert.equal(small.gold[smallIds[0]],'no');
@@ -346,6 +346,13 @@ el('ensemble-size-prevalence').value='100';
   const byTitle=['Title;Decision',...w.ensembleState().test.ids.map(id=>'Synthetic record '+id.slice(1)+';Included')].join('\n');
   await w.importEnsembleReference(byTitle);
   assert.equal(Object.keys(w.ensembleState().test.gold).length,10,'Semicolon CSV matched by title');
+  // Decisions are read by meaning, not only from a fixed list.
+  const wording=[['Unclear','maybe'],['Perhaps','maybe'],['Include?','maybe'],['Maybe include','maybe'],['Needs full text','maybe'],['待定','maybe'],['不确定','maybe'],
+    ['Exclude - wrong population','no'],['Excluded (not RCT)','no'],['Not eligible','no'],['Rejected','no'],['Does not meet criteria','no'],['剔除','no'],['不纳入','no'],
+    ['Eligible','yes'],['Included for full-text','yes'],['Accept','yes'],['Not excluded','yes'],['纳入','yes'],['Final decision: Include','yes'],['Reviewer 1: Exclude','no']];
+  const parsed=w.ensembleReferenceEntries(['title,decision',...wording.map(([v],i)=>'Wording '+i+',"'+v+'"')].join('\n'));
+  wording.forEach(([value,expected],i)=>assert.equal(parsed[i].final,expected,'"'+value+'" reads as '+expected));
+  assert.equal(w.ensembleReferenceEntries('TY  - JOUR\nTI  - Topic only\nKW  - Inclusion body myositis\nER  - \n')[0].final,'','Keywords are matched as whole words only');
   // More upload formats: BibTeX (round trip of our own export), EndNote XML, EndNote tagged, JSON and Excel rows.
   w.setup(records.slice(0,10),protocol,async()=>{throw new Error('offline');});
   el('ensemble-size-total').value='10';

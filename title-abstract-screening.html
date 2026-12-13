@@ -3155,12 +3155,31 @@ function setEnsembleDownloadOpen(open,focusIndex=0){
   menu.style.top=(rect.bottom+height+4<=window.innerHeight?rect.bottom+4:Math.max(12,rect.top-height-4))+'px';
   const items=menu.querySelectorAll('[data-test-export]');items[(focusIndex+items.length)%items.length]?.focus();
 }
-const ensembleDecisionLabels=new Map(Object.entries({include:'yes',included:'yes',yes:'yes',y:'yes','1':'yes',true:'yes',relevant:'yes',
-  '纳入':'yes',exclude:'no',excluded:'no',no:'no',n:'no','0':'no',false:'no',irrelevant:'no','排除':'no',maybe:'maybe',
-  uncertain:'maybe',unsure:'maybe',undecided:'maybe','不确定':'maybe'}));
-function ensembleDecision(value){
-  const key=String(value||'').trim().toLowerCase().replace(/^(?:final decision|decision|gold[ _-]?standard|consensus|label|status)\s*[:=]\s*/,'');
-  return ensembleDecisionLabels.get(key)||null;
+// Screening decisions as other tools and reviewers write them. Exact words first; for decision
+// columns, wording such as "Exclude - wrong population", "Maybe include" or "Not eligible" is read
+// by meaning, with any sign of doubt counting as Uncertain. Keywords and labels match whole words
+// only, so topic terms such as "Inclusion body myositis" are never read as decisions.
+const ensembleDecisionWords={
+  yes:['include','included','includes','inclusion','incl','inc','in','yes','y','1','true','relevant','eligible','accept','accepted','keep','kept',
+    'select','selected','pass','passed','retain','retained','✓','✔','纳入','包括','包含','符合','合格','保留','相关','是','入选'],
+  no:['exclude','excluded','excludes','exclusion','excl','exc','ex','out','no','n','0','false','irrelevant','not relevant','ineligible','not eligible',
+    'reject','rejected','discard','discarded','remove','removed','drop','dropped','fail','failed','✗','✘','排除','剔除','不纳入','不符合','不相关','否','删除'],
+  maybe:['maybe','perhaps','uncertain','unclear','unsure','not sure','undecided','unknown','possible','possibly','probable','probably','likely','borderline',
+    'pending','conflict','conflicted','discuss','to discuss','query','tbd','tbc','?','??','check','check full text','full text','fulltext','needs full text',
+    'need full text','further review','不确定','不清楚','待定','待讨论','存疑','可能','需全文','查看全文','需要全文']
+};
+const ensembleDecisionLabels=new Map(Object.entries(ensembleDecisionWords).flatMap(([decision,words])=>words.map(word=>[word,decision])));
+function ensembleDecision(value,{loose=true}={}){
+  const key=String(value||'').trim().toLowerCase()
+    .replace(/^(?:final decision|decision|gold[ _-]?standard|consensus|label|status|reviewer ?\w*|screener ?\w*|vote)\s*[:=]\s*/,'')
+    .replace(/[\s_]+/g,' ').replace(/^[\s"'“”‘’.,;:!()[\]{}-]+|[\s"'“”‘’.,;:!()[\]{}-]+$/g,'');
+  if(ensembleDecisionLabels.has(key))return ensembleDecisionLabels.get(key);
+  if(!loose||!key)return null;
+  if(/\?|\b(?:maybe|perhaps|uncertain|unclear|unsure|not sure|undecided|unknown|possibl[ey]|probabl[ey]|likely|borderline|pending|conflict\w*|discuss\w*|query|tbd|full ?text)\b|不确定|不清楚|待定|待讨论|存疑|可能|全文/.test(key))return 'maybe';
+  if(/\bnot? (?:be )?exclud\w*/.test(key))return 'yes';
+  if(/\b(?:exclud\w*|excl|reject\w*|ineligible|irrelevant|discard\w*|remov\w*)\b|\b(?:not?|non|don'?t|do not|cannot) (?:be )?(?:includ\w*|eligible|relevant|meet\w*)|排除|剔除|不纳入|不符合|不相关/.test(key))return 'no';
+  if(/\b(?:includ\w*|incl|eligible|relevant|accept\w*|retain\w*|keep|kept|select\w*)\b|纳入|符合|保留|入选/.test(key))return 'yes';
+  return null;
 }
 // Rayyan writes reviewer decisions into notes: RAYYAN-INCLUSION: {"A"=>"Included", "B"=>"Excluded"}
 function ensembleRayyanVotes(text){
@@ -3177,7 +3196,7 @@ function ensembleReferenceEntry(fields){
     if(rayyan.length>=2)[a,b]=rayyan;
     else if(!final)final=rayyan[0]||'';
   }
-  if(!a&&!b&&!final)final=fields.labels.map(ensembleDecision).find(Boolean)||'';
+  if(!a&&!b&&!final)final=fields.labels.map(label=>ensembleDecision(label,{loose:false})).find(Boolean)||'';
   return {keys,sample,doi:fields.doi,title:fields.title,a,b,final};
 }
 // Reference files from other screening tools. Each parser keeps the title, DOI, IDs, notes and
@@ -3313,7 +3332,7 @@ function ensembleTableEntries(table){
   return rows.map(row=>{
     const vote=i=>{
       const value=cell(row,i);
-      if(value&&!ensembleDecision(value))throw new Error('Unrecognised screening decision "'+value+'". Use Include, Exclude or Uncertain.');
+      if(value&&!ensembleDecision(value))throw new Error('Unrecognised screening decision "'+value+'". Use a word such as Include, Exclude or Uncertain.');
       return ensembleDecision(value)||'';
     };
     return ensembleReferenceEntry({keys:keyColumns.map(i=>cell(row,i)),sample:cell(row,at.sample),doi:cell(row,at.doi),title:cell(row,at.title),
