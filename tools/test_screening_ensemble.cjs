@@ -240,6 +240,7 @@ el('ensemble-size-prevalence').value='100';
   assert.match(results.innerHTML,/One-sided 95% lower bound \(pass ≥ 95%\)/);
   assert.match(results.innerHTML,/Specificity \(ineligible records excluded\)/);assert(!results.innerHTML.includes('Workload saved'),'Workload saved is not shown on the page');
   assert.equal((results.innerHTML.match(/data-ensemble-metric=/g)||[]).length,8,'Eight result tiles, each opening how it is calculated');
+  assert.equal(JSON.stringify([...results.innerHTML.matchAll(/data-ensemble-metric="(\w+)" class="key-metric"/g)].map(m=>m[1])),JSON.stringify(['lower','fnr']),'The lower bound and false negative rate are highlighted');
   el('ensemble-metric-dialog').showModal=function(){this.open=true;};
   for(const key of ['sensitivity','lower','missed','specificity','accuracy','mcc','fnr','weighted']){
     w.showEnsembleMetric(key);
