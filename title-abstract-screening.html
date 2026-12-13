@@ -2892,13 +2892,15 @@ function ensembleReferenceEligible(test){
 function ensemblePilotAssessed(test){
   return test.ids.length>0&&test.ids.every(id=>test.results[id]);
 }
-// Pass rule (user decision, 2026-12-14): with at least the required number of eligible records the
-// one-sided 95% lower bound for sensitivity must reach 95% (protocol 4.4); with fewer, the sample cannot
-// show that, so the point sensitivity must reach 95%. No eligible record means nothing can be judged.
+// Pass rule (user decisions, 2026-12-14): with at least the required number of eligible records the
+// one-sided 95% lower bound for sensitivity must reach 95% (protocol 4.4). With fewer, but at least 29 --
+// the smallest number for which no misses show sensitivity of at least 90% (one-sided 95%) -- the point
+// sensitivity must reach 95%. Below 29 eligible records the test cannot be judged yet.
+const ENSEMBLE_MIN_ELIGIBLE=29;
 function ensemblePassRule(report,target){
-  if(!report.eligible)return {passed:false,basis:null};
   if(report.eligible>=target)return {passed:report.lower!=null&&report.lower>=.95,basis:'lower'};
-  return {passed:report.sensitivity!=null&&report.sensitivity>=.95,basis:'sensitivity'};
+  if(report.eligible>=ENSEMBLE_MIN_ELIGIBLE)return {passed:report.sensitivity!=null&&report.sensitivity>=.95,basis:'sensitivity'};
+  return {passed:false,basis:'insufficient'};
 }
 // Completed rounds with the same prompt, criteria, models, policy and records are pooled. Screening notes
 // change between rounds by design, so they are not part of the comparison (user decision, 2026-12-14).
@@ -3063,7 +3065,7 @@ function renderEnsemblePilotResults(test){
   const incomplete=report.eligible<test.eligibleTarget,small=' (the reference set has '+report.eligible+' eligible records; '+test.eligibleTarget+' are needed for the lower-bound test)';
   const verdict=report.passedOnPooled?'Passed on the pooled results of '+report.pooled.rounds+' rounds with the same prompt, criteria and models. Main screening is open.':
     report.passed?(report.basis==='sensitivity'?'Passed on sensitivity ≥ 95%'+small+'. Main screening is open.':'Passed. Main screening is open.'):
-    !report.basis?'Not yet assessable. The reference set has no eligible records.':
+    report.basis==='insufficient'?'Not yet assessable. The reference set has '+report.eligible+' eligible records; at least '+ENSEMBLE_MIN_ELIGIBLE+' are needed (or '+test.eligibleTarget+' for the lower-bound test). Draw more records or pool more rounds.':
     report.basis==='sensitivity'?'Not passed. Sensitivity is below 95%'+small+'.':'Not passed. The one-sided 95% lower bound for sensitivity is below 95%.';
   // Laid out like the Screening source summary; each result opens how it was calculated.
   let content=heading+'<p class="verdict '+(report.passed?'pass':'fail')+'">'+esc(verdict)+'</p></div>'+
@@ -3073,7 +3075,7 @@ function renderEnsemblePilotResults(test){
         '<strong>'+esc(m.value)+'</strong><span>'+esc(m.label)+'</span>'+(m.target?'<small class="metric-target">'+esc(m.target)+'</small>':'')+'</div>'+
         (m.pooled!=null?'<div class="metric-pooled"><strong>'+esc(m.pooled)+'</strong><span>All '+report.pooled.rounds+' rounds</span></div>':'')+'</div>';
     }).join('')+'</div>';
-  const failed=!report.passed&&!!report.basis;
+  const failed=!report.passed&&(report.basis==='lower'||report.basis==='sensitivity');
   if(failed){
     if(!test.analysis&&!ensembleAnalysisTried.has(test)){ensembleAnalysisTried.add(test);setTimeout(()=>runEnsembleAnalysis(test).catch(()=>{}),0);}
     // The analysis runs in the background and goes into Screening notes; only a failure is shown here.
@@ -3091,18 +3093,19 @@ function renderEnsemblePilotResults(test){
 // The headline pilot results. Each tile opens how it was calculated, with this test's numbers.
 function ensembleMetrics(test,report,pooled=true){
   const pct=ensemblePercent,mcc=value=>value==null?'—':value.toFixed(3),met=ok=>ok?' · met':' · not met';
-  const lowerBasis=report.basis==='lower',few=report.basis==='sensitivity';
+  const lowerBasis=report.basis==='lower',few=report.basis==='sensitivity',tooFew=report.basis==='insufficient';
+  const needs='Needs ≥ '+ENSEMBLE_MIN_ELIGIBLE+' eligible records ('+report.eligible+' so far)';
   const items=[
     {key:'sensitivity',value:pct(report.sensitivity),label:'Sensitivity'+(report.ci?' (95% CI '+pct(report.ci[0])+'–'+pct(report.ci[1])+')':''),
-      target:few?'Target ≥ 95% while eligible records < '+test.eligibleTarget+met(report.sensitivity>=.95):''},
+      target:few?'Target ≥ 95% while eligible records < '+test.eligibleTarget+met(report.sensitivity>=.95):tooFew?needs:''},
     {key:'lower',value:pct(report.lower),label:'One-sided 95% lower bound',
-      target:lowerBasis?'Target ≥ 95%'+met(report.lower>=.95):few?'Not used: '+report.eligible+' of '+test.eligibleTarget+' eligible records':''},
+      target:lowerBasis?'Target ≥ 95%'+met(report.lower>=.95):'Not used: '+report.eligible+' of '+test.eligibleTarget+' eligible records'},
     {key:'missed',value:report.missed.length+' / '+report.eligible,label:'Eligible records missed'},
     {key:'specificity',value:pct(report.specificity),label:'Specificity (ineligible records excluded)'},
     {key:'workload',value:pct(report.workloadSaved),label:'Workload saved vs double screening'},
     {key:'mcc',value:mcc(report.mcc),label:'Matthews correlation coefficient (MCC)'},
     {key:'fnr',value:pct(report.loss),label:'False negative rate'+(report.lossCI?' (95% CI '+pct(report.lossCI[0])+'–'+pct(report.lossCI[1])+')':''),
-      target:lowerBasis?'Target: 95% upper bound ≤ 5%'+met(report.lower>=.95):few?'Target ≤ 5% while eligible records < '+test.eligibleTarget+met(report.sensitivity>=.95):''},
+      target:lowerBasis?'Target: 95% upper bound ≤ 5%'+met(report.lower>=.95):few?'Target ≤ 5% while eligible records < '+test.eligibleTarget+met(report.sensitivity>=.95):needs},
     {key:'weighted',value:mcc(report.weightedMcc),label:'Weighted MCC (false negatives × 10)',target:'No preset target · higher is better (max 1)'}
   ];
   if(pooled&&report.pooled){
@@ -3131,7 +3134,7 @@ function showEnsembleMetric(key){
         ['Eligible records in the library (E)',E?E.toLocaleString()+' = '+report.eligible+' × '+(test.libraryTotal||0).toLocaleString()+' library records ÷ '+n.toLocaleString()+' test records':'Not recorded; the binomial (infinite library) bound is used'],
         ['Method',E?'Hypergeometric exact bound. D is the largest number of eligible library records the models could miss while P(m or fewer misses among n drawn from E) stays above 5%. Lower bound = 1 − D ÷ E.':'Clopper–Pearson one-sided exact bound.'],
         ...(E?[['This test','D = '+D.toLocaleString()+'; 1 − '+D.toLocaleString()+' ÷ '+E.toLocaleString()+' = '+pct(report.lower)]]:[['This test',pct(report.lower)]]),
-        ['Pass rule','With at least '+test.eligibleTarget+' eligible records the lower bound must reach 95%; with fewer, sensitivity must reach 95%. This test: '+(report.basis==='lower'?'lower bound used':report.basis==='sensitivity'?'sensitivity used ('+report.eligible+' eligible records)':'not assessable')+', '+(report.passed?'passed':'not passed')+(report.passedOnPooled?' on the pooled rounds':'')+'.']]);
+        ['Pass rule','With at least '+test.eligibleTarget+' eligible records the lower bound must reach 95%; with '+ENSEMBLE_MIN_ELIGIBLE+' to '+(test.eligibleTarget-1)+', sensitivity must reach 95%; with fewer than '+ENSEMBLE_MIN_ELIGIBLE+', the test cannot be judged yet. This test: '+(report.basis==='lower'?'lower bound used':report.basis==='sensitivity'?'sensitivity used ('+report.eligible+' eligible records)':'not assessable ('+report.eligible+' eligible records)')+', '+(report.passed?'passed':'not passed')+(report.passedOnPooled?' on the pooled rounds':'')+'.']]);
   }else if(key==='missed'){
     body=p('A record is excluded without human review only when all three models answer Exclude, JEV also excludes it independently, JEV quotes abstract text that rules it out and that quote is found in the abstract, and JEV confirms the GPT and DeepSeek reasons. A missed record is an eligible record excluded this way.')+
       table([['This test',fn+' of '+report.eligible+' eligible records were excluded (FN = '+fn+')']]);
@@ -3660,7 +3663,7 @@ function ensembleReportSheets(test,report){
   const pct=value=>value==null?'':ensemblePercent(value);
   const range=values=>values?pct(values[0])+' – '+pct(values[1]):'';
   const ratio=(a,b)=>b?a/b:null;
-  const verdict=report.passedOnPooled?'Passed on '+report.pooled.rounds+' pooled rounds':report.passed?(report.basis==='sensitivity'?'Passed on sensitivity (eligible records below the requirement)':'Passed'):!report.basis?'Not yet assessable (no eligible records)':'Not passed';
+  const verdict=report.passedOnPooled?'Passed on '+report.pooled.rounds+' pooled rounds':report.passed?(report.basis==='sensitivity'?'Passed on sensitivity (eligible records below the requirement)':'Passed'):report.basis==='insufficient'?'Not yet assessable (fewer than '+ENSEMBLE_MIN_ELIGIBLE+' eligible records)':'Not passed';
   const {tp,fn,fp,tn}=report.confusion;
   const summary=[['Item','Value','Meaning'],
     ['Result',verdict,'Passed when the one-sided 95% lower bound for sensitivity is at least 95% and the reference set holds enough eligible records.'],
@@ -3668,7 +3671,7 @@ function ensembleReportSheets(test,report){
     ['Library records',test.libraryTotal||'','Records in the screening library when the test was drawn.'],
     ['Eligible records (human Include or Uncertain)',report.eligible,'Uncertain counts as eligible: it would go on to full-text assessment.'],
     ['Eligible records required',test.eligibleTarget,'Needed for 95% sensitivity to be shown with no misses.'],
-    ['Pass rule',report.basis==='sensitivity'?'Sensitivity ≥ 95%':report.basis==='lower'?'Lower bound ≥ 95%':'Not assessable','With at least the required eligible records the lower bound must reach 95%; with fewer, sensitivity must reach 95% (decision 2026-12-14).'],
+    ['Pass rule',report.basis==='sensitivity'?'Sensitivity ≥ 95%':report.basis==='lower'?'Lower bound ≥ 95%':'Not assessable','With at least the required eligible records the lower bound must reach 95%; with '+ENSEMBLE_MIN_ELIGIBLE+' or more but fewer than required, sensitivity must reach 95%; with fewer than '+ENSEMBLE_MIN_ELIGIBLE+', no judgment (decisions 2026-12-14).'],
     ...(report.pooled?[['Pooled rounds',report.pooled.rounds,'Rounds with the same prompt, criteria and models (Screening notes may differ).'],
       ['Pooled sensitivity',pct(report.pooled.report.sensitivity),report.pooled.report.eligible+' eligible records across the pooled rounds.'],
       ['Pooled lower bound',pct(report.pooled.report.lower),''],['Pooled eligible records missed',report.pooled.report.missed.length,'']]:[]),
