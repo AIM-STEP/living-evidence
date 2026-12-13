@@ -530,5 +530,29 @@ el('ensemble-size-prevalence').value='100';
     const promptChanged=mk('d',150,50,1);promptChanged.protocol={...promptChanged.protocol,prompt:'Revised prompt'};st.test=promptChanged;
     assert.equal(w.ensembleTestReport(promptChanged).pooled,undefined,'Rounds with a different prompt are not pooled');
   }
+  // Skip pilot screening: Main screening opens without a pilot; undo is possible until Main starts.
+  {
+    let mainRequests=0;
+    w.setup(records.slice(0,20),protocol,async (_base,request)=>{
+      if(request.action==='screening-ensemble-config')return {version:method.version,models};
+      mainRequests++;return readings('yes','yes','yes');
+    });
+    w.renderEnsemble();
+    assert.equal(el('ensemble-skip-pilot').hidden,false,'Skip is offered before a pilot passes');
+    assert.doesNotMatch(el('ensemble-main').innerHTML,/Start main screening/);
+    await w.ensembleAction('skip-pilot');
+    assert(w.ensembleState().test.skipped);w.renderEnsemble();
+    assert.match(el('ensemble-main').innerHTML,/Start main screening/,'Main screening opens after skipping');
+    assert.match(el('ensemble-skip-status').innerHTML,/Pilot screening skipped on/);assert.match(el('ensemble-skip-status').innerHTML,/Undo skip/);
+    await w.ensembleAction('unskip-pilot');
+    assert.equal(w.ensembleState().test,null,'Undo returns to the pilot');w.renderEnsemble();
+    assert.doesNotMatch(el('ensemble-main').innerHTML,/Start main screening/);
+    await w.ensembleAction('skip-pilot');
+    await w.ensembleAction('main');
+    assert.equal(mainRequests,20,'Main screening screens every record after skipping');
+    assert(w.ensembleState().test.protocol&&w.ensembleState().test.models,'The skipped registration records the prompt and models used');
+    w.renderEnsemble();assert.doesNotMatch(el('ensemble-skip-status').innerHTML,/Undo skip/,'No undo after Main screening starts');
+    await w.ensembleAction('unskip-pilot');assert(w.ensembleState().test.skipped);
+  }
   console.log('PASS sample calculator, three-model routing, quotes, exact thresholds, offline test-set draw, export and gold-standard import, round history for existing projects, sensitivity gate, optional repeats, and Main audit failover/export');
 })().catch(error=>{console.error(error);process.exitCode=1;});
