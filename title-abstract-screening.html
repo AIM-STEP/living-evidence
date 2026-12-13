@@ -2769,6 +2769,8 @@ const ensembleFastReport=new WeakMap(),ensembleAuditCache=new WeakMap();
 let ensembleSaving=false;
 let ensembleBrowse='',ensembleLimit=20,ensembleSized=false;
 const ensembleSizeRestored=new WeakSet();
+const ENSEMBLE_RETRIES=2;
+let ensembleRetryMs=3000;
 const ensembleLabels={yes:'Include',no:'Exclude',maybe:'Uncertain',human:'Human review',include:'Include',exclude:'Exclude'};
 const ensembleNames={gpt:'GPT',deepseek:'DeepSeek',jev:'JEV'};
 const ensemblePercent=value=>value==null?'—':(100*value).toFixed(2)+'%';
@@ -2952,8 +2954,12 @@ function renderEnsemblePilotResults(test){
   panel.hidden=!test||!running&&!done;
   if(panel.hidden){panel.innerHTML='';return;}
   if(!ensemblePilotAssessed(test)){
+    // The comparison needs every test record screened by the models; say so when the human results are already in.
+    const gold=test.ids.filter(id=>test.gold[id]).length;
     panel.innerHTML='<p class="hint">'+(running?'Screening the test set':'Pilot screening paused')+' · '+
-      done.toLocaleString()+' / '+total.toLocaleString()+' records</p><progress max="'+total+'" value="'+done+'"></progress>';
+      done.toLocaleString()+' / '+total.toLocaleString()+' records</p><progress max="'+total+'" value="'+done+'"></progress>'+
+      (gold?'<p class="hint">Human screening results uploaded · '+gold.toLocaleString()+' / '+total.toLocaleString()+' records. The test result appears when pilot screening has finished all '+
+        total.toLocaleString()+' records'+(running?'.':'; click Resume pilot screening to continue.')+'</p>':'');
     return;
   }
   const report=ensembleTestReport(test);
@@ -3405,7 +3411,15 @@ async function ensembleRun(kind){
     const ids=isMain?source.records.map(r=>r.uid):test.ids;
     const request=async id=>{
       const record=recordById.get(id),input={title:record.title,abstract:record.abstract||''};
-      const raw=await typesafeRequest(base,{action:'screening-ensemble-run',version:test.version,models:test.models,protocol:test.protocol,record:input},signal);
+      // A dropped connection to the online service is retried twice before the run stops.
+      let raw;
+      for(let attempt=0;;attempt++){
+        try{raw=await typesafeRequest(base,{action:'screening-ensemble-run',version:test.version,models:test.models,protocol:test.protocol,record:input},signal);break;}
+        catch(error){
+          if(signal.aborted||error.fatal||!(error.retryable||error instanceof TypeError)||attempt>=ENSEMBLE_RETRIES)throw error;
+          await new Promise(resolve=>setTimeout(resolve,ensembleRetryMs*(attempt+1)));
+        }
+      }
       if(!ensembleCurrent()||signal.aborted)throw new DOMException('Stopped','AbortError');
       return {...ensembleMethod.assess(raw,input,test.protocol.criteria),at:now()};
     };

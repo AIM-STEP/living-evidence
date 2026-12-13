@@ -67,7 +67,7 @@ function el(id){
 const context={console,URL,URLSearchParams,TextEncoder,Blob,AbortController,DOMException,structuredClone,performance,
   crypto:{getRandomValues(array){array[0]=77;return array}},document:{getElementById:el,addEventListener(){},querySelectorAll(){return []}},
   window:{addEventListener(){},AIMSTEPProjectAccess:{run:fn=>fn()}},location:{href:'http://localhost/title-abstract-screening.html',search:'',hostname:'localhost'},
-  localStorage:{getItem(){return null}},sessionStorage:{getItem(){return null}},setInterval(){},
+  localStorage:{getItem(){return null}},sessionStorage:{getItem(){return null}},setInterval(){},setTimeout,
   AIMScreeningCriteriaDialog:()=>({}),AimstepScreeningEnsemble:method,AimstepScreeningPrompt:prompt,
   AimstepScreeningStages:stages,AimstepCalibration:calibration,confirm:()=>true};
 const code=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(m=>m[1]).find(script=>script.includes('const PILOT_PROMPT'));
@@ -82,7 +82,7 @@ vm.runInNewContext(code.replace(/\ninit\(\);/, `
     ensembleCriteria=()=>modelReady?{question:'',criteria:protocol.criteria}:null;
     readySource=()=>modelReady;save=async()=>{};publishSummary=()=>{};
     render=renderEnsemble;updateExportCount=()=>{};findTypesafeBackend=async()=>'/mock';
-    typesafeRequest=api;
+    typesafeRequest=api;ensembleRetryMs=1;
     this.allowModels=allowed=>{modelReady=allowed;};
     this.useRecords=available=>{source.records=available?records:[];};
     this.startRefresh=()=>{busy='source-refresh';refreshPromise=Promise.resolve().then(()=>{busy='';refreshPromise=null;});};
@@ -96,9 +96,11 @@ vm.runInNewContext(code.replace(/\ninit\(\);/, `
     finalDecision,summary,selectedExportRecords,renderEnsemble,changeSource(){source.sourceSig='new-source';}};
 `),context);
 const w=context.workflow;
-let requests=0,main=false,pilotProgress='';
+let requests=0,main=false,pilotProgress='',dropped=0,stopAt=0;
 w.setup(records,protocol,async (_base,request)=>{
   if(request.action==='screening-ensemble-config')return {version:method.version,models};
+  if(dropped){dropped--;throw Object.assign(new Error('The online AI service is unavailable.'),{retryable:true});}
+  if(stopAt&&requests===stopAt){stopAt=0;throw Object.assign(new Error('Synthetic service outage.'),{fatal:true});}
   requests++;
   if(requests===1)pilotProgress=el('ensemble-pilot-results').innerHTML;
   if(!main)return readings('maybe','maybe','maybe');
@@ -213,6 +215,13 @@ el('ensemble-size-prevalence').value='100';
   w.allowModels(true);
   await w.ensembleAction('main');
   assert.equal(requests,0,'Main screening requires a passing pilot');
+  // A dropped connection is retried; an outage pauses the run, and uploaded human results are reported meanwhile.
+  dropped=2;stopAt=20;
+  await runPilot();
+  assert.equal(dropped,0,'Dropped connections are retried');
+  assert.equal(run.textContent,'Resume pilot screening');
+  assert.match(results.innerHTML,/Pilot screening paused · \d+ \/ 50 records/);
+  assert.match(results.innerHTML,/Human screening results uploaded · 50 \/ 50 records\. The test result appears when pilot screening has finished all 50 records; click Resume pilot screening to continue\./);
   await runPilot();
   assert.equal(requests,50);
   assert.match(pilotProgress,/Screening the test set · 0 \/ 50 records<\/p><progress max="50" value="0">/,'Running shows test-set progress');
