@@ -2723,7 +2723,9 @@ function ensembleMainCountsHtml(main,actions=false){
     chip('unclear','Unclear',counts.unclear,note);
   const sample=ensembleExclusionSample(main),checked=sample.filter(id=>main.human[id]).length;
   const excludedNote=sample.length?checked+' / '+sample.length+' checked':'';
-  const excluded=actions&&ensembleExclusionCheckReady(main)?'<button class="main-count excluded" type="button" data-ensemble="excluded-open"'+(busy?' disabled':'')+' title="Check a 10% random sample of the automatic exclusions">'+inner('Excluded',counts.excluded,excludedNote)+'</button>':
+  // The Excluded count is always a button when there are automatic exclusions; until the check can start,
+  // clicking it says why instead of doing nothing.
+  const excluded=actions&&ensembleAutoExcluded(main).length?'<button class="main-count excluded" type="button" data-ensemble="excluded-open"'+(busy?' disabled':'')+' title="Check a 10% random sample of the automatic exclusions">'+inner('Excluded',counts.excluded,excludedNote)+'</button>':
     chip('excluded','Excluded',counts.excluded,excludedNote);
   return '<div class="main-counts" aria-label="Main screening results">'+chip('included','Included',counts.included)+excluded+unclear+
     (actions?ensembleButton('main-excel','Download screening report (Excel)',!!busy):'')+'</div>';
@@ -2936,7 +2938,8 @@ function renderEnsembleMain(){
   if(complete){
     // Once every record has a final decision, the results are offered for download as in Pilot screening.
     panel.innerHTML=ensembleMainOverviewHtml(main);renderUnclearReview();
-    $('ensemble-full-status').textContent='';$('ensemble-full-status').hidden=true;
+    const note=/^Stopped\./.test(ensembleStatus.full||'')?'':ensembleStatus.full||'';
+    $('ensemble-full-status').textContent=note;$('ensemble-full-status').hidden=!note;
     markEmpty();updateExportCount();return;
   }
   // The run button and progress bar are the same as in Pilot screening (user decision, 2026-12-14).
@@ -3829,7 +3832,13 @@ async function ensembleAction(action,id){
   }else if(action.startsWith('unclear-')||action==='excluded-open'){
     if(!ensembleCurrent()||!main)return;
     if(action==='excluded-open'){
-      if(!ensembleExclusionCheckReady(main))return;
+      if(!ensembleExclusionCheckReady(main)){
+        const screened=source.records.filter(r=>main.results[r.uid]).length;
+        ensembleStatus.full=busy?'The 10% check of excluded records opens when the current task finishes.':
+          'The 10% check of excluded records opens once the models have screened every record ('+screened.toLocaleString()+' of '+source.records.length.toLocaleString()+' so far). Click Resume main screening to finish.';
+        render();return;
+      }
+      ensembleStatus.full='';
       if(!main.exclusionCheck){
         const all=ensembleAutoExcluded(main),size=Math.ceil(all.length*ENSEMBLE_EXCLUSION_CHECK_SHARE),seed=(main.seed^0x5bd1e995)>>>0;
         const check={at:now(),seed,share:ENSEMBLE_EXCLUSION_CHECK_SHARE,population:all.length,ids:ensembleMethod.shuffle(all,seed).slice(0,size)};

@@ -791,6 +791,13 @@ el('ensemble-size-prevalence').value='100';
     assert.match(el('ensemble-main').innerHTML,/<button class="main-count excluded" type="button" data-ensemble="excluded-open"/,'The Excluded count opens the check');
     const excludedId=Object.keys(legacy.results).find(id=>legacy.results[id].route==='exclude');
     const beforeIncluded=Number(el('main-summary').textContent.match(/(\d+) included/)[1]);
+    // Before every record is screened, the click explains why the check cannot open yet.
+    const unscreened=Object.keys(legacy.results).find(id=>id!==excludedId),keptResult=legacy.results[unscreened];
+    delete legacy.results[unscreened];w.renderEnsemble();
+    assert.match(el('ensemble-main').innerHTML,/data-ensemble="excluded-open"/,'The Excluded count stays clickable');
+    await w.ensembleAction('excluded-open');
+    assert.match(el('ensemble-full-status').textContent,/opens once the models have screened every record \(9 of 10 so far\)/);assert(!legacy.exclusionCheck,'No sample is drawn yet');
+    legacy.results[unscreened]=keptResult;
     await w.ensembleAction('excluded-open');
     assert.equal(legacy.exclusionCheck.ids.length,1,'10% of 1 automatic exclusion rounds up to 1');assert.equal(legacy.exclusionCheck.population,1);
     assert.match(el('unclear-review-title').textContent,/Check excluded records/);
