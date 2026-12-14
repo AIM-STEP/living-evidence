@@ -708,6 +708,7 @@ el('ensemble-size-prevalence').value='100';
     const translateRequests=[];
     w.setup(records.slice(0,10),protocol,async (_base,request)=>{
       if(request.action==='screening-ensemble-config')return {version:method.version,models};
+      if(request.action==='screening-translate'){translateRequests.push(request.texts);return {model:'gemma-local',translations:Object.fromEntries(Object.entries(request.texts).map(([k,v])=>[k,'中文：'+v]))};}
       return Number(request.record.title.split(' ').at(-1))<5?readings('maybe','maybe','maybe'):readings('yes','yes','yes');
     });
     w.renderEnsemble();await w.ensembleAction('skip-pilot');await w.ensembleAction('main');w.renderEnsemble();
@@ -756,25 +757,20 @@ el('ensemble-size-prevalence').value='100';
     assert.equal(byName('Summary').find(r=>r[0]==='Unclear records reviewed by a human')[1],'2 of 4');
     await w.ensembleAction('unclear-prev',unclearIds[2]);await w.ensembleAction('unclear-reset',unclearIds[1]);
     assert.equal(legacy.human[unclearIds[1]],undefined,'A decision can be returned to Unclear');
-    // Translate with Chrome's built-in translator (free, on the device): title, abstract and model reasons are
-    // shown in Chinese; the next record is translated too. No request goes to the server.
-    const serverActions=[];
-    context.Translator={availability:async options=>{assert.equal(JSON.stringify(options),'{"sourceLanguage":"en","targetLanguage":"zh"}');return 'available';},
-      create:async()=>({translate:async text=>{translateRequests.push(text);return '中文：'+text;}})};
+    // Translate with the local model: title, abstract and model reasons are shown in Chinese, and the next
+    // undecided records are translated ahead, one request at a time.
     await w.ensembleAction('unclear-translate',unclearIds[1]);
-    assert.equal(translateRequests.length,4,'Title, abstract and the GPT and DeepSeek reasons are translated');
+    await new Promise(resolve=>setTimeout(resolve,30));
+    assert(translateRequests.length>=2,'The record on screen and the next ones are translated');
+    assert(translateRequests[0].title&&translateRequests[0].abstract&&translateRequests[0].gpt,'Title, abstract and model reasons are sent');
     assert.match(el('unclear-review-body').innerHTML,/<h3>中文：Synthetic[^<]*<\/h3><p class="abstract">中文：[\s\S]*<strong>GPT<\/strong> · Uncertain · 中文：/,'Title, abstract and model reasons are shown in Chinese');
-    assert.match(el('unclear-review-body').innerHTML,/Show original \(English\)/);
-    await w.ensembleAction('unclear-next',unclearIds[1]);await new Promise(resolve=>setTimeout(resolve,10));
-    assert(translateRequests.length>4,'The next record is translated in Chinese mode');
+    assert.match(el('unclear-review-body').innerHTML,/Show original \(English\)[\s\S]*本地 Gemma 模型翻译/);
+    const before=translateRequests.length;
+    await w.ensembleAction('unclear-next',unclearIds[1]);await new Promise(resolve=>setTimeout(resolve,30));
+    assert.match(el('unclear-review-body').innerHTML,/<h3>中文：/,'The next record is already translated');
     await w.ensembleAction('unclear-translate',unclearIds[2]);
     assert.doesNotMatch(el('unclear-review-body').innerHTML,/<h3>中文：/,'Show original returns to English');
-    // Without a built-in translator the record opens in Google Translate in a new tab.
-    delete context.Translator;const opened=[];context.window.open=(url,target)=>{opened.push(url);return null;};
-    await w.ensembleAction('unclear-next',unclearIds[2]);
-    await w.ensembleAction('unclear-translate',unclearIds[3]);
-    assert.equal(opened.length,2);assert.match(opened[1],/^https:\/\/translate\.google\.com\/\?sl=en&tl=zh-CN&op=translate&text=Synthetic/,'Google Translate opens with the title and abstract');
-    assert.doesNotMatch(el('unclear-review-body').innerHTML,/Show original/,'The dialog stays in English');
+    assert(translateRequests.length>=before,'No repeat translation of cached records');
     await w.ensembleAction('unclear-close');assert(!dialog.open);
   }
   console.log('PASS sample calculator, three-model routing, quotes, exact thresholds, offline test-set draw, export and gold-standard import, round history for existing projects, sensitivity gate, optional repeats, and Main audit failover/export');

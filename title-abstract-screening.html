@@ -3370,44 +3370,39 @@ function ensembleMainOverviewHtml(main){
 }
 let ensembleUnclearCursor=null;
 // Chinese translation of the record shown in the review dialog (title, abstract and the model reasons;
-// quotations stay verbatim), free of charge (user decision, 2026-12-14): Chrome's built-in on-device Google
-// translator when the browser has it, otherwise the record opens in Google Translate in a new tab. Kept for
-// this session only.
-const ensembleTranslations=new Map();let ensembleShowChinese=false,ensembleTranslating=null,ensembleTranslatorStatus='';
-const ENSEMBLE_TRANSLATOR_OPTIONS={sourceLanguage:'en',targetLanguage:'zh'};
-let ensembleTranslatorPromise=null,ensembleTranslateFallback=null;
-async function ensembleTranslator(){
-  const api=globalThis.Translator;
-  if(!api?.create)return null;
-  // Some browsers expose the API but never answer (no translation service); they are treated as unavailable.
-  try{if(await Promise.race([api.availability(ENSEMBLE_TRANSLATOR_OPTIONS),new Promise(resolve=>setTimeout(()=>resolve('unavailable'),4000))])==='unavailable')return null;}catch(e){return null;}
-  ensembleTranslatorPromise??=api.create({...ENSEMBLE_TRANSLATOR_OPTIONS,monitor(m){m.addEventListener?.('downloadprogress',e=>{
-    ensembleTranslatorStatus='Downloading the Chrome translation model · '+Math.round((e.loaded||0)*100)+'%';renderUnclearReview();});}})
-    .catch(error=>{ensembleTranslatorPromise=null;throw error;});
-  return ensembleTranslatorPromise;
-}
-function ensembleGoogleTranslateUrl(id){
-  const record=recordById.get(id)||{};
-  const text=[record.title,record.abstract].filter(Boolean).join('\n\n').slice(0,4500);
-  return 'https://translate.google.com/?sl=en&tl=zh-CN&op=translate&text='+encodeURIComponent(text);
-}
-// Returns false when the browser has no built-in translator (the caller then opens Google Translate).
-async function ensembleTranslate(id){
+// quotations stay verbatim) by the local Gemma model on the AIM-STEP Mac: free and accurate (user decision,
+// 2026-12-14). It takes about 20 s per record, so in Chinese mode the next records are translated ahead,
+// one at a time. Kept for this session only.
+const ensembleTranslations=new Map(),ensembleTranslationJobs=new Map(),ensembleTranslationErrors=new Map();
+let ensembleShowChinese=false,ensembleTranslationQueue=Promise.resolve();
+const ENSEMBLE_TRANSLATE_AHEAD=2;
+function ensembleTranslate(id){
+  if(ensembleTranslations.has(id))return Promise.resolve(ensembleTranslations.get(id));
+  if(ensembleTranslationJobs.has(id))return ensembleTranslationJobs.get(id);
   const record=recordById.get(id),result=ensembleState()?.main?.results[id];
-  if(!record||ensembleTranslations.has(id)||ensembleTranslating)return true;
+  if(!record)return Promise.resolve(null);
   const texts={title:record.title||'',abstract:record.abstract||''};
   for(const role of ['gpt','deepseek'])if(result?.raw?.[role]?.reason)texts[role]=result.raw[role].reason;
   for(const key of Object.keys(texts))if(!texts[key].trim())delete texts[key];
-  if(!Object.keys(texts).length)return true;
-  ensembleTranslating=id;renderUnclearReview();
-  try{
-    const translator=await ensembleTranslator();
-    if(!translator)return false;
-    const out={};
-    for(const [key,text] of Object.entries(texts))out[key]=await translator.translate(text);
-    ensembleTranslations.set(id,out);
-    return true;
-  }finally{ensembleTranslating=null;ensembleTranslatorStatus='';}
+  ensembleTranslationErrors.delete(id);
+  const job=ensembleTranslationQueue.then(async()=>{
+    const base=await findTypesafeBackend();
+    const reply=await typesafeRequest(base,{action:'screening-translate',texts});
+    ensembleTranslations.set(id,reply.translations||{});
+    return reply.translations;
+  });
+  ensembleTranslationQueue=job.catch(()=>{});
+  ensembleTranslationJobs.set(id,job);
+  job.catch(error=>{ensembleTranslationErrors.set(id,error.message);}).finally(()=>{ensembleTranslationJobs.delete(id);renderUnclearReview();});
+  return job;
+}
+// Translate the record on screen, then the next undecided records, so they are ready when reached.
+function ensembleTranslateAhead(id){
+  const main=ensembleState()?.main,ids=ensembleUnclearIds(main);
+  if(!ensembleShowChinese||!ids.includes(id))return;
+  if(!ensembleTranslationErrors.has(id))ensembleTranslate(id).catch(()=>{});
+  ids.slice(ids.indexOf(id)+1).filter(next=>!main.human[next]).slice(0,ENSEMBLE_TRANSLATE_AHEAD)
+    .forEach(next=>{if(!ensembleTranslationErrors.has(next))ensembleTranslate(next).catch(()=>{});});
 }
 function ensembleTranslatedView(id,result){
   const tr=ensembleShowChinese&&ensembleTranslations.get(id);
@@ -3424,17 +3419,16 @@ function renderUnclearReview(){
   const id=ensembleUnclearCursor,at=ids.indexOf(id),vote=id?main.human[id]:null,body=$('unclear-review-body');
   if(!id){body.innerHTML='<p class="hint">No unclear records.</p>';return;}
   const label={yes:'Included',no:'Excluded'}[vote?.decision];
-  // In Chinese mode each record shown is translated as it comes up.
-  if(ensembleShowChinese&&!ensembleTranslations.has(id)&&!ensembleTranslating)
-    ensembleTranslate(id).then(ok=>{if(!ok)ensembleShowChinese=false;}).catch(error=>{ensembleShowChinese=false;$('unclear-review-error').textContent='Translation failed: '+error.message;$('unclear-review-error').hidden=false;}).finally(()=>renderUnclearReview());
+  // In Chinese mode each record shown, and the next ones, are translated as they come up.
+  ensembleTranslateAhead(id);
+  const translated=ensembleShowChinese&&ensembleTranslations.has(id),translating=ensembleShowChinese&&ensembleTranslationJobs.has(id),failed=ensembleShowChinese&&ensembleTranslationErrors.get(id);
   body.innerHTML=ensembleMainCountsHtml(main)+
     '<div class="unclear-review-progress"><span>Record '+(at+1).toLocaleString()+' of '+ids.length.toLocaleString()+' unclear records</span><span>'+
     (pending.length?pending.length.toLocaleString()+' still to review':'All unclear records reviewed')+'</span></div>'+
     (label?'<p class="unclear-review-decided">Your decision: '+label+(vote.reason?' · '+esc(vote.reason):'')+'</p>':'')+
-    '<div class="toolbar" data-ensemble-id="'+esc(id)+'">'+ensembleButton('unclear-translate',ensembleTranslating===id?'翻译中…':ensembleShowChinese&&ensembleTranslations.has(id)?'Show original (English)':'翻译为中文',ensembleTranslating===id)+
-    (ensembleTranslateFallback===id?'<span class="hint">This browser cannot translate here. <a href="'+esc(ensembleGoogleTranslateUrl(id))+'" target="_blank" rel="noopener">Open in Google Translate</a> (free, new tab).</span>':
-      ensembleTranslatorStatus?'<span class="hint">'+esc(ensembleTranslatorStatus)+'</span>':
-      ensembleShowChinese&&ensembleTranslations.has(id)?'<span class="hint">谷歌机器翻译（Chrome 本地，免费），仅供参考；判断以英文原文为准。</span>':'')+'</div>'+
+    '<div class="toolbar" data-ensemble-id="'+esc(id)+'">'+ensembleButton('unclear-translate',ensembleShowChinese?'Show original (English)':'翻译为中文')+
+    (translating?'<span class="hint">本地模型翻译中，约 20 秒…</span>':failed?'<span class="hint">翻译失败：'+esc(failed)+' '+ensembleButton('unclear-retranslate','重试')+'</span>':
+      translated?'<span class="hint">本地 Gemma 模型翻译（免费），仅供参考；判断以英文原文为准。</span>':'')+'</div>'+
     (view=>ensembleRecord(id,view.result,view.record))(ensembleTranslatedView(id,main.results[id]))+
     '<label class="label" for="unclear-review-reason">Reason (optional)</label><input id="unclear-review-reason" class="input" maxlength="2000" value="'+esc(vote?.reason||'')+'">'+
     // Previous and next sit to the right of Include and Exclude as ‹ ›; the dialog closes with × (user decision, 2026-12-14).
@@ -4454,20 +4448,8 @@ async function ensembleAction(action,id){
       ensembleUnclearCursor=ensembleUnclearPending(main)[0]||ids[0]||null;
       if(typeof dialog.showModal==='function'&&!dialog.open)dialog.showModal();else dialog.open=true;
     }else if(step==='close'){if(typeof dialog.close==='function')dialog.close();else dialog.open=false;}
-    else if(step==='translate'){
-      if(ensembleShowChinese&&ensembleTranslations.has(id))ensembleShowChinese=false;
-      else{
-        // Open the fallback tab now, while the click still allows it; it is closed again if Chrome translates.
-        const tab=globalThis.Translator?.create?null:window.open('about:blank','_blank');
-        ensembleShowChinese=true;
-        if(!await ensembleTranslate(id)){
-          ensembleShowChinese=false;ensembleTranslateFallback=id;
-          const url=ensembleGoogleTranslateUrl(id);
-          // A tab opened late can be blocked; the dialog then offers the same page as a link.
-          if(tab){tab.opener=null;tab.location.href=url;}else window.open(url,'_blank','noopener');
-        }else tab?.close();
-      }
-    }
+    else if(step==='translate')ensembleShowChinese=!ensembleShowChinese;
+    else if(step==='retranslate'){ensembleTranslationErrors.delete(id);}
     else if(step==='prev'||step==='next'){const at=ids.indexOf(id)+(step==='prev'?-1:1);if(ids[at])ensembleUnclearCursor=ids[at];}
     else if(ids.includes(id)&&(step==='yes'||step==='no'||step==='reset')&&!busy){
       const prior=main.human,priorAudit=main.audit,reason=String($('unclear-review-reason')?.value||'').trim();

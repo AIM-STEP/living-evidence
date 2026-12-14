@@ -191,3 +191,4 @@ cd tools && python3 -B -m unittest test_typesafe_model.py
 - It now uses Chrome's built-in on-device translator (`Translator` API, en→zh). This is free, and no text leaves the device.
 - If the browser lacks the API, or it does not answer within 4 s, the title and abstract open in Google Translate in a new tab. The dialog also shows the link.
 - The server action `screening-translate` was removed.
+- Superseded the same day. The Chrome/Google Translate route did not work for the user. Translation now uses the local Gemma model (`gemma4:31b-it-q8_0` via Ollama) that the AIM-STEP Mac already runs (`screening-translate` in `local_model_server.py`). It is free, with good medical terminology, and takes about 17–22 s per full abstract once the model is loaded. In Chinese mode, the next two undecided records are translated ahead, one request at a time.
