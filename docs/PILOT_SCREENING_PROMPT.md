@@ -148,3 +148,4 @@ cd tools && python3 -B -m unittest test_typesafe_model.py
 - 通过条件清单不列人工批准（2026-12-14 用户决定）：Reviewer approval 不作为通过条件显示；Approve 按钮保留，人工批准仍可开放 Main screening。
 - 验证报告覆盖全部轮次（2026-12-14 用户决定）：Download validation report (Excel) 包含所有已完成并上传人工结果的轮次。Summary 为全部轮次合计结果（与 Test result 一致）及通过条件；Rounds 表每轮一行（各轮单独指标与单轮判定）；Records 与 Missed 含全部轮次记录并标注轮次；Models 按全部轮次合计，版本列出各轮所用版本；Registration 每轮一列（抽样设置、模型、prompt、Screening notes、标准）；Notes 含各轮 GPT 分析、多轮综合和标准修改建议。
 - 保留原始文件首列 ID（2026-12-14 用户决定）：导入检索结果文件时保存其首列 ID（CSV/TSV 为第一列，RIS 为 ID 或 AN 标签，NBIB 为 PMID）及列名；上传人工筛选结果时保存每篇记录在该文件首列的 ID 及列名（RIS 为 ID 或 AN）。验证报告 Records 与 Missed 表增加 “Import file ID (列名)” 和 “Human results file ID (列名)” 两列；测试集 CSV 末列增加 import_file_id。此前已导入或已上传的文件未保存该 ID，需重新导入或在新一轮上传后才有。
+- Main screening 进度显示（2026-12-14 用户决定）：运行时与 Pilot screening 相同，显示 “Screening all records · 已完成 / 总数 records” 和进度条；跳过试筛或人工批准的说明不在页面显示，保留在 Main screening 报告（registration.pilotSkipped / pilotApprovedManually）；停止后不显示 “Stopped…” 提示，出错信息仍显示。

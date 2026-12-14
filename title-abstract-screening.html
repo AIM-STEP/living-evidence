@@ -3302,13 +3302,15 @@ function renderEnsembleMain(){
   const panel=$('ensemble-main'),test=ensembleState()?.test,main=ensembleCurrent()?ensembleState()?.main:null;
   const passed=!!ensembleCurrent()&&ensembleMainOpen(test),s=ensembleSummary(),audit=ensembleAudit();
   const locked=!!busy,queue=ensembleMainQueue(main,audit);
-  let content='<div class="toolbar"><span>'+s.aiScreened+' / '+s.sourceCount+' assessed</span><span>'+
+  const running=busy==='ensemble-full';
+  // While the models screen, progress is shown as in Pilot screening; notes about how Main screening was opened
+  // (skipped or approved pilot) stay in the Main screening report, not on the page (user decision, 2026-12-14).
+  let content=running?'<div class="toolbar">'+ensembleButton('stop','Stop')+'</div><p class="hint">Screening all records · '+s.aiScreened.toLocaleString()+' / '+s.sourceCount.toLocaleString()+
+      ' records</p><progress max="'+s.sourceCount+'" value="'+s.aiScreened+'"></progress>':
+    '<div class="toolbar"><span>'+s.aiScreened+' / '+s.sourceCount+' assessed</span><span>'+
     s.yes+' included · '+s.no+' excluded · '+s.pending+' pending</span>'+
-    (passed?ensembleButton('main',main?'Resume model screening':'Start main screening',locked||s.aiScreened===s.sourceCount):'')+
-    (busy==='ensemble-full'?ensembleButton('stop','Stop'):'')+'</div>';
+    (passed?ensembleButton('main',main?'Resume model screening':'Start main screening',locked||s.aiScreened===s.sourceCount):'')+'</div>';
   if(!passed)content+='<p class="hint">Main screening opens once the pilot passes, or after Skip pilot screening.</p>';
-  else if(test?.approved)content+='<p class="hint">The pilot was approved by the reviewer without meeting the pass criterion. Automatic exclusions are checked by the exclusion audit.</p>';
-  else if(test?.skipped)content+='<p class="hint">Pilot screening was skipped: the three-model screening has not been validated against human screening. Automatic exclusions are checked by the exclusion audit.</p>';
   if(main&&!locked){
     const next=queue[0]||(audit?.conclusion==='sampling'&&audit.order.find(id=>!main.auditVotes[id]));
     if(audit)content+='<p class="hint">Exclusion audit · '+audit.N+' candidates · '+audit.R+' included through other routes · '+audit.n+' / '+audit.required+' sampled · '+(
@@ -3329,7 +3331,9 @@ function renderEnsembleMain(){
     }
   }
   panel.innerHTML=content;
-  $('ensemble-full-status').textContent=ensembleStatus.full;
+  // A stopped run says nothing (the button reads Resume model screening); errors are still shown.
+  const fullStatus=/^Stopped\./.test(ensembleStatus.full||'')?'':ensembleStatus.full||'';
+  $('ensemble-full-status').textContent=fullStatus;$('ensemble-full-status').hidden=!fullStatus;
   updateExportCount();
 }
 function renderEnsemble(){

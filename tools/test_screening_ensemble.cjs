@@ -588,10 +588,10 @@ el('ensemble-size-prevalence').value='100';
   }
   // Skip pilot screening: Main screening opens without a pilot; undo is possible until Main starts.
   {
-    let mainRequests=0;
+    let mainRequests=0,mainProgress='';
     w.setup(records.slice(0,20),protocol,async (_base,request)=>{
       if(request.action==='screening-ensemble-config')return {version:method.version,models};
-      mainRequests++;return readings('yes','yes','yes');
+      if(!mainRequests++)mainProgress=el('ensemble-main').innerHTML;return readings('yes','yes','yes');
     });
     w.renderEnsemble();
     assert.equal(el('ensemble-skip-pilot').hidden,false,'Skip is offered before a pilot passes');
@@ -606,6 +606,8 @@ el('ensemble-size-prevalence').value='100';
     await w.ensembleAction('skip-pilot');
     await w.ensembleAction('main');
     assert.equal(mainRequests,20,'Main screening screens every record after skipping');
+    assert.match(mainProgress,/Screening all records · 0 \/ 20 records<\/p><progress max="20" value="0">/,'Main screening shows progress like the pilot');
+    assert(!/Pilot screening was skipped/.test(mainProgress+el('ensemble-main').innerHTML),'The skip note is kept for the report, not shown');
     assert(w.ensembleState().test.protocol&&w.ensembleState().test.models,'The skipped registration records the prompt and models used');
     w.renderEnsemble();assert.doesNotMatch(el('ensemble-skip-status').innerHTML,/Undo skip/,'No undo after Main screening starts');
     await w.ensembleAction('unskip-pilot');assert(w.ensembleState().test.skipped);
