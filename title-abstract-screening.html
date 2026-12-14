@@ -817,12 +817,8 @@ function renderSource(){  // Databases of the imports in use, not every database
   renderCriteriaFile();
   $('export-source').disabled=!source.records.length;
   if(!source.records.length)setSourceExportOpen(false);
-  let warning='';
-  if(sourceError)warning=sourceError;
-  if(!source.records.length)warning+=(warning?'\n':'')+'No local search records found. Complete Search strategy for this project or import a results file.';
-  if(source.records.length>0&&source.records.length<3)warning+=(warning?'\n':'')+'At least 3 unique records are needed to begin pilot calibration.';
-  if(stale()&&!sourceError)warning+=(warning?'\n':'')+'Updating screening source. Screening will be available when the update is saved.';
-  showNotice('source-notice',warning||workspace?.sourceUpdateNotice||'',warning?'warning':'success');}
+  // Only real errors are shown here; guidance and status notes stay off the page (user decision, 2026-12-14).
+  showNotice('source-notice',sourceError||'','warning');}
 function label(d){return d==='yes'?'Yes':d==='maybe'?'Maybe':d==='no'?'No':'Pending'}
 function colored(d){return '<span class="badge '+esc(d)+'">'+esc(label(d))+'</span>'}
 function excerpt(raw,quotes){

@@ -150,3 +150,4 @@ cd tools && python3 -B -m unittest test_typesafe_model.py
 - 保留原始文件首列 ID（2026-12-14 用户决定）：导入检索结果文件时保存其首列 ID（CSV/TSV 为第一列，RIS 为 ID 或 AN 标签，NBIB 为 PMID）及列名；上传人工筛选结果时保存每篇记录在该文件首列的 ID 及列名（RIS 为 ID 或 AN）。验证报告 Records 与 Missed 表增加 “Import file ID (列名)” 和 “Human results file ID (列名)” 两列；测试集 CSV 末列增加 import_file_id。此前已导入或已上传的文件未保存该 ID，需重新导入或在新一轮上传后才有。
 - Main screening 进度显示（2026-12-14 用户决定）：运行时与 Pilot screening 相同，显示 “Screening all records · 已完成 / 总数 records” 和进度条；跳过试筛或人工批准的说明不在页面显示，保留在 Main screening 报告（registration.pilotSkipped / pilotApprovedManually）；停止后不显示 “Stopped…” 提示，出错信息仍显示。
 - 跳过试筛不显示说明（2026-12-14 用户决定）：Pilot screening 区域不再显示 “Pilot screening skipped on …” 说明，只在 Main screening 开始前保留 Undo skip 按钮；跳过日期记录在 Main screening 报告 registration.pilotSkipped 与 at。
+- Screening source 只显示错误（2026-12-14 用户决定）：不再显示 “No local search records found…”、“At least 3 unique records…”、“Updating screening source…” 以及标准或 prompt 改动后的归档说明；只有真正的错误（如标准读取失败）仍显示。
