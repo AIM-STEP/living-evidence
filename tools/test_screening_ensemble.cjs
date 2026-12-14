@@ -696,6 +696,15 @@ el('ensemble-size-prevalence').value='100';
     assert.equal(el('main-summary').textContent,'5 included · 0 excluded · 5 unclear','Uncertain records are counted as unclear and need no review');
     assert.doesNotMatch(el('ensemble-main').innerHTML,/Independent human review/,'No human review queue');
     assert.match(el('ensemble-main').innerHTML,/Download screening report/,'Main screening is complete');
+    // Paused part-way: only Resume and the Excel report are shown.
+    {
+      const main=w.ensembleState().main,kept=structuredClone(main.results),audit=main.audit;
+      for(const id of Object.keys(main.results).slice(0,3))delete main.results[id];main.audit=null;w.renderEnsemble();
+      const html=el('ensemble-main').innerHTML,buttons=[...html.matchAll(/data-ensemble="([\w-]+)"/g)].map(m=>m[1]);
+      assert.equal(JSON.stringify(buttons),JSON.stringify(['main','main-excel']),'Paused: Resume and Download screening report only');
+      assert.match(html,/Resume model screening/);
+      main.results=kept;main.audit=audit;w.renderEnsemble();
+    }
     // A run finished under the old rule has no audit yet; rendering starts it and the lone exclusion is settled.
     const legacy=w.ensembleState().main,firstId=Object.keys(legacy.results)[0];
     legacy.results[firstId]={...legacy.results[firstId],route:'exclude'};legacy.audit=null;w.renderEnsemble();

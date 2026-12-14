@@ -3432,14 +3432,8 @@ function renderEnsembleMain(){
     if(next)content+='<h3>'+(queue[0]?'Independent human review':'Random exclusion audit')+'</h3>'+
       ensembleRecord(next)+'<label>Reason for exclusion <input id="ensemble-human-reason" class="input" maxlength="2000"></label>'+
       ensembleVote(queue[0]?'human':'audit',next);
-    if(Object.keys(main.human).length||Object.keys(main.auditVotes).length||s.yes||s.no){
-      content+='<div class="toolbar">'+ensembleButton('show-yes','Included')+ensembleButton('show-no','Excluded')+
-        ensembleButton('show-reviewed','Human decisions and model reasons')+ensembleButton('main-report','Download screening report')+'</div>';
-      const ids=ensembleBrowse==='reviewed'?[...Object.keys(main.human),...Object.keys(main.auditVotes)].reverse():
-        ensembleBrowse?source.records.filter(r=>ensembleFinal(r.uid,audit,main)===ensembleBrowse).map(r=>r.uid):[];
-      if(ensembleBrowse)content+=ids.slice(0,ensembleLimit).map(id=>ensembleRecord(id,main.results[id])).join('')+
-        (ids.length>ensembleLimit?ensembleButton('more','Show more'):'');
-    }
+    // Paused or waiting for the exclusion audit: the same Excel report is the only other control (user decision, 2026-12-14).
+    if(Object.keys(main.results).length)content+=ensembleMainDownloadHtml();
   }
   panel.innerHTML=content;
   // A stopped run says nothing (the button reads Resume model screening); errors are still shown.
