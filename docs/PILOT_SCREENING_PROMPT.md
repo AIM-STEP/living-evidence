@@ -212,3 +212,12 @@ cd tools && python3 -B -m unittest test_typesafe_model.py
 - Tests:
   - updated those that cut the page script at removed functions;
   - removed `tools/test_pilot_ai_review.cjs` and `tools/test_calibration_runtime.cjs`, which tested only the removed pilot and already failed before this change.
+
+## 2026-12-14 · Optional check of automatic exclusions (10% sample)
+
+- After the models have screened every record, the Excluded count in Main screening is a button.
+- Clicking it draws, once, a fixed random 10% sample of the automatic exclusions (rounded up). The seed comes from the Main screening seed. The sample is kept as `main.exclusionCheck` with its seed, share and population.
+- The sample opens in the same dialog as the Unclear review: Include / Exclude, optional reason, ‹ ›, Undo, translation.
+- A record judged eligible moves to Included. It is stored as `main.human[id]` with `exclusionCheck: true`.
+- The check is optional. Skipping it changes nothing.
+- The Excel Summary has a row "Automatic exclusions checked by a human": how many were checked, how many were judged eligible, and the seed. Checked records are marked "Human check of an automatic exclusion (10% sample)" on the Included or Excluded sheet.

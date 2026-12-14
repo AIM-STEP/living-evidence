@@ -786,6 +786,27 @@ el('ensemble-size-prevalence').value='100';
     // All three models voted Exclude but the record is Unclear: the unmet automatic-exclusion conditions are shown.
     const blocked={...legacy.results[unclearIds[3]],votes:{gpt:'no',deepseek:'no',jev:'no'},confidence:'medium',badQuote:false,invalid:[],
       raw:{...legacy.results[unclearIds[3]].raw,jev:{...legacy.results[unclearIds[3]].raw.jev,independent:'maybe',checks:{gpt:'supported',deepseek:'unclear'}}}};
+    // Optional check of automatic exclusions: a fixed 10% random sample, reviewed in the same dialog.
+    w.renderEnsemble();
+    assert.match(el('ensemble-main').innerHTML,/<button class="main-count excluded" type="button" data-ensemble="excluded-open"/,'The Excluded count opens the check');
+    const excludedId=Object.keys(legacy.results).find(id=>legacy.results[id].route==='exclude');
+    const beforeIncluded=Number(el('main-summary').textContent.match(/(\d+) included/)[1]);
+    await w.ensembleAction('excluded-open');
+    assert.equal(legacy.exclusionCheck.ids.length,1,'10% of 1 automatic exclusion rounds up to 1');assert.equal(legacy.exclusionCheck.population,1);
+    assert.match(el('unclear-review-title').textContent,/Check excluded records/);
+    assert.match(el('unclear-review-body').innerHTML,/in a 10% random sample of 1 automatic exclusions[\s\S]*1 still to check/);
+    const drawn=JSON.stringify(legacy.exclusionCheck);await w.ensembleAction('excluded-open');assert.equal(JSON.stringify(legacy.exclusionCheck),drawn,'The sample is drawn once');
+    el('unclear-review-reason').value='Synthetic: eligible RCT';
+    await w.ensembleAction('unclear-yes',excludedId);
+    assert.equal(legacy.human[excludedId].exclusionCheck,true);assert.equal(w.finalDecision(excludedId),'yes','A checked exclusion judged eligible is included');
+    assert.equal(Number(el('main-summary').textContent.match(/(\d+) included/)[1]),beforeIncluded+1);
+    const checkedSheets=w.ensembleMainSheets(),checkRow=checkedSheets[0].rows.find(r=>r[0]==='Automatic exclusions checked by a human');
+    assert.match(checkRow[1],/^1 of 1 sampled \(10% of 1\)/);assert.match(checkRow[2],/^1 judged eligible/);
+    assert(checkedSheets.find(x=>x.name==='Included').rows.some(r=>/Human check of an automatic exclusion/.test(r[4])),'The checked record is listed as included');
+    await w.ensembleAction('unclear-reset',excludedId);assert.equal(w.finalDecision(excludedId),'no','Undo returns it to Excluded');
+    await w.ensembleAction('unclear-close');
+    await w.ensembleAction('unclear-open');assert.match(el('unclear-review-title').textContent,/Review unclear records/,'The Unclear count opens the Unclear review again');
+    await w.ensembleAction('unclear-close');
     const why=w.ensembleNotExcludedReasons(blocked).join(' | ');
     assert.match(why,/JEV's independent decision was Uncertain/);assert.match(why,/No verbatim sentence/);assert.match(why,/could not confirm DeepSeek/);
     assert.equal(w.ensembleNotExcludedReasons(legacy.results[unclearIds[3]]).length,0,'No note when the models did not all vote Exclude');
