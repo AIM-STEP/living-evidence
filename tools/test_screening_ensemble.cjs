@@ -539,8 +539,8 @@ el('ensemble-size-prevalence').value='100';
     assert.equal(r.basis,'lower');assert(r.pooled&&r.pooled.rounds===2);assert(r.passedOnAll&&r.passed&&!r.roundPassed,'Fails alone, passes on the 2 rounds combined');
     assert.equal(r.pooled.report.eligible,150);assert.equal(r.pooled.report.missed.length,1);
     const laterSensitivity=w.ensembleMetrics(later,r).find(m=>m.key==='sensitivity');
-    assert.equal(laterSensitivity.value,'99.33%','The Test result shows all rounds combined');
-    assert.equal(laterSensitivity.latest,undefined,'No single-round value is shown');assert.equal(laterSensitivity.pooled,undefined);
+    assert.equal(laterSensitivity.value,'98.00%','Left: this round');
+    assert.equal(laterSensitivity.pooledAll,'99.33%','Right: all rounds combined');
     const status=(t,rep)=>JSON.stringify(w.ensemblePassConditions(t,rep).map(c=>c.status));
     assert.equal(status(later,r),'["met","na","na"]','Only the combined conditions and approval are listed');
     st.archives=[];st.test=tiny;
@@ -558,7 +558,7 @@ el('ensemble-size-prevalence').value='100';
     assert.equal(changedReport.pooled,undefined,'Rounds with a different prompt are not pooled');
     assert.equal(changedReport.pooledAll.rounds,2,'All rounds are combined whatever their prompt');
     assert(changedReport.passed&&changedReport.passedOnAll,'The combined result of all rounds can pass the pilot');
-    assert.equal(w.ensembleMetrics(promptChanged,changedReport).find(m=>m.key==='sensitivity').value,'99.33%');
+    assert.equal(w.ensembleMetrics(promptChanged,changedReport).find(m=>m.key==='sensitivity').pooledAll,'99.33%');
     w.renderEnsemble();
   }
   // A round with too few eligible records to judge is still analysed when it missed an eligible record.

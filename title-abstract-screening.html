@@ -3120,9 +3120,10 @@ function renderEnsemblePilotResults(test){
   overallBox.hidden=false;
   overallBox.innerHTML=heading+'<p class="verdict '+(report.passed||test.approved?'pass':'fail')+'">'+esc(verdict)+'</p></div>'+
     '<div class="source-summary metric-summary">'+ensembleMetrics(test,report).map(m=>{
-      const key=['lower','fnr','weighted'].includes(m.key)||m.key==='sensitivity'&&all.basis==='sensitivity';
+      const key=['lower','fnr','weighted'].includes(m.key)||m.key==='sensitivity'&&report.basis==='sensitivity';
       return '<div role="button" tabindex="0" data-ensemble-metric="'+m.key+'"'+(key?' class="key-metric"':'')+' title="How this is calculated"><div class="metric-main">'+
-        '<strong>'+esc(m.value)+'</strong><span>'+esc(m.label)+'</span>'+(m.target?'<small class="metric-target">'+esc(m.target)+'</small>':'')+'</div></div>';
+        '<strong>'+esc(m.value)+'</strong><span>'+esc(m.label)+'</span>'+(m.target?'<small class="metric-target">'+esc(m.target)+'</small>':'')+'</div>'+
+        (m.pooledAll!=null?'<div class="metric-pooled" title="All rounds combined"><strong>'+esc(m.pooledAll)+'</strong><span>All '+n+' rounds</span></div>':'')+'</div>';
     }).join('')+'</div>'+ensemblePassConditionsHtml(test,report);
   let content='';
   // Any round that missed an eligible record is analysed, whether it failed or cannot be judged yet (decision 2026-12-14).
@@ -3215,15 +3216,18 @@ function ensembleMetrics(test,report,pooled=true){
       target:lowerBasis?'Target: 95% upper bound ≤ 5%'+met(report.lower>=.95):few?'Target ≤ 5% while eligible records < '+test.eligibleTarget+met(report.sensitivity>=.95):needs},
     {key:'weighted',value:mcc(report.weightedMcc),label:'Weighted MCC (false negatives × 10)',target:'No preset target · higher is better (max 1)'}
   ];
-  // With several rounds only the combined values are shown.
-  return pooled&&report.pooledAll?ensembleMetrics(report.pooledAll.test,report.pooledAll.report,false):items;
+  // Left: this round. Right: all rounds combined (user decision, 2026-12-14).
+  if(pooled&&report.pooledAll){
+    const all=new Map(ensembleMetrics(report.pooledAll.test,report.pooledAll.report,false).map(m=>[m.key,m.value]));
+    for(const item of items)item.pooledAll=all.get(item.key);
+  }
+  return items;
 }
 function showEnsembleMetric(key){
   const current=ensembleCurrent()?ensembleState().test:null,full=ensembleTestReport(current);
   const metric=full&&ensembleMetrics(current,full).find(m=>m.key===key);
   if(!metric)return;
-  // The calculation is shown for the combined rounds, as on the Test result.
-  const {test,report}=ensembleOverall(current,full);
+  const test=current,report=full;
   const pct=ensemblePercent,{tp,fn,fp,tn}=report.confusion,r=report.routes,n=test.ids.length,label=value=>ensembleLabels[value]||value||'—';
   const table=rows=>'<table><tbody>'+rows.map(([a,b])=>'<tr><th>'+esc(a)+'</th><td>'+b+'</td></tr>').join('')+'</tbody></table>';
   const p=text=>'<p>'+text+'</p>';
@@ -3273,7 +3277,8 @@ function showEnsembleMetric(key){
     ['95% CI','1 − the exact sensitivity interval: '+(report.lossCI?pct(report.lossCI[0])+' to '+pct(report.lossCI[1]):'—')],
     ['Meaning','The share of eligible evidence the models would lose without human review.'],
     ['Target','The one-sided 95% upper bound (1 − lower bound for sensitivity = '+pct(report.lower==null?null:1-report.lower)+') must be at most 5%; this is the same requirement as a lower bound for sensitivity of at least 95% (protocol 4.4).']]);
-  if(full.pooledAll)body+='<p class="hint">Calculated over <strong>all '+full.pooledAll.rounds+' rounds combined</strong> ('+test.ids.length.toLocaleString()+' records, '+report.eligible+' eligible).</p>';
+  if(full.pooledAll)body+='<p class="hint"><strong>All '+full.pooledAll.rounds+' rounds combined</strong> ('+full.pooledAll.test.ids.length.toLocaleString()+' records, '+full.pooledAll.report.eligible+
+    ' eligible): '+esc(metric.pooledAll)+'. Calculated the same way over all their records; the pass decision uses this value.</p>';
   $('ensemble-metric-title').textContent=metric.label+(key==='missed'?' ('+fn+')':'');
   $('ensemble-metric-body').innerHTML='<p class="metric-value">'+esc(metric.value)+'</p>'+body;
   $('ensemble-metric-dialog').showModal();
