@@ -783,6 +783,17 @@ async function syncSource(){
   }catch(e){workspace=before;publishSummary();throw new Error('Could not update screening source: '+e.message);}
 }
 // Deduplication is automatic. Possible duplicates proceed to screening separately.
+function dedupSummaryText(){
+  const unique=source.records.length,possible=source.dedup?.possible||0;
+  return unique?unique.toLocaleString()+' records after deduplication.'+(possible?' '+possible.toLocaleString()+' possible duplicate pair'+(possible===1?'':'s')+' retained for screening.':''):'';
+}
+// Records in a possible-duplicate pair carry a note naming the other record, in exports that have no room for a file note.
+function possibleDuplicateNotes(){
+  const number=uid=>workspace?.sourceNumbers?.byUid?.['uid:'+uid],notes=new Map();
+  const add=(uid,other)=>{if(!uid||!other)return;const n=number(other);(notes.get(uid)||notes.set(uid,[]).get(uid)).push('Possible duplicate of record '+(n?'#'+n:other)+' ('+(recordById.get(other)?.title||'').slice(0,120)+'), retained for screening.');};
+  for(const pair of source.dedup?.pairs||[]){add(pair.leftRecordId,pair.rightRecordId);add(pair.rightRecordId,pair.leftRecordId);}
+  return notes;
+}
 function dedupAudit(){
   const d=source.dedup;
   return {format:'aimstep-deduplication-audit/v3',version:d?.version||AimstepDedup.VERSION,sourceSig:source.sourceSig,
@@ -795,7 +806,12 @@ function updateDedupExport(){
 $('export-dedup-audit').addEventListener('click',()=>{
   if(!source.records.length||!AimstepDedupExport.hasDuplicates(source.dedup))return;
   try{
-    const sheets=AimstepDedupExport.sheets(dedupAudit());
+    const number=uid=>workspace?.sourceNumbers?.byUid?.['uid:'+uid]??'',title=uid=>recordById.get(uid)?.title||'';
+    const pairs=(source.dedup?.pairs||[]).map(p=>[number(p.leftRecordId),title(p.leftRecordId),number(p.rightRecordId),title(p.rightRecordId),p.reason||'']);
+    const sheets=[{name:'Summary',layout:'table',rows:[['Item','Value'],['Note',dedupSummaryText()],['Records imported',source.dedup?.total||0],
+        ['Duplicates merged',source.dedup?.duplicates||0],['Records after deduplication',source.records.length],['Possible duplicate pairs retained for screening',source.dedup?.possible||0]]},
+      ...AimstepDedupExport.sheets(dedupAudit()),
+      ...(pairs.length?[{name:'Possible duplicates',layout:'table',rows:[['Record','Title','Possible duplicate of record','Title','Reason'],...pairs]}]:[])];
     download('duplications-'+stamp()+'.xlsx',AimstepExtractionResults.mime,AimstepExtractionResults.workbook(sheets));
   }catch(e){showNotice('source-notice','Could not export deduplication details: '+e.message,'error');}
 });
@@ -807,7 +823,8 @@ function renderSource(){  // Databases of the imports in use, not every database
   $('stat-dups').textContent=Math.max(0,total-unique).toLocaleString();
   $('stat-pending').textContent=pending.toLocaleString();
   $('stat-pending').title=unique.toLocaleString()+' unique records; '+pending.toLocaleString()+' not yet resolved';
-  const dn=$('dedup-note');dn.textContent=total?unique.toLocaleString()+' records after deduplication.'+(dedupStats.possible?' '+dedupStats.possible.toLocaleString()+' possible duplicate pairs retained for screening.':''):'';dn.hidden=!total;
+  // The deduplication summary goes into the exported files, not onto the page (user decision, 2026-12-14).
+  const dn=$('dedup-note');dn.textContent='';dn.hidden=true;
   updateDedupExport();
   const short=v=>{const d=new Date(v);return Number.isNaN(d.getTime())?'—':d.toLocaleString(undefined,{dateStyle:'short',timeStyle:'short'})};
   $('source-history-rows').innerHTML=source.runs.length?source.runs.slice().sort((a,b)=>String(b.importedAt||'').localeCompare(String(a.importedAt||''))).map(run=>{    const st=dedupStats.byImport.get(run.kind+':'+run.id)||{total:Math.max(0,Number(run.downloaded)||0),duplicates:0};
@@ -2114,15 +2131,15 @@ $('criteria-file-input').addEventListener('change',async event=>{
 /* Export the complete source dataset used by Pilot, regardless of screening progress. */
 function sourceDatabases(r){return [...new Set((r.provenance||[]).map(p=>databaseNames[p.db]||p.db).filter(Boolean))]}
 function splitPages(pages){const m=String(pages||'').match(/^\s*([^-–—]+?)\s*[-–—]+\s*(.+?)\s*$/);return m?[m[1],m[2]]:[String(pages||'').trim(),'']}
-function sourceRIS(records){
+function sourceRIS(records,dupNotes=null){
   return records.map(r=>{const [sp,ep]=splitPages(r.pages);
-    return [['TY','JOUR'],['TI',r.title],...r.authors.map(a=>['AU',a]),['PY',r.year],['T2',r.journal],['VL',r.volume],['IS',r.issue],['SP',sp],['EP',ep],['DO',r.doi],['AN',r.pmid],['N1',r.pmid?'PMID: '+r.pmid:''],['UR',r.url],['AB',r.abstract],['DB',sourceDatabases(r).join('; ')],['ID',r.uid]]
+    return [['TY','JOUR'],['TI',r.title],...r.authors.map(a=>['AU',a]),['PY',r.year],['T2',r.journal],['VL',r.volume],['IS',r.issue],['SP',sp],['EP',ep],['DO',r.doi],['AN',r.pmid],['N1',r.pmid?'PMID: '+r.pmid:''],...(dupNotes?.get(r.uid)||[]).map(note=>['N1',note]),['UR',r.url],['AB',r.abstract],['DB',sourceDatabases(r).join('; ')],['ID',r.uid]]
       .filter(([,v])=>String(v||'').trim()).map(([t,v])=>t+'  - '+risSafe(v)).join('\r\n')+'\r\nER  - ';
   }).join('\r\n\r\n')+'\r\n';
 }
-function sourceCSV(records){
-  const head=['Record ID','Title','Authors','Year','Journal','Volume','Issue','Pages','DOI','PMID','URL','Abstract','Databases','Report ID','Study IDs','Report type'];
-  return '\uFEFF'+[head,...records.map(r=>[r.uid,r.title,r.authors.join('; '),r.year,r.journal,r.volume,r.issue,r.pages,r.doi,r.pmid,r.url,r.abstract,sourceDatabases(r).join('; '),r.reportId||'',(r.studyIds||[]).join('; '),r.reportType||''])].map(row=>row.map(csvCell).join(',')).join('\r\n');
+function sourceCSV(records,dupNotes=null){
+  const head=['Record ID','Title','Authors','Year','Journal','Volume','Issue','Pages','DOI','PMID','URL','Abstract','Databases','Report ID','Study IDs','Report type',...(dupNotes?['Deduplication note']:[])];
+  return '\uFEFF'+[head,...records.map(r=>[r.uid,r.title,r.authors.join('; '),r.year,r.journal,r.volume,r.issue,r.pages,r.doi,r.pmid,r.url,r.abstract,sourceDatabases(r).join('; '),r.reportId||'',(r.studyIds||[]).join('; '),r.reportType||'',...(dupNotes?[(dupNotes.get(r.uid)||[]).join(' ')]:[])])].map(row=>row.map(csvCell).join(',')).join('\r\n');
 }
 function sourceBibTeX(records,screening=false){
   const tex=v=>String(v??'').replace(/\s+/g,' ').trim().replace(/[\\{}]/g,c=>c==='\\'?'\\textbackslash{}':'\\'+c).replace(/([&%$#_])/g,'\\$1');
@@ -2139,10 +2156,12 @@ function exportSource(format){
   const records=source.records;
   if(!records.length){toast('There are no source records to export.');return}
   const name='deduplicated-source-records-'+(projectId?projectId.replace(/[^\w-]+/g,'_')+'-':'')+stamp();
-  if(format==='csv')download(name+'.csv','text/csv;charset=utf-8',sourceCSV(records));
-  else if(format==='bib')download(name+'.bib','application/x-bibtex;charset=utf-8',sourceBibTeX(records));
-  else if(format==='json')download(name+'.json','application/json;charset=utf-8',JSON.stringify({format:'aimstep-deduplicated-records/v1',project:projectId,exportedAt:now(),imported:dedupStats.total,duplicates:Math.max(0,dedupStats.total-source.records.length),scope:'all-deduplicated',deduplication:dedupAudit(),screeningPrompt:workspace.screeningPromptSnapshot||null,screeningPromptArchives:workspace.screeningPromptArchives||[],decisionPolicyArchives:workspace.decisionPolicyArchives||[],studyLinks:source.studyLinks?{version:source.studyLinks.version,groups:source.studyLinks.groups,candidates:source.studyLinks.candidates,links:source.studyLinks.links}:null,records:records.map(r=>({...r,databases:sourceDatabases(r)}))},null,2));
-  else download(name+'.ris','application/x-research-info-systems;charset=utf-8',sourceRIS(records));
+  // The deduplication summary travels with the file: as a note in JSON and BibTeX, and per record in RIS and CSV.
+  const summary=dedupSummaryText(),dupNotes=possibleDuplicateNotes();
+  if(format==='csv')download(name+'.csv','text/csv;charset=utf-8',sourceCSV(records,dupNotes.size?dupNotes:null));
+  else if(format==='bib')download(name+'.bib','application/x-bibtex;charset=utf-8','@comment{AIM-STEP: '+summary.replace(/[{}]/g,'')+'}\n\n'+sourceBibTeX(records));
+  else if(format==='json')download(name+'.json','application/json;charset=utf-8',JSON.stringify({format:'aimstep-deduplicated-records/v1',project:projectId,exportedAt:now(),note:summary,imported:dedupStats.total,duplicates:Math.max(0,dedupStats.total-source.records.length),scope:'all-deduplicated',deduplication:dedupAudit(),screeningPrompt:workspace.screeningPromptSnapshot||null,screeningPromptArchives:workspace.screeningPromptArchives||[],decisionPolicyArchives:workspace.decisionPolicyArchives||[],studyLinks:source.studyLinks?{version:source.studyLinks.version,groups:source.studyLinks.groups,candidates:source.studyLinks.candidates,links:source.studyLinks.links}:null,records:records.map(r=>({...r,databases:sourceDatabases(r)}))},null,2));
+  else download(name+'.ris','application/x-research-info-systems;charset=utf-8',sourceRIS(records,dupNotes));
   log('source-exported',{format,scope:'all-deduplicated',dedupVersion:AimstepDedup.VERSION,records:records.length});save().catch(()=>{});
   toast(records.length.toLocaleString()+' deduplicated source records exported.');
 }
