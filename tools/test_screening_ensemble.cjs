@@ -88,6 +88,7 @@ vm.runInNewContext(code.replace(/\ninit\(\);/, `
     this.startRefresh=()=>{busy='source-refresh';refreshPromise=Promise.resolve().then(()=>{busy='';refreshPromise=null;});};
     this.setBusy=value=>{busy=value;};
     this.synthesis=()=>workspace.screeningSynthesis;
+    this.setNotes=text=>{workspace.screeningNotes={text,updatedAt:new Date().toISOString()};};
     this.stubPrompt=saveFn=>{let text=protocol.prompt,n=1;currentScreeningPrompt=()=>({current:true,text,hash:'h'+n});
       ensembleProtocol=()=>({...protocol,prompt:text,promptHash:'h'+n});
       toast=()=>{};screeningPromptContext=()=>({signatures:{}});saveScreeningPrompt=async draft=>{saveFn(draft);text=draft.text;n++;};};
@@ -100,7 +101,7 @@ vm.runInNewContext(code.replace(/\ninit\(\);/, `
     finalDecision,summary,selectedExportRecords,renderEnsemble,changeSource(){source.sourceSig='new-source';}};
 `),context);
 const w=context.workflow;
-let requests=0,main=false,pilotProgress='',dropped=0,stopAt=0,lockedDuringRun=null;const documentButtons=['open-criteria','open-screening-criteria','open-screening-prompt','open-screening-notes'];const analysisRequests=[];let condenseRequests=0,lastProtocol=null;
+const mainProtocols=[];let requests=0,main=false,pilotProgress='',dropped=0,stopAt=0,lockedDuringRun=null;const documentButtons=['open-criteria','open-screening-criteria','open-screening-prompt','open-screening-notes'];const analysisRequests=[];let condenseRequests=0,lastProtocol=null;
 w.setup(records,protocol,async (_base,request)=>{
   if(request.action==='screening-ensemble-config')return {version:method.version,models};
   if(request.action==='screening-pilot-analysis'){analysisRequests.push(request.report);return {model:'gpt-6.2-astra',summary:'Synthetic summary of the failed pilot.',
@@ -110,6 +111,7 @@ w.setup(records,protocol,async (_base,request)=>{
   requests++;
   if(requests===1){pilotProgress=el('ensemble-pilot-results').innerHTML;w.renderPilotDocumentLock();lockedDuringRun=documentButtons.map(id=>[el(id).disabled,el(id).title]);}
   if(!main)return readings('maybe','maybe','maybe');
+  mainProtocols.push(request.protocol);
   return Number(request.record.title.split(' ').at(-1))>=220?readings('no','no','no'):readings('yes','yes','yes');
 });
 el('ensemble-size-prevalence').value='100';
@@ -284,8 +286,14 @@ el('ensemble-size-prevalence').value='100';
   oneMiss.results[test.ids[0]]=method.assess(readings('no','no','no'),records[0],protocol.criteria);
   assert.equal(method.report(oneMiss,new Map()).passed,false,'With 50 of 280 eligible records a single miss fails the 95% bound');
   main=true;
+  // Main screening uses the prompt, criteria and Screening notes registered with the pilot, even when the
+  // notes are edited after the pilot (user rule, 2026-12-14).
+  const registered=JSON.stringify(test.protocol);
+  w.setNotes('Notes written after the pilot passed');
   await w.ensembleAction('main');
   assert.equal(w.summary().yes,220);
+  assert(mainProtocols.length&&mainProtocols.every(p=>JSON.stringify(p)===registered),'Every Main request carries the pilot protocol and notes');
+  assert(!mainProtocols.some(p=>/after the pilot passed/.test(p.notes||'')),'Later notes are not used');
   assert.equal(el('legacy-full').hidden,true,'Starting the new Main run activates the new results');
 
   await w.ensembleAction('repeat');
