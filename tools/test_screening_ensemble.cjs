@@ -740,6 +740,8 @@ el('ensemble-size-prevalence').value='100';
     assert.match(el('ensemble-main').innerHTML,/data-ensemble="unclear-open"[^>]*>Review unclear records \(4\)/);
     await w.ensembleAction('unclear-open');
     assert(dialog.open);assert.match(el('unclear-review-body').innerHTML,/Record 1 of 4 unclear records[\s\S]*4 still to review/);
+    assert.match(el('unclear-review-body').innerHTML,/data-ensemble="unclear-no">Exclude<\/button><span class="unclear-nav"><button[^>]*data-ensemble="unclear-prev"[^>]*disabled>‹<\/button><button[^>]*data-ensemble="unclear-next"[^>]*>›<\/button>/,'‹ › sit right of Include and Exclude');
+    assert.doesNotMatch(el('unclear-review-body').innerHTML,/>Done</,'No Done button; × closes the dialog');
     const unclearIds=Object.keys(legacy.results).filter(id=>legacy.results[id].route==='human');
     await w.ensembleAction('unclear-yes',unclearIds[0]);
     el('unclear-review-reason').value='Synthetic: not an RCT';
