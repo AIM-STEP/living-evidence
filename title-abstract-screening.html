@@ -2821,6 +2821,8 @@ document.addEventListener('click',event=>{
 window.addEventListener('focus',()=>refreshSource());
 setInterval(()=>refreshSource(),5000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refreshSource()});
+// The project page keeps this document open across projects and tools; it is told when it is shown again.
+window.addEventListener('aimstep:frame-shown',()=>refreshSource());
 async function init(){
   try{
     store=await openDB('aimstep-title-abstract');

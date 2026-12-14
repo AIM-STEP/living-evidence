@@ -3547,24 +3547,21 @@ body.project-page-mode .toolset-layout { display: none; }
               tool === "title-abstract-screening.html" ? "20261214-criteria-release-149" : undefined);
             else if (tool.endsWith(".html")) frameTarget.searchParams.set("appVersion", "20261120-workflow-time-1");
             // Keep proposal documents mounted so in-flight generation survives tool navigation.
+            // Title/abstract screening keeps one document per project, so a running pilot or Main
+            // screening continues while another project or tool is open (user request, 2026-12-14).
             var selectedFrame = defaultFrame;
-            if (/\/build-protocol\.html$/i.test(frameTarget.pathname)) {
-              var proposalKey = frameTarget.href;
-              selectedFrame = proposalFrames.get(proposalKey);
-              if (!selectedFrame) {
-                selectedFrame = document.createElement("iframe");
-                selectedFrame.title = "Build a proposal";
-                selectedFrame.setAttribute("allow", defaultFrame.getAttribute("allow"));
-                selectedFrame.hidden = true;
-                bindToolFrame(selectedFrame);
-                otherPage.appendChild(selectedFrame);
-                proposalFrames.set(proposalKey, selectedFrame);
-              }
-            }
+            var screeningProject = /\/title-abstract-screening\.html$/i.test(frameTarget.pathname) && targetProject;
+            var keptFrame = screeningProject && proposalFrames.get("screening:" + screeningProject);
+            if (screeningProject) selectedFrame = keepFrame("screening:" + screeningProject, "Title and abstract screening");
+            else if (/\/build-protocol\.html$/i.test(frameTarget.pathname)) selectedFrame = keepFrame(frameTarget.href, "Build a proposal");
             defaultFrame.hidden = selectedFrame !== defaultFrame;
             proposalFrames.forEach(function (savedFrame) { savedFrame.hidden = savedFrame !== selectedFrame; });
             frame = selectedFrame;
-            if (frame.getAttribute("src") !== frameTarget.href) frame.src = frameTarget.href;
+            // A kept screening document is shown again as it is (reloading would stop its run); it re-reads
+            // its screening source when shown.
+            if (keptFrame && keptFrame.getAttribute("src")) {
+              try { keptFrame.contentWindow.dispatchEvent(new Event("aimstep:frame-shown")); } catch (e) {}
+            } else if (frame.getAttribute("src") !== frameTarget.href) frame.src = frameTarget.href;
             syncFrameLanguage();
           }
           if (push) {
@@ -3586,6 +3583,20 @@ body.project-page-mode .toolset-layout { display: none; }
           renderProjectSummary();
           renderTaskStatuses();
           window.scrollTo({ top: 0, behavior: "instant" });
+        }
+        // A tool document kept mounted under a key, so its in-flight work survives navigation.
+        function keepFrame(key, title) {
+          var kept = proposalFrames.get(key);
+          if (!kept) {
+            kept = document.createElement("iframe");
+            kept.title = title;
+            kept.setAttribute("allow", defaultFrame.getAttribute("allow"));
+            kept.hidden = true;
+            bindToolFrame(kept);
+            otherPage.appendChild(kept);
+            proposalFrames.set(key, kept);
+          }
+          return kept;
         }
         function sitePage(value) {
           try {
@@ -3743,7 +3754,7 @@ body.project-page-mode .toolset-layout { display: none; }
           try { sessionStorage.removeItem(contextKey); } catch (e) {}
           defaultFrame.removeAttribute("src");
           proposalFrames.forEach(function (savedFrame, url) {
-            var savedProject = new URL(url).searchParams.get("projectId") || new URL(url).searchParams.get("project");
+            var savedProject = url.indexOf("screening:") === 0 ? url.slice(10) : new URL(url).searchParams.get("projectId") || new URL(url).searchParams.get("project");
             if (savedProject === event.detail.projectId) { savedFrame.remove(); proposalFrames.delete(url); }
           });
           frame = defaultFrame;
