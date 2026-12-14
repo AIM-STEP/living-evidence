@@ -89,6 +89,7 @@ vm.runInNewContext(code.replace(/\ninit\(\);/, `
     this.setBusy=value=>{busy=value;};
     this.synthesis=()=>workspace.screeningSynthesis;
     this.stubPrompt=saveFn=>{let text=protocol.prompt,n=1;currentScreeningPrompt=()=>({current:true,text,hash:'h'+n});
+      ensembleProtocol=()=>({...protocol,prompt:text,promptHash:'h'+n});
       toast=()=>{};screeningPromptContext=()=>({signatures:{}});saveScreeningPrompt=async draft=>{saveFn(draft);text=draft.text;n++;};};
   },registerEnsemble,ensembleRequestedSize,ensembleReportSheets,showEnsembleMetric,ensembleMetrics,screeningNotesText,renderPilotDocumentLock,ensembleLegacyNotesText,ensembleState,ensembleTestSetFile,ensembleReferenceEntries,ensembleAction,ensembleAudit,ensembleTestReport,ensembleCurrent,importEnsembleReference,
     restoreLegacyResults(id){

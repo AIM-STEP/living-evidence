@@ -3132,6 +3132,7 @@ function ensembleNextRoundHtml(test){
     '<div class="pilot-size-option"><label><input type="radio" name="ensemble-next-mode" value="calculated" data-next-mode'+(entered?'':' checked')+'> Calculated size</label><span>'+(calc==null?'':calc.toLocaleString()+' records')+'</span></div>'+
     '<div class="pilot-size-option"><label><input type="radio" name="ensemble-next-mode" value="entered" data-next-mode'+(entered?' checked':'')+'> Enter size</label><label>Records to screen <input class="input compact" type="number" min="1" step="1" data-next-custom value="'+esc(ensembleNextSize.custom)+'"'+(entered?'':' disabled')+'></label></div></div>'+
     '<div class="toolbar">'+ensembleButton('next-round','Draw next test set',!!busy||ensembleAnalysing===test||ensembleSynthesising||available===0)+'</div>'+
+    (ensembleAnalysing===test||ensembleSynthesising?'<p class="hint">'+(ensembleSynthesising?'Combining the analyses of all rounds':'Analysing this round')+' with GPT. The next round can be drawn when this finishes (about a minute).</p>':'')+
     (ensembleSynthesisDraft()?'<p class="hint">The Screening prompt will gain '+ensembleSynthesisDraft().changes.length+' rule'+(ensembleSynthesisDraft().changes.length===1?'':'s')+' from earlier rounds when this round is drawn.</p>':'')+
     (available===0?'<p class="hint">No unused records remain for another round.</p>':available!=null?'<p class="hint">Drawn at random from the '+available.toLocaleString()+' records not used in earlier rounds.</p>':'')+'</div>';
 }
@@ -3898,8 +3899,13 @@ function ensembleNeedsAnalysis(test){
   return !!report&&!report.passed&&!test.approved&&report.missed.length>0&&!test.analysis;
 }
 function ensembleSynthesisDraft(){
-  const draft=workspace?.screeningSynthesis?.promptDraft,prompt=currentScreeningPrompt();
-  return draft&&!draft.applied&&!draft.error&&prompt?.current&&prompt.hash===draft.promptHash?draft:null;
+  const draft=workspace?.screeningSynthesis?.promptDraft,prompt=ensembleScreeningPromptInUse();
+  return draft&&!draft.applied&&!draft.error&&prompt&&prompt.hash===draft.promptHash?draft:null;
+}
+// The saved Screening prompt that screening uses now, with Screening criteria or on its own.
+function ensembleScreeningPromptInUse(){
+  const prompt=currentScreeningPrompt(),protocol=ensembleProtocol();
+  return prompt&&protocol&&protocol.promptHash===prompt.hash?prompt:null;
 }
 async function ensembleSynthesise(force=false){
   if(ensembleSynthesising||ensembleSaving||busy||ensembleAnalysing||!ensembleCurrent())return;
@@ -3922,7 +3928,7 @@ async function ensembleSynthesise(force=false){
       await ensembleCommit(()=>ensembleAppendNotes(test,ensembleTestReport(test)),()=>{workspace.screeningNotes=previousNotes;delete test.analysis.inNotes;});
     }
     if(analysed.length<2||workspace.screeningSynthesis?.sig===sig)return;
-    const prompts=[...new Set(analysed.map(({test})=>test.protocol?.prompt||''))],prompt=currentScreeningPrompt(),criteria=ensembleCriteria()?.criteria||[];
+    const prompts=[...new Set(analysed.map(({test})=>test.protocol?.prompt||''))],prompt=ensembleScreeningPromptInUse(),criteria=ensembleCriteria()?.criteria||[];
     const pct=value=>value==null?null:Math.round(value*10000)/100;
     const rounds=analysed.map(({test,round})=>{
       const report=ensembleTestReport(test),a=test.analysis;
@@ -3931,9 +3937,9 @@ async function ensembleSynthesise(force=false){
         summary:a.summary||'',causes:(a.causes||[]).map(c=>({cause:c.cause||'',records:c.records??null})),
         recommendations:(a.recommendations||[]).map(r=>({target:r.target||'',change:r.change||''})),notes:a.notes||[]};
     });
-    const result=await typesafeRequest(await backend(),{action:'screening-pilot-synthesis',rounds,prompt:prompt?.current?prompt.text:'',criteria});
+    const result=await typesafeRequest(await backend(),{action:'screening-pilot-synthesis',rounds,prompt:prompt?.text||'',criteria});
     let promptDraft=null;
-    if(result.prompt_rules?.length&&prompt?.current){
+    if(result.prompt_rules?.length&&prompt){
       const revised=await typesafeRequest(await backend(),{action:'screening-prompt-revise',prompt:prompt.text,notes:result.prompt_rules.map(rule=>'- '+rule).join('\n'),criteria});
       if(revised.changes?.length&&revised.prompt.trim()!==prompt.text.trim())promptDraft={text:revised.prompt,changes:revised.changes,promptHash:prompt.hash,model:revised.model};
     }
@@ -3958,6 +3964,7 @@ async function ensembleApplySynthesisPrompt(){
   if(!draft)return;
   try{
     await saveScreeningPrompt({text:draft.text,mode:'edited',filename:'',generation:null},screeningPromptContext().signatures);
+    if(/^Screening prompt changed\./.test(workspace.sourceUpdateNotice||''))workspace.sourceUpdateNotice='';
     draft.applied=now();await save();
     log('screening-prompt-synthesis-applied',{changes:draft.changes.length});
     toast('Screening prompt updated from earlier rounds: '+draft.changes.join(' '));
