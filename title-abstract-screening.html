@@ -422,7 +422,7 @@ th{background:#f4f4f4}
 <p class="hint" data-ui-localize>Notes for the next pilot. When a pilot fails, the AI analysis of its validation report is added here; edit freely and use the notes to revise the Screening prompt or criteria.</p>
 <p class="hint" id="screening-notes-status" role="status" hidden></p>
 <label class="label" for="screening-notes-text" data-ui-localize>Notes</label><textarea class="textarea" id="screening-notes-text" rows="15" maxlength="100000" autocomplete="off" style="width:100%"></textarea>
-<p class="notice error" id="screening-notes-error" role="alert" hidden></p><div class="toolbar"><button type="button" class="btn small" id="save-screening-notes" data-ui-localize disabled>Save</button></div>
+<p class="notice error" id="screening-notes-error" role="alert" hidden></p><div class="toolbar"><button type="button" class="btn small" id="save-screening-notes" data-ui-localize disabled>Save</button><button type="button" class="btn small" id="clear-screening-notes" data-ui-localize>Clear</button></div>
 </div></dialog>
 <script src="app/study-links.js?v=study-links-v1"></script>
 <script src="app/extraction-results.js?v=20261116-study-links"></script>
@@ -4350,11 +4350,22 @@ function bindEnsemble(){
   $('open-screening-notes').addEventListener('click',()=>{
     if(!workspace||screeningRunLocked())return;
     screeningNotesOpened=screeningNotesText();
-    $('screening-notes-text').value=screeningNotesOpened;$('save-screening-notes').disabled=true;$('screening-notes-error').hidden=true;
+    $('screening-notes-text').value=screeningNotesOpened;$('save-screening-notes').disabled=true;$('clear-screening-notes').disabled=!screeningNotesOpened;$('screening-notes-error').hidden=true;
     screeningNotesStatus(workspace.screeningNotes?.updatedAt?'Last saved '+String(workspace.screeningNotes.updatedAt).replace('T',' ').slice(0,16)+'.':'');
     $('screening-notes-dialog').showModal();
   });
-  $('screening-notes-text').addEventListener('input',()=>{$('save-screening-notes').disabled=$('screening-notes-text').value===screeningNotesOpened;screeningNotesStatus('');});
+  $('screening-notes-text').addEventListener('input',()=>{$('save-screening-notes').disabled=$('screening-notes-text').value===screeningNotesOpened;$('clear-screening-notes').disabled=!$('screening-notes-text').value&&!screeningNotesOpened;screeningNotesStatus('');});
+  // Clear inside this dialog is the only way Screening notes are emptied (user rule, 2026-12-14).
+  $('clear-screening-notes').addEventListener('click',async()=>{
+    const error=$('screening-notes-error');error.hidden=true;
+    if(!screeningNotesText()&&!$('screening-notes-text').value)return;
+    if(screeningNotesText()!==screeningNotesOpened){error.textContent='The notes changed while this window was open (a pilot analysis was added). Close and reopen before clearing.';error.hidden=false;return;}
+    if(!confirm('Clear all Screening notes? Later pilots will be screened without them. This cannot be undone.'))return;
+    const previous=workspace.screeningNotes;
+    workspace.screeningNotes={text:'',updatedAt:now()};
+    try{await save();log('screening-notes-cleared');screeningNotesOpened='';$('screening-notes-text').value='';$('save-screening-notes').disabled=true;$('clear-screening-notes').disabled=true;screeningNotesStatus('Screening notes cleared.');}
+    catch(e){workspace.screeningNotes=previous;error.textContent=e.message;error.hidden=false;}
+  });
   $('save-screening-notes').addEventListener('click',async()=>{
     const text=$('screening-notes-text').value,error=$('screening-notes-error');error.hidden=true;
     if(screeningNotesText()!==screeningNotesOpened){error.textContent='The notes changed while this window was open (a pilot analysis was added). Copy your edits, then close and reopen.';error.hidden=false;return;}
