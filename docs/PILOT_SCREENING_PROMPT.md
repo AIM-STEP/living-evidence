@@ -177,3 +177,10 @@ cd tools && python3 -B -m unittest test_typesafe_model.py
 - Decisions are stored as `main.human[id]` with `unclearReview: true`. Unreviewed Unclear records still go to full text.
 - The exclusion audit's R (records kept through other routes) is recomputed when a reviewer excludes an Unclear record. The seed, order and checked records stay the same. Excluding Unclear records lowers R, and the stopping rule must not be anti-conservative.
 - The Excel report can be downloaded at any time. Its Summary starts with Status (complete or in progress) and the Included/Excluded/Unclear counts, plus how many Unclear records were reviewed. Separate Included, Excluded and Unclear sheets list each record with its decision source and reason.
+
+## 2026-12-14 · Exclusion audit hidden in Main screening
+
+- At the user's request, the exclusion audit line, the human review queue and the audit record are no longer shown in Main screening. Only the counts, Resume, Review unclear records and the Excel report are shown.
+- Automatic exclusions (all three models exclude with verified abstract evidence) are now final Exclude without waiting for the audit.
+- Audit decisions already made are kept. A record the audit found eligible stays Include.
+- The Excel Summary records how far the audit got. For example: "Stopped: the audit found an eligible record among the automatic exclusions; the remaining exclusions were not reviewed and stand as Exclude".

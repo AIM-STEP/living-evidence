@@ -3026,13 +3026,15 @@ function ensembleFinal(id,audit=ensembleAudit(),main=ensembleCurrent()?ensembleS
   const human=main.human[id]||main.auditVotes[id];
   if(human)return human.decision==='no'?'no':'yes';
   if(result.route==='include'||result.route==='human')return 'yes';
-  if(result.route==='exclude'&&audit?.conclusion==='passed')return 'no';
+  // Automatic exclusions are final without waiting for the exclusion audit, which is no longer shown
+  // (user decision, 2026-12-14); the report records how far the audit got.
+  if(result.route==='exclude')return 'no';
   return '';
 }
 function ensembleDecisionSource(id){
   const main=ensembleState()?.main;
   return main?.auditVotes[id]?'Statistical audit':main?.human[id]?'Independent human review':
-    ensembleFinal(id)==='no'?'GPT, DeepSeek and JEV agreed to exclude; abstract evidence and audit passed':
+    ensembleFinal(id)==='no'?'GPT, DeepSeek and JEV agreed to exclude with verified abstract evidence':
       ensembleFinal(id)==='yes'?(main?.results[id]?.route==='human'?'Three-model routing: uncertain, sent to full text without title/abstract review':'Three-model routing: include'):'';
 }
 function ensembleExclusion(id){
@@ -3424,7 +3426,8 @@ function ensembleMainDecisions(){
   const main=ensembleState().main,audit=ensembleAudit();
   return source.records.map(r=>{
     const id=r.uid,result=main.results[id]||{},human=main.human[id],auditVote=main.auditVotes[id],d=ensembleFinal(id,audit,main);
-    const by=human?(human.unclearReview?'Human review of an Unclear record':'Human review'):auditVote?'Exclusion audit':result.route==='include'?'Models':result.route==='human'?'Models (uncertain, sent to full text without review)':'Models (exclusion audit passed)';
+    const by=human?(human.unclearReview?'Human review of an Unclear record':'Human review'):auditVote?'Exclusion audit':result.route==='include'?'Models':result.route==='human'?'Models (uncertain, sent to full text without review)':
+      audit?.conclusion==='passed'?'Models (exclusion audit passed)':'Models (all three excluded with verified abstract evidence; exclusion audit not completed)';
     const quotes=(result.evidence||[]).filter(e=>e.quote).map(e=>e.dimension+': "'+e.quote+'"').join(' | ');
     const reason=(human||auditVote)?.reason||(d==='no'?quotes||result.raw?.gpt?.reason||'':result.route==='human'&&!human?result.raw?.gpt?.reason||'':'');
     const unclear=!human&&!auditVote&&result.route==='human'||(human||auditVote)?.decision==='maybe';
@@ -3456,7 +3459,7 @@ function ensembleMainSheets(){
     ['Title/abstract records reviewed by a human',humanDecisions+Object.keys(main.auditVotes).length,'Only automatic exclusions are reviewed (exclusion audit, and all remaining exclusions if the audit finds a missed record).'],
     ['Pilot screening',pilot,''],
     ['Started',main.at||'',''],
-    ...(audit?[['Exclusion audit',{passed:'Recall target met','stopped-on-miss':'Stopped: a missed eligible record was found; remaining exclusions reviewed by a human','manual-review':'All automatic exclusions reviewed by a human',sampling:'Sampling not finished'}[audit.conclusion]||audit.conclusion,
+    ...(audit?[['Exclusion audit',{passed:'Recall target met','stopped-on-miss':'Stopped: the audit found an eligible record among the automatic exclusions; the remaining exclusions were not reviewed and stand as Exclude','manual-review':'Not completed: the required sample exceeds half the exclusions; automatic exclusions stand as Exclude',sampling:'Not completed: automatic exclusions stand as Exclude'}[audit.conclusion]||audit.conclusion,
         'Random audit of automatic exclusions; recall target '+pct(audit.target)+' with 95% confidence.'],
       ['Audit: automatic exclusions (N)',audit.N,''],['Audit: included through other routes (R)',audit.R,''],['Audit: K_min',audit.minimum,'Smallest number of missed eligible records that would put recall below the target.'],
       ['Audit: records checked (n)',audit.n+' of '+audit.required+' required',''],['Audit: eligible records found',audit.misses,''],
@@ -3527,15 +3530,8 @@ function renderEnsembleMain(){
       ' records</p><progress max="'+s.sourceCount+'" value="'+s.aiScreened+'"></progress></div>':
     (passed&&s.aiScreened<s.sourceCount?runButton('main',main?'Resume main screening':'Start main screening',locked):'');
   if(main&&!locked){
-    const next=queue[0]||(audit?.conclusion==='sampling'&&audit.order.find(id=>!main.auditVotes[id]));
-    if(audit)content+='<p class="hint">Exclusion audit · '+audit.N+' candidates · '+audit.R+' included through other routes · '+audit.n+' / '+audit.required+' sampled · '+(
-      audit.misses?'A missed eligible record triggered human review of remaining candidates.':
-      audit.manual?'The required sample exceeds half the candidates. Review all candidates.':
-      audit.conclusion==='passed'?'Recall threshold met.':'Automatic exclusions are pending audit.')+'</p>';
-    if(queue.length)content+='<p class="hint">'+queue.length+' records awaiting human review.</p>';
-    if(next)content+='<h3>'+(queue[0]?'Independent human review':'Random exclusion audit')+'</h3>'+
-      ensembleRecord(next)+'<label>Reason for exclusion <input id="ensemble-human-reason" class="input" maxlength="2000"></label>'+
-      ensembleVote(queue[0]?'human':'audit',next);
+    // The exclusion audit and its review queue are not shown; automatic exclusions stand as Exclude and the
+    // audit's state is kept in the screening report (user decision, 2026-12-14).
     // Paused or waiting for the exclusion audit: the same Excel report is the only other control (user decision, 2026-12-14).
     if(Object.keys(main.results).length)content=ensembleMainCountsHtml(main)+content+'<div class="toolbar">'+
       (ensembleUnclearIds(main).length?ensembleButton('unclear-open','Review unclear records ('+ensembleUnclearPending(main).length.toLocaleString()+')',!!busy):'')+

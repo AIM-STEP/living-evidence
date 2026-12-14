@@ -309,10 +309,12 @@ el('ensemble-size-prevalence').value='100';
   await w.ensembleAction('repeat');
   assert.equal(w.ensembleTestReport(test).replay.n,5,'The stability check reruns 10% of the 50-record test set');
   assert(w.ensembleTestReport(test).passed);
-  assert.equal(w.summary().no,0,'Pending automatic exclusions cannot be exported');
+  assert.equal(w.summary().no,60,'Automatic exclusions are final without waiting for the exclusion audit');
   assert.equal(w.ensembleAudit().conclusion,'sampling');
+  w.renderEnsemble();
+  assert.doesNotMatch(el('ensemble-main').innerHTML,/Exclusion audit|Random exclusion audit|awaiting human review/,'The audit and its queue are not shown');
   el('export-option').value='exclude';
-  assert.equal(w.selectedExportRecords().length,0);
+  assert.equal(w.selectedExportRecords().length,60);
   const beforeAudit=structuredClone(w.ensembleState().main);
   const audit=w.ensembleAudit();
   for(const id of audit.order.slice(0,audit.required)){
