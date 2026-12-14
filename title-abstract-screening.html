@@ -3021,7 +3021,7 @@ function ensembleFinal(id,audit=ensembleAudit(),main=ensembleCurrent()?ensembleS
   if(!result)return '';
   const human=main.human[id]||main.auditVotes[id];
   if(human)return human.decision==='no'?'no':'yes';
-  if(result.route==='include')return 'yes';
+  if(result.route==='include'||result.route==='human')return 'yes';
   if(result.route==='exclude'&&audit?.conclusion==='passed')return 'no';
   return '';
 }
@@ -3029,7 +3029,7 @@ function ensembleDecisionSource(id){
   const main=ensembleState()?.main;
   return main?.auditVotes[id]?'Statistical audit':main?.human[id]?'Independent human review':
     ensembleFinal(id)==='no'?'GPT, DeepSeek and JEV agreed to exclude; abstract evidence and audit passed':
-      ensembleFinal(id)==='yes'?'Three-model routing: include':'';
+      ensembleFinal(id)==='yes'?(main?.results[id]?.route==='human'?'Three-model routing: uncertain, sent to full text without title/abstract review':'Three-model routing: include'):'';
 }
 function ensembleExclusion(id){
   if(ensembleFinal(id)!=='no')return {reason:'',criteria:[],evidence:[],source:''};
@@ -3050,7 +3050,7 @@ function ensembleSummary(){
     if(decision==='no')no++;
     if(result)aiScreened++;
     if(main.human[id]||main.auditVotes[id])humanReviewed++;
-    if(result?.route==='human'||result?.route==='exclude'&&(audit?.manual||audit?.misses)&&!main.auditVotes[id]){
+    if(result?.route==='exclude'&&(audit?.manual||audit?.misses)&&!main.auditVotes[id]){
       humanCheck++;if(main.human[id])humanChecked++;
     }
   }
@@ -3315,8 +3315,10 @@ function showEnsembleMetric(key){
 }
 function ensembleMainQueue(main,audit){
   if(!main)return [];
+  // Records the models route to Human review go straight to full-text screening without title/abstract review
+  // (user decision, 2026-12-14); only automatic exclusions are reviewed by a human, when the audit calls for it.
   return Object.keys(main.results).filter(id=>!main.human[id]&&!main.auditVotes[id]&&
-    (main.results[id].route==='human'||main.results[id].route==='exclude'&&(audit?.manual||audit?.misses)));
+    main.results[id].route==='exclude'&&(audit?.manual||audit?.misses));
 }
 // Once Main screening is complete, its results download as one Excel workbook, laid out like the pilot
 // validation report (user decision, 2026-12-14).
@@ -3328,7 +3330,7 @@ function ensembleMainDecisions(){
   const main=ensembleState().main,audit=ensembleAudit();
   return source.records.map(r=>{
     const id=r.uid,result=main.results[id]||{},human=main.human[id],auditVote=main.auditVotes[id],d=ensembleFinal(id,audit,main);
-    const by=human?'Human review':auditVote?'Exclusion audit':result.route==='include'?'Models':'Models (exclusion audit passed)';
+    const by=human?'Human review':auditVote?'Exclusion audit':result.route==='include'?'Models':result.route==='human'?'Models (uncertain, sent to full text without review)':'Models (exclusion audit passed)';
     const quotes=(result.evidence||[]).filter(e=>e.quote).map(e=>e.dimension+': "'+e.quote+'"').join(' | ');
     const reason=(human||auditVote)?.reason||(d==='no'?quotes||result.raw?.gpt?.reason||'':'');
     return {r,result,human,auditVote,decision:d==='yes'?'Include':d==='no'?'Exclude':'',by,reason};
@@ -3347,10 +3349,10 @@ function ensembleMainSheets(){
     ['Included',included,'Go forward to full-text assessment (human Include or Uncertain count as Include).'],
     ['Excluded',excluded,'Excluded at title/abstract.'],
     ['Routed to Include by the models',routes.include,'Kept without human review.'],
-    ['Routed to Human review',routes.human,'Decided by a human reviewer.'],
+    ['Routed to Uncertain',routes.human,'The models disagreed or were unsure; these records go straight to full-text screening without title/abstract review.'],
     ['Routed to Exclude by the models',routes.exclude,'Excluded automatically, checked by the exclusion audit.'],
     ['Human decisions',humanDecisions,''],
-    ['Workload saved vs double screening',pct(rows.length?1-routes.human/(2*rows.length):null),'1 - records sent to human review / (2 x records).'],
+    ['Title/abstract records reviewed by a human',humanDecisions+Object.keys(main.auditVotes).length,'Only automatic exclusions are reviewed (exclusion audit, and all remaining exclusions if the audit finds a missed record).'],
     ['Pilot screening',pilot,''],
     ['Started',main.at||'',''],
     ...(audit?[['Exclusion audit',{passed:'Recall target met','stopped-on-miss':'Stopped: a missed eligible record was found; remaining exclusions reviewed by a human','manual-review':'All automatic exclusions reviewed by a human',sampling:'Sampling not finished'}[audit.conclusion]||audit.conclusion,
@@ -3798,7 +3800,8 @@ function ensembleInitializeAudit(main){
   if(main.audit||Object.keys(main.results).length!==source.records.length||ensembleMainQueue(main,null).length)return;
   const ids=source.records.map(r=>r.uid);
   const no=ids.filter(id=>main.results[id].route==='exclude');
-  const R=ids.filter(id=>main.results[id].route==='include'||main.human[id]&&main.human[id].decision!=='no').length;
+  // R: records kept through other routes (Include, and Uncertain records sent to full text).
+  const R=ids.filter(id=>main.results[id].route!=='exclude'&&main.human[id]?.decision!=='no').length;
   main.audit={...ensembleMethod.recallAudit(no.length,R),seed:main.seed,order:ensembleMethod.shuffle(no,main.seed)};
 }
 async function ensembleRun(kind){

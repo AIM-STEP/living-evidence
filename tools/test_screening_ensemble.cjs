@@ -684,5 +684,20 @@ el('ensemble-size-prevalence').value='100';
     assert.equal(savedPrompt,protocol.prompt+'\nUnreported design is Uncertain.','The rules are saved into the prompt before the next round');
     assert(w.synthesis().promptDraft.applied);assert.equal(w.ensembleState().archives.length,2,'The next round is drawn');
   }
+  // Main screening: records routed to Human review go straight to full text; no title/abstract review queue.
+  {
+    w.setup(records.slice(0,10),protocol,async (_base,request)=>{
+      if(request.action==='screening-ensemble-config')return {version:method.version,models};
+      return Number(request.record.title.split(' ').at(-1))<5?readings('maybe','maybe','maybe'):readings('yes','yes','yes');
+    });
+    w.renderEnsemble();await w.ensembleAction('skip-pilot');await w.ensembleAction('main');w.renderEnsemble();
+    const results=w.ensembleState().main.results;
+    assert.equal(Object.values(results).filter(r=>r.route==='human').length,5,'Five records are routed to Human review');
+    assert.equal(el('main-summary').textContent,'10 / 10 assessed · 10 included · 0 excluded · 0 pending','They are included without review');
+    assert.doesNotMatch(el('ensemble-main').innerHTML,/Independent human review/,'No human review queue');
+    assert.match(el('ensemble-main').innerHTML,/Download screening report/,'Main screening is complete');
+    const decided=w.ensembleMainSheets()[1].rows.slice(1).filter(row=>/sent to full text/.test(row[5]));
+    assert.equal(decided.length,5,'The report says these went to full text without review');
+  }
   console.log('PASS sample calculator, three-model routing, quotes, exact thresholds, offline test-set draw, export and gold-standard import, round history for existing projects, sensitivity gate, optional repeats, and Main audit failover/export');
 })().catch(error=>{console.error(error);process.exitCode=1;});
