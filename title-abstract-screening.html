@@ -3155,7 +3155,7 @@ function renderEnsembleRoundHistory(){
     let line='Round '+(i+1)+' · '+t.ids.length.toLocaleString()+' records';
     if(ensemblePilotAssessed(t)&&ensembleReferenceComplete(t)){
       const r=ensembleMethod.report(t,recordById),rule=ensemblePassRule(r,t.eligibleTarget);
-      line+=' · '+(rule.passed?'Passed':rule.basis==='insufficient'?'Not yet assessable':'Not passed')+' · sensitivity '+ensemblePercent(r.sensitivity)+' · lower bound '+ensemblePercent(r.lower)+' · missed '+r.missed.length+' / '+r.eligible;
+      line+=' · '+(rule.passed?'Passed':rule.basis==='insufficient'?'Not yet assessable':'Not passed')+' · sensitivity '+ensemblePercent(r.sensitivity)+' · lower bound '+ensemblePercent(r.lower)+' · missed '+r.missed.length+' / '+r.eligible+(r.eligible?' ('+ensemblePercent(r.missed.length/r.eligible)+')':'');
     }else line+=' · incomplete';
     return '<li>'+esc(line)+'</li>';
   }).filter(Boolean);
@@ -3172,7 +3172,7 @@ function ensembleMetrics(test,report,pooled=true){
       target:few?'Target ≥ 95% while eligible records < '+test.eligibleTarget+met(report.sensitivity>=.95):tooFew?needs:''},
     {key:'lower',value:pct(report.lower),label:'One-sided 95% lower bound',
       target:lowerBasis?'Target ≥ 95%'+met(report.lower>=.95):'Not used: '+report.eligible+' of '+test.eligibleTarget+' eligible records'},
-    {key:'missed',value:report.missed.length+' / '+report.eligible,label:'Eligible records missed'},
+    {key:'missed',value:report.missed.length+' / '+report.eligible+(report.eligible?' ('+pct(report.missed.length/report.eligible)+')':''),label:'Eligible records missed'},
     {key:'specificity',value:pct(report.specificity),label:'Specificity (ineligible records excluded)'},
     {key:'workload',value:pct(report.workloadSaved),label:'Workload saved vs double screening'},
     {key:'mcc',value:mcc(report.mcc),label:'Matthews correlation coefficient (MCC)'},
@@ -3763,7 +3763,7 @@ function ensembleReportSheets(test,report){
     ['Sensitivity',pct(report.sensitivity),'Share of eligible records the models did not exclude.'],
     ['Sensitivity 95% CI',range(report.ci),'Exact two-sided 95% confidence interval.'],
     ['One-sided 95% lower bound',pct(report.lower),'Pass threshold: at least 95%.'],
-    ['Eligible records missed',fn,'Eligible records that all three models excluded automatically.'],
+    ['Eligible records missed',fn+(report.eligible?' ('+pct(fn/report.eligible)+')':''),'Eligible records that all three models excluded automatically, and their share of all eligible records.'],
     ['Specificity',pct(report.specificity),'Share of ineligible records excluded automatically.'],
     ['Accuracy',pct(report.accuracy),''],
     ['MCC',report.mcc==null?'':Number(report.mcc.toFixed(4)),'Matthews correlation coefficient, from -1 to 1.'],
