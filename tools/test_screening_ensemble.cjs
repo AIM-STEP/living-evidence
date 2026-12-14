@@ -88,11 +88,12 @@ vm.runInNewContext(code.replace(/\ninit\(\);/, `
     this.startRefresh=()=>{busy='source-refresh';refreshPromise=Promise.resolve().then(()=>{busy='';refreshPromise=null;});};
     this.setBusy=value=>{busy=value;};
     this.synthesis=()=>workspace.screeningSynthesis;
+    this.ensembleUnclearCursor=()=>ensembleUnclearCursor;
     this.setNotes=text=>{workspace.screeningNotes={text,updatedAt:new Date().toISOString()};};
     this.stubPrompt=saveFn=>{let text=protocol.prompt,n=1;currentScreeningPrompt=()=>({current:true,text,hash:'h'+n});
       ensembleProtocol=()=>({...protocol,prompt:text,promptHash:'h'+n});
       toast=()=>{};screeningPromptContext=()=>({signatures:{}});saveScreeningPrompt=async draft=>{saveFn(draft);text=draft.text;n++;};};
-  },registerEnsemble,ensembleRequestedSize,ensembleReportSheets,showEnsembleMetric,ensembleMetrics,screeningNotesText,renderPilotDocumentLock,ensembleLegacyNotesText,ensembleState,ensembleTestSetFile,ensembleReferenceEntries,ensembleAction,ensembleAudit,ensembleTestReport,ensembleCurrent,importEnsembleReference,ensemblePassConditions,ensembleMainSheets,ensembleAiResultSheets,ensembleRoundHasErrors,
+  },registerEnsemble,ensembleRequestedSize,ensembleReportSheets,showEnsembleMetric,ensembleMetrics,screeningNotesText,renderPilotDocumentLock,ensembleLegacyNotesText,ensembleState,ensembleTestSetFile,ensembleReferenceEntries,ensembleAction,ensembleAudit,ensembleTestReport,ensembleCurrent,importEnsembleReference,ensemblePassConditions,ensembleMainSheets,ensembleAiResultSheets,ensembleRoundHasErrors,ensembleUnclearIds,ensembleNotExcludedReasons,
     restoreLegacyResults(id){
       screeningStagesReady=()=>true;
       workspace.pilot.rounds=[{ids:[id]}];
@@ -772,6 +773,24 @@ el('ensemble-size-prevalence').value='100';
     assert.doesNotMatch(el('unclear-review-body').innerHTML,/<h3>中文：/,'Show original returns to English');
     assert(translateRequests.length>=before,'No repeat translation of cached records');
     await w.ensembleAction('unclear-close');assert(!dialog.open);
+    // A record left Uncertain by an earlier audit counts as Unclear and can be decided in the same dialog.
+    const auditedId=Object.keys(legacy.results).find(id=>legacy.results[id].route==='include');
+    legacy.auditVotes={...legacy.auditVotes,[auditedId]:{decision:'maybe',reason:'',at:'x'}};w.renderEnsemble();
+    const unclearCount=()=>Number(el('main-summary').textContent.match(/(\d+) unclear/)[1]);
+    const beforeCount=unclearCount();
+    assert(w.ensembleUnclearIds(legacy).includes(auditedId),'An audit-Uncertain record is in the review list');
+    await w.ensembleAction('unclear-open');
+    for(let i=0;i<10&&w.ensembleUnclearCursor()!==auditedId;i++)await w.ensembleAction('unclear-next',w.ensembleUnclearCursor());
+    assert.match(el('unclear-review-body').innerHTML,/An earlier exclusion audit marked this record Uncertain/);
+    await w.ensembleAction('unclear-no',auditedId);
+    assert.equal(unclearCount(),beforeCount-1,'Deciding it removes it from Unclear');
+    // All three models voted Exclude but the record is Unclear: the unmet automatic-exclusion conditions are shown.
+    const blocked={...legacy.results[unclearIds[3]],votes:{gpt:'no',deepseek:'no',jev:'no'},confidence:'medium',badQuote:false,invalid:[],
+      raw:{...legacy.results[unclearIds[3]].raw,jev:{...legacy.results[unclearIds[3]].raw.jev,independent:'maybe',checks:{gpt:'supported',deepseek:'unclear'}}}};
+    const why=w.ensembleNotExcludedReasons(blocked).join(' | ');
+    assert.match(why,/JEV's independent decision was Uncertain/);assert.match(why,/No verbatim sentence/);assert.match(why,/could not confirm DeepSeek/);
+    assert.equal(w.ensembleNotExcludedReasons(legacy.results[unclearIds[3]]).length,0,'No note when the models did not all vote Exclude');
+    await w.ensembleAction('unclear-close');
   }
   console.log('PASS sample calculator, three-model routing, quotes, exact thresholds, offline test-set draw, export and gold-standard import, round history for existing projects, sensitivity gate, optional repeats, and Main audit failover/export');
 })().catch(error=>{console.error(error);process.exitCode=1;});
