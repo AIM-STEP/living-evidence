@@ -24,6 +24,16 @@ function setup(){
   await c.clearScreeningSection('pilot');
   assert.equal(c.workspace.ensemble.test,null);assert.equal(c.workspace.ensemble.archives.length,0);
   for(const key of Object.keys(kept))assert.deepEqual(c.workspace[key],kept[key],key+' is kept');
+  // Rule (user, 2026-12-14): the four Pilot screening documents are cleared only by Clear inside their own dialogs.
+  // No section Clear may touch them; Eligibility criteria come from source.criteria, which is kept too.
+  for(const kind of ['source','full','pilot']){
+    const d=setup();Object.assign(d,{AimstepScreeningEnsemble:{},ensembleActive:()=>kind==='full',ensembleSaving:false,ensembleSized:true,ensembleStatus:{pilot:''},syncEnsembleSizeMode(){},ensemblePilotNotice(){}});
+    Object.assign(d.workspace,structuredClone(kept),{ensemble:{test:{ids:['a'],gold:{a:'yes'}},archives:[],main:{results:{}}}});
+    const criteria=structuredClone(d.source.criteria);
+    await d.clearScreeningSection(kind);
+    for(const key of Object.keys(kept))assert.deepEqual(d.workspace[key],kept[key],key+' survives Clear '+kind);
+    assert.deepEqual(d.source.criteria,criteria,'Eligibility criteria survive Clear '+kind);
+  }
   assert.equal(c.$('ensemble-size-custom').value,'');assert.equal(c.$('ensemble-size-mode-calculated').checked,true);assert.equal(c.$('ensemble-size-result').textContent,'');assert(c.synced);
   c=setup();let stored;c.putProject=async(db,row)=>stored=row;await c.clearScreeningSection('source');assert.equal(stored.runs.length,0);assert.equal(c.workspace.importedRuns.length,0);assert.equal(c.workspace.imports.length,0);assert.equal(c.source.records.length,0);assert.equal(c.workspace.pilot.rounds.length,0);assert(c.source.criteria);
   c=setup();let writes=[];c.putProject=async(db,row)=>writes.push(row);c.save=async()=>{throw Error('synthetic storage failure')};await c.clearScreeningSection('source');assert.equal(c.source.records.length,1);assert.equal(c.workspace.imports.length,1);assert.equal(writes.at(-1).runs.length,1);assert.equal(c.busy,'');
