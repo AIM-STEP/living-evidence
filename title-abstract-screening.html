@@ -316,6 +316,7 @@ th{background:#f4f4f4}
     <span id="ensemble-size-drawn" hidden></span>
     <button class="btn small" type="button" id="ensemble-test-download" hidden aria-haspopup="menu" aria-expanded="false" aria-controls="ensemble-test-download-menu">Download test set<span aria-hidden="true"> ▾</span></button>
     <div id="ensemble-test-download-menu" class="source-export-menu" role="menu" aria-labelledby="ensemble-test-download" hidden><button type="button" role="menuitem" data-test-export="csv">CSV (Excel, Google Sheets, ASReview)</button><button type="button" role="menuitem" data-test-export="ris">RIS (EndNote, Zotero, Mendeley, Covidence, EPPI-Reviewer, DistillerSR)</button><button type="button" role="menuitem" data-test-export="rayyan">Rayyan (CSV)</button><button type="button" role="menuitem" data-test-export="bib">BibTeX (JabRef, Zotero)</button></div>
+    <button class="btn small" type="button" id="ensemble-ai-results" data-ensemble="ai-results" hidden>Download AI screening results (Excel)</button>
     <button class="btn small" type="button" id="ensemble-reference-import" hidden title="Excel, CSV, TSV, RIS, BibTeX, EndNote (XML or .enw) or JSON exported from Rayyan, Covidence, ASReview, DistillerSR, EPPI-Reviewer, EndNote, Zotero or this test set">Upload human screening results</button>
     <input id="ensemble-reference-file" type="file" accept=".csv,.tsv,.txt,.xlsx,.xls,.ris,.bib,.enw,.xml,.json,text/csv,text/tab-separated-values,text/plain,application/x-research-info-systems,application/x-bibtex,application/xml,text/xml,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" hidden>
   </div>
@@ -3134,7 +3135,7 @@ function renderEnsemblePilotResults(test){
   if(!report){
     const gold=test.ids.filter(id=>test.gold[id]).length;
     panel.innerHTML='<p class="hint">Pilot screening complete · '+total.toLocaleString()+' records. Waiting for the human screening results (gold standard) · '+
-      gold.toLocaleString()+' / '+total.toLocaleString()+' uploaded.</p><div class="toolbar">'+ensembleButton('ai-results','Download AI screening results (Excel)',!!busy)+'</div>';
+      gold.toLocaleString()+' / '+total.toLocaleString()+' uploaded.</p>';
     return;
   }
   // The Test result is the combined result of every completed round, shown above Earlier rounds (user decisions, 2026-12-14).
@@ -3172,7 +3173,7 @@ function renderEnsemblePilotResults(test){
 
     (incomplete?ensembleButton('append','Randomly draw more records',!!busy):'')+
     (test.approved&&!ensembleState()?.main?ensembleButton('unapprove-pilot','Undo approval',!!busy):'')+
-    ensembleButton('report','Download validation report (Excel)',!!busy)+ensembleButton('ai-results','Download AI screening results (Excel)',!!busy)+
+    ensembleButton('report','Download validation report (Excel)',!!busy)+
     (report.replay.n<report.replay.planned?ensembleButton('repeat',report.replay.n?'Resume stability check':'Run stability check (10%)',!!busy):'')+'</div>';
   if(!report.passed&&!test.approved)content+=ensembleCriteriaSuggestionsHtml()+ensembleNextRoundHtml(test);
   panel.innerHTML=content;
@@ -3465,6 +3466,8 @@ function renderEnsemble(){
   const uploaded=ensembleReferenceComplete(test),upload=$('ensemble-reference-import');
   // Human results are uploaded once the models have screened the whole test set.
   upload.hidden=!shown||!test||!ensemblePilotAssessed(test);
+  // The AI's decisions download from beside Download test set once the models have screened it.
+  $('ensemble-ai-results').hidden=upload.hidden;$('ensemble-ai-results').disabled=!!busy;
   upload.disabled=!test||!!busy||uploaded;
   if(missing)upload.title=missing;
   else upload.title='Excel, CSV, TSV, RIS, BibTeX, EndNote (XML or .enw) or JSON exported from Rayyan, Covidence, ASReview, DistillerSR, EPPI-Reviewer, EndNote, Zotero or this test set';
