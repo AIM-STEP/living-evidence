@@ -243,7 +243,7 @@ el('ensemble-size-prevalence').value='100';
   assert.match(el("ensemble-overall").innerHTML,/Target: 95% upper bound ≤ 5% · met/);assert.match(el("ensemble-overall").innerHTML,/No preset target · higher is better \(max 1\)/);
   assert.match(el("ensemble-overall").innerHTML,/Specificity \(ineligible records excluded\)/);assert(el("ensemble-overall").innerHTML.includes('Workload saved vs double screening'),'Workload saved is shown with the evidence loss rate');assert(!/<span>Accuracy<\/span>/.test(el("ensemble-overall").innerHTML),'Accuracy is reference only and stays in the report');
   assert.equal((el("ensemble-overall").innerHTML.match(/data-ensemble-metric=/g)||[]).length,8,'Eight result tiles, each opening how it is calculated');
-  assert.equal(JSON.stringify([...el("ensemble-overall").innerHTML.matchAll(/data-ensemble-metric="(\w+)" class="key-metric"/g)].map(m=>m[1])),JSON.stringify(['lower','fnr','weighted']),'The lower bound, false negative rate and weighted MCC are highlighted');
+  assert.equal(JSON.stringify([...el("ensemble-overall").innerHTML.matchAll(/data-ensemble-metric="(\w+)" class="key-metric"/g)].map(m=>m[1])),JSON.stringify(['sensitivity','lower']),'Only sensitivity and the lower bound are highlighted');
   el('ensemble-metric-dialog').showModal=function(){this.open=true;};
   for(const key of ['sensitivity','lower','missed','specificity','workload','mcc','fnr','weighted']){
     w.showEnsembleMetric(key);
