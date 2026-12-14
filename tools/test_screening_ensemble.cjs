@@ -542,7 +542,12 @@ el('ensemble-size-prevalence').value='100';
     const notesChanged=mk('c',150,50,1,'Different notes');st.test=notesChanged;
     assert.equal(w.ensembleTestReport(notesChanged).pooled?.rounds,2,'Rounds that differ only in Screening notes are pooled');
     const promptChanged=mk('d',150,50,1);promptChanged.protocol={...promptChanged.protocol,prompt:'Revised prompt'};st.test=promptChanged;
-    assert.equal(w.ensembleTestReport(promptChanged).pooled,undefined,'Rounds with a different prompt are not pooled');
+    const changedReport=w.ensembleTestReport(promptChanged);
+    assert.equal(changedReport.pooled,undefined,'Rounds with a different prompt are not pooled');
+    assert.equal(changedReport.pooledAll.rounds,2,'All rounds are pooled for reference');assert(!changedReport.passed,'The reference pool never decides a pass');
+    assert.equal(w.ensembleMetrics(promptChanged,changedReport).find(m=>m.key==='sensitivity').pooledAll,'99.33%');
+    st.test=promptChanged;w.renderEnsemble();
+    assert.equal(r.pooledAll,undefined,'No reference column when every round has the same prompt');
   }
   // A round with too few eligible records to judge is still analysed when it missed an eligible record.
   {
