@@ -553,7 +553,11 @@ function cleanRecord(r,uid){
     provenance:Array.isArray(r.provenance)?r.provenance.slice():[],...Object.fromEntries(['trialRegistration','registrationNumber','registryIds','studySites','interventions','recruitmentStart','recruitmentEnd'].filter(k=>r[k]!=null).map(k=>[k,structuredClone(r[k])]))};
 }
 // The first-column ID from the imported search file, when the record came from one.
-function importFileId(r){const p=(r?.provenance||[]).find(x=>x?.originalId);return p?{label:p.originalIdLabel||'',value:p.originalId}:null}
+// A record merged from duplicate entries keeps each entry's ID, in import order.
+function importFileId(r){
+  const found=(r?.provenance||[]).filter(x=>x?.originalId);
+  return found.length?{label:found[0].originalIdLabel||'',value:[...new Set(found.map(x=>x.originalId))].join('; ')}:null;
+}
 function recordKeys(r){
   const doi=r.doi.toLowerCase().replace(/^https?:\/\/(?:dx\.)?doi\.org\//,'').replace(/^doi:\s*/,'').trim();
   const pmid=r.pmid.trim();
@@ -3922,21 +3926,22 @@ function ensembleReportSheets(test,report){
     })];
   const outcome=(actual,route)=>actual?(route==='exclude'?'Missed eligible record':'Eligible, kept'):(route==='exclude'?'Ineligible, excluded':'Ineligible, kept for review');
   const evidence=result=>(result.evidence||[]).map(item=>item.dimension+': '+item.type+(item.quote?' ("'+item.quote+'")'+(item.verified?'':' [quote not found]'):'')).join('\n');
-  const importLabels=[...new Set(rounds.flatMap(({test:t})=>t.ids.map(id=>importFileId(recordById.get(id))?.label).filter(Boolean)))];
-  const humanLabels=[...new Set(rounds.map(({test:t})=>t.referenceOriginal?.label).filter(Boolean))];
-  const named=(base,labels)=>base+(labels.length===1?' ('+labels[0]+')':'');
-  const head=['Round','No.',named('Import file ID',importLabels),named('Human results file ID',humanLabels),'Record ID','Title','Year','DOI','Human decision (gold standard)','Reviewer 1','Reviewer 2','GPT','GPT reason','DeepSeek','DeepSeek reason',
+  // Record ID is the ID from the first column of the uploaded file for that same record: the imported search file
+  // (attached to the record itself on import), else the human screening results file (matched to the record),
+  // else the AIM-STEP record ID. Title, year and DOI on the row come from the same record (user decision, 2026-12-14).
+  const fileId=(t,id)=>importFileId(recordById.get(id))?.value||t.referenceOriginal?.ids?.[id]||id;
+  const head=['Record ID','Title','Year','DOI','Human decision (gold standard)','Reviewer 1','Reviewer 2','GPT','GPT reason','DeepSeek','DeepSeek reason',
     'JEV','JEV independent','JEV check of GPT','JEV check of DeepSeek','JEV evidence from the abstract','Evidence confidence','AI route','Result','Stability check route'];
-  const rows=rounds.flatMap(({test:t,round})=>t.ids.map((id,i)=>{
+  const rows=rounds.flatMap(({test:t})=>t.ids.map(id=>{
     const r=recordById.get(id)||{},result=t.results[id]||{},raw=result.raw||{},actual=t.gold[id]!=='no',replay=t.replay?.[id];
-    return [round,i+1,importFileId(r)?.value||'',t.referenceOriginal?.ids?.[id]||'',id,r.title||'',r.year||'',r.doi||'',label(t.gold[id]),label(t.votes?.a?.[id]),label(t.votes?.b?.[id]),
+    return [fileId(t,id),r.title||'',r.year||'',r.doi||'',label(t.gold[id]),label(t.votes?.a?.[id]),label(t.votes?.b?.[id]),
       label(result.votes?.gpt),raw.gpt?.reason||'',label(result.votes?.deepseek),raw.deepseek?.reason||'',
       label(result.votes?.jev),label(raw.jev?.independent),raw.jev?.checks?.gpt||'',raw.jev?.checks?.deepseek||'',evidence(result),result.confidence||'',
       label(result.route),t.gold[id]&&result.route?outcome(actual,result.route):'',replay?label(replay.route):''];
   }));
-  const missed=[['Round','No.',head[2],head[3],'Record ID','Title','Human decision','GPT','DeepSeek','JEV','GPT reason','DeepSeek reason','JEV evidence from the abstract'],
-    ...rows.filter(row=>row[22]==='Missed eligible record').map(row=>[row[0],row[1],row[2],row[3],row[4],row[5],row[8],row[11],row[13],row[15],row[12],row[14],row[19]])];
-  if(missed.length===1)missed.push(['','','','','','No eligible record was missed.']);
+  const missed=[['Record ID','Title','Year','DOI','Human decision','GPT','DeepSeek','JEV','GPT reason','DeepSeek reason','JEV evidence from the abstract'],
+    ...rows.filter(row=>row[18]==='Missed eligible record').map(row=>[row[0],row[1],row[2],row[3],row[4],row[7],row[9],row[11],row[8],row[10],row[15]])];
+  if(missed.length===1)missed.push(['','No eligible record was missed.']);
   const versions=role=>[...new Set(rounds.map(({test:t})=>t.models?.[role]).filter(Boolean))].join(', ');
   const models=[['Model','Version','Sensitivity','Specificity','MCC','Eligible kept','Eligible excluded','Ineligible kept','Ineligible excluded','Invalid replies',
     'Human Include → model Include / Exclude / Uncertain','Human Exclude → model Include / Exclude / Uncertain','Human Uncertain → model Include / Exclude / Uncertain'],

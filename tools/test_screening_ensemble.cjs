@@ -259,9 +259,14 @@ el('ensemble-size-prevalence').value='100';
   assert.equal(sheets[0].rows[1][1],'Passed');
   assert.equal(sheets[1].rows.length,2,'One row per round');
   assert.equal(sheets[2].rows.length,51,'One row per test record');
-  assert.equal(sheets[2].rows[1][0],1);assert.equal(sheets[2].rows[1][8],'Include');assert.equal(sheets[2].rows[1][22],'Eligible, kept');
-  assert.match(sheets[2].rows[0][3],/^Human results file ID/);assert.notEqual(sheets[2].rows[1][3],'','The first-column ID of the uploaded human results is kept');
-  assert.equal(sheets[3].rows[1][5],'No eligible record was missed.');
+  assert.equal(JSON.stringify(sheets[2].rows[0].slice(0,4)),JSON.stringify(['Record ID','Title','Year','DOI']),'Record ID is the first column');
+  assert.equal(sheets[2].rows[1][4],'Include');assert.equal(sheets[2].rows[1][18],'Eligible, kept');
+  // Each row's Record ID is the uploaded file's first-column ID for that same record.
+  for(const [i,id] of test.ids.entries()){
+    const row=sheets[2].rows[i+1],own=test.referenceOriginal?.ids?.[id]||id;
+    assert.equal(row[0],own,'Record ID belongs to the record on its row');assert.equal(row[1],records.find(r=>r.uid===id).title,'Title of the same record');
+  }
+  assert.equal(sheets[3].rows[1][1],'No eligible record was missed.');
   assert.equal(sheets[4].rows.length,4,'One row per model');
   const xlsx=require('../app/extraction-results.js').workbook(sheets);
   assert.equal(String.fromCharCode(xlsx[0],xlsx[1]),'PK','A valid Excel (zip) file');
@@ -656,7 +661,7 @@ el('ensemble-size-prevalence').value='100';
     const multi=w.ensembleReportSheets(second,w.ensembleTestReport(second)),sheet=name=>multi.find(x=>x.name===name).rows;
     assert.equal(sheet('Rounds').length,3,'One row per round');
     assert.equal(sheet('Records').length,1+first.ids.length+second.ids.length,'Every record of every round');
-    assert.equal(JSON.stringify([...new Set(sheet('Records').slice(1).map(row=>row[0]))]),'[1,2]','Records are labelled by round');
+    assert.equal(sheet('Records')[0][0],'Record ID','No round or numbering columns before Record ID');
     assert.equal(sheet('Registration')[0].length,3,'One settings column per round');
     assert.equal(sheet('Summary')[2][1],2,'The summary counts both rounds');
     assert(sheet('Notes').some(row=>row[0]===1)&&sheet('Notes').some(row=>row[1]==='Synthesis across rounds'),'Notes hold each round and the synthesis');
