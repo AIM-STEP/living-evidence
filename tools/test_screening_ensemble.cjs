@@ -91,7 +91,7 @@ vm.runInNewContext(code.replace(/\ninit\(\);/, `
     this.stubPrompt=saveFn=>{let text=protocol.prompt,n=1;currentScreeningPrompt=()=>({current:true,text,hash:'h'+n});
       ensembleProtocol=()=>({...protocol,prompt:text,promptHash:'h'+n});
       toast=()=>{};screeningPromptContext=()=>({signatures:{}});saveScreeningPrompt=async draft=>{saveFn(draft);text=draft.text;n++;};};
-  },registerEnsemble,ensembleRequestedSize,ensembleReportSheets,showEnsembleMetric,ensembleMetrics,screeningNotesText,renderPilotDocumentLock,ensembleLegacyNotesText,ensembleState,ensembleTestSetFile,ensembleReferenceEntries,ensembleAction,ensembleAudit,ensembleTestReport,ensembleCurrent,importEnsembleReference,ensemblePassConditions,
+  },registerEnsemble,ensembleRequestedSize,ensembleReportSheets,showEnsembleMetric,ensembleMetrics,screeningNotesText,renderPilotDocumentLock,ensembleLegacyNotesText,ensembleState,ensembleTestSetFile,ensembleReferenceEntries,ensembleAction,ensembleAudit,ensembleTestReport,ensembleCurrent,importEnsembleReference,ensemblePassConditions,ensembleMainSheets,
     restoreLegacyResults(id){
       screeningStagesReady=()=>true;
       workspace.pilot.rounds=[{ids:[id]}];
@@ -618,8 +618,12 @@ el('ensemble-size-prevalence').value='100';
     assert(!/Pilot screening was skipped/.test(mainProgress+el('ensemble-main').innerHTML),'The skip note is kept for the report, not shown');
     w.renderEnsemble();
     assert.equal(el('main-summary').textContent,'20 / 20 assessed · 20 included · 0 excluded · 0 pending','The counts sit beside the Main screening title');
-    assert.match(el('ensemble-main').innerHTML,/Download screening results/,'A finished Main screening offers its results for download');
-    assert.equal((el('ensemble-main').innerHTML.match(/data-main-export=/g)||[]).length,5,'CSV, RIS, Rayyan, BibTeX and the JSON report');
+    assert.match(el('ensemble-main').innerHTML,/data-ensemble="main-excel"[^>]*>Download screening report \(Excel\)/,'A finished Main screening offers one Excel report');
+    assert.equal((el('ensemble-main').innerHTML.match(/<button/g)||[]).length,1,'Nothing else is shown');
+    const mainSheets=w.ensembleMainSheets();
+    assert.equal(JSON.stringify(mainSheets.map(x=>x.name)),JSON.stringify(['Summary','Records','Exclusion audit','Models','Registration']));
+    assert.equal(mainSheets[1].rows.length,21,'One row per record');assert.equal(mainSheets[1].rows[0][0],'Record ID');assert.equal(mainSheets[1].rows[1][4],'Include');
+    assert.match(mainSheets[0].rows.find(r=>r[0]==='Pilot screening')[1],/^Skipped/,'The skipped pilot is recorded in the report');
     assert(!/data-ensemble="show-yes"|Main screening opens once/.test(el('ensemble-main').innerHTML),'The earlier lists and hints are replaced');
     assert(w.ensembleState().test.protocol&&w.ensembleState().test.models,'The skipped registration records the prompt and models used');
     w.renderEnsemble();assert.doesNotMatch(el('ensemble-skip-status').innerHTML,/Undo skip/,'No undo after Main screening starts');

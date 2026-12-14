@@ -3318,60 +3318,66 @@ function ensembleMainQueue(main,audit){
   return Object.keys(main.results).filter(id=>!main.human[id]&&!main.auditVotes[id]&&
     (main.results[id].route==='human'||main.results[id].route==='exclude'&&(audit?.manual||audit?.misses)));
 }
-// Main screening results for download, in the formats offered for the pilot test set.
-const ENSEMBLE_MAIN_FORMATS=[['csv','CSV (Excel, Google Sheets, ASReview)'],['ris','RIS (EndNote, Zotero, Mendeley, Covidence, EPPI-Reviewer, DistillerSR)'],
-  ['rayyan','Rayyan (CSV)'],['bib','BibTeX (JabRef, Zotero)'],['report','Screening report (JSON)']];
+// Once Main screening is complete, its results download as one Excel workbook, laid out like the pilot
+// validation report (user decision, 2026-12-14).
 function ensembleMainDownloadHtml(){
-  return '<div class="toolbar"><button class="btn small" type="button" id="main-download" aria-haspopup="menu" aria-expanded="false" aria-controls="main-download-menu">Download screening results<span aria-hidden="true"> ▾</span></button>'+
-    '<div id="main-download-menu" class="source-export-menu" role="menu" aria-labelledby="main-download" hidden>'+
-    ENSEMBLE_MAIN_FORMATS.map(([format,name])=>'<button type="button" role="menuitem" data-main-export="'+format+'">'+name+'</button>').join('')+'</div></div>';
-}
-function setMainDownloadOpen(open){
-  const button=$('main-download'),menu=$('main-download-menu');
-  if(!button||!menu)return;
-  menu.hidden=!open;button.setAttribute('aria-expanded',String(!!open));
-  if(!open)return;
-  const rect=button.getBoundingClientRect(),width=menu.offsetWidth,height=menu.offsetHeight;
-  menu.style.left=Math.max(12,Math.min(rect.left,window.innerWidth-width-12))+'px';
-  menu.style.top=(rect.bottom+height+4<=window.innerHeight?rect.bottom+4:Math.max(12,rect.top-height-4))+'px';
-  menu.querySelector('[data-main-export]')?.focus();
+  return '<div class="toolbar">'+ensembleButton('main-excel','Download screening report (Excel)',!!busy)+'</div>';
 }
 // One row per record with its final decision, who made it and why.
 function ensembleMainDecisions(){
-  const main=ensembleState().main,audit=ensembleAudit(),number=uid=>workspace?.sourceNumbers?.byUid?.['uid:'+uid]??'';
+  const main=ensembleState().main,audit=ensembleAudit();
   return source.records.map(r=>{
     const id=r.uid,result=main.results[id]||{},human=main.human[id],auditVote=main.auditVotes[id],d=ensembleFinal(id,audit,main);
     const by=human?'Human review':auditVote?'Exclusion audit':result.route==='include'?'Models':'Models (exclusion audit passed)';
     const quotes=(result.evidence||[]).filter(e=>e.quote).map(e=>e.dimension+': "'+e.quote+'"').join(' | ');
     const reason=(human||auditVote)?.reason||(d==='no'?quotes||result.raw?.gpt?.reason||'':'');
-    return {r,number:number(id),importId:importFileId(r)?.value||'',decision:d==='yes'?'Include':d==='no'?'Exclude':'',by,reason};
+    return {r,result,human,auditVote,decision:d==='yes'?'Include':d==='no'?'Exclude':'',by,reason};
   });
 }
-function ensembleMainExport(format){
-  if(format==='report')return ensembleAction('main-report');
-  const rows=ensembleMainDecisions(),name='title-abstract-main-screening-'+stamp();
-  const authors=r=>Array.isArray(r.authors)?r.authors:String(r.authors||'').split(/;\s*/).filter(Boolean);
-  const cell=value=>/^[\s\uFEFF]*[=+@-]/.test(value||'')?"'"+value:value;
-  const note=x=>'AIM-STEP title/abstract decision: '+x.decision+' ('+x.by+')'+(x.reason?' · '+x.reason:'');
-  if(format==='ris'){
-    const text=rows.map(x=>{const r=x.r,[sp,ep]=splitPages(r.pages);
-      return [['TY','JOUR'],['TI',r.title],...authors(r).map(a=>['AU',a]),['PY',r.year],['T2',r.journal],['VL',r.volume],['IS',r.issue],['SP',sp],['EP',ep],['DO',r.doi],['AN',r.pmid],['UR',r.url],['AB',r.abstract],
-        ['LB',x.decision],['N1',note(x)],['ID',r.uid]].filter(([,v])=>String(v||'').trim()).map(([t,v])=>t+'  - '+risSafe(v)).join('\r\n')+'\r\nER  - ';}).join('\r\n\r\n')+'\r\n';
-    download(name+'.ris','application/x-research-info-systems;charset=utf-8',text);
-  }else if(format==='bib'){
-    const tex=v=>String(v??'').replace(/\s+/g,' ').trim().replace(/[\\{}]/g,c=>c==='\\'?'\\textbackslash{}':'\\'+c).replace(/([&%$#_])/g,'\\$1'),used=new Map();
-    const text=rows.map(x=>{const r=x.r,base=((String(authors(r)[0]||'').split(/[ ,]/)[0]||'record').normalize('NFKD').replace(/[^A-Za-z0-9]/g,'').toLowerCase()||'record')+(String(r.year).match(/\d{4}/)?.[0]||''),n=(used.get(base)||0)+1;used.set(base,n);
-      return '@article{'+base+(n>1?String.fromCharCode(96+n):'')+',\n'+[['title',r.title],['author',authors(r).join(' and ')],['journal',r.journal],['year',r.year],['doi',r.doi],['pmid',r.pmid],['url',r.url],['abstract',r.abstract],['keywords',x.decision],['note',note(x)]]
-        .filter(([,v])=>String(v||'').trim()).map(([k,v])=>'  '+k+' = {'+tex(v)+'}').join(',\n')+'\n}';}).join('\n\n')+'\n';
-    download(name+'.bib','application/x-bibtex;charset=utf-8',text);
-  }else{
-    const table=format==='rayyan'?[['key','title','authors','journal','year','url','abstract','notes','doi'],
-        ...rows.map(x=>[x.r.uid,cell(x.r.title),cell(authors(x.r).join(' and ')),cell(x.r.journal),x.r.year,x.r.url,cell(x.r.abstract),cell(note(x)),cell(x.r.doi)])]:
-      [['No.','Record ID','Import file ID','Title','Authors','Year','Journal','DOI','PMID','URL','Abstract','Decision','Decided by','Reason'],
-        ...rows.map(x=>[x.number,x.r.uid,cell(x.importId),cell(x.r.title),cell(authors(x.r).join('; ')),x.r.year,cell(x.r.journal),cell(x.r.doi),x.r.pmid,x.r.url,cell(x.r.abstract),x.decision,x.by,cell(x.reason)])];
-    download(name+(format==='rayyan'?'-rayyan':'')+'.csv','text/csv;charset=utf-8','\uFEFF'+table.map(row=>row.map(csvCell).join(',')).join('\r\n'));
-  }
-  log('main-screening-exported',{format,records:rows.length});
+function ensembleMainSheets(){
+  const state=ensembleState(),test=state.test,main=state.main,audit=ensembleAudit(),rows=ensembleMainDecisions();
+  const label=value=>ensembleLabels[value]||value||'',protocol=test.protocol||{};
+  const count=f=>rows.filter(f).length,pct=value=>value==null?'':ensemblePercent(value);
+  const included=count(x=>x.decision==='Include'),excluded=count(x=>x.decision==='Exclude');
+  const routes={include:count(x=>x.result.route==='include'),human:count(x=>x.result.route==='human'),exclude:count(x=>x.result.route==='exclude')};
+  const humanDecisions=Object.keys(main.human).length;
+  const pilot=test.skipped?'Skipped (not validated against human screening)':test.approved?'Approved by the reviewer on '+String(test.approved.at||'').slice(0,10)+' (pass criterion not met)':'Passed';
+  const summary=[['Item','Value','Meaning'],
+    ['Records screened',rows.length,'All records in the screening library after deduplication.'],
+    ['Included',included,'Go forward to full-text assessment (human Include or Uncertain count as Include).'],
+    ['Excluded',excluded,'Excluded at title/abstract.'],
+    ['Routed to Include by the models',routes.include,'Kept without human review.'],
+    ['Routed to Human review',routes.human,'Decided by a human reviewer.'],
+    ['Routed to Exclude by the models',routes.exclude,'Excluded automatically, checked by the exclusion audit.'],
+    ['Human decisions',humanDecisions,''],
+    ['Workload saved vs double screening',pct(rows.length?1-routes.human/(2*rows.length):null),'1 - records sent to human review / (2 x records).'],
+    ['Pilot screening',pilot,''],
+    ['Started',main.at||'',''],
+    ...(audit?[['Exclusion audit',{passed:'Recall target met','stopped-on-miss':'Stopped: a missed eligible record was found; remaining exclusions reviewed by a human','manual-review':'All automatic exclusions reviewed by a human',sampling:'Sampling not finished'}[audit.conclusion]||audit.conclusion,
+        'Random audit of automatic exclusions; recall target '+pct(audit.target)+' with 95% confidence.'],
+      ['Audit: automatic exclusions (N)',audit.N,''],['Audit: included through other routes (R)',audit.R,''],['Audit: K_min',audit.minimum,'Smallest number of missed eligible records that would put recall below the target.'],
+      ['Audit: records checked (n)',audit.n+' of '+audit.required+' required',''],['Audit: eligible records found',audit.misses,''],
+      ['Audit: p value',audit.p==null?'':Number(audit.p.toFixed(4)),'p ≤ 0.05 shows the recall target is met.'],['Audit: random seed',audit.seed??'','']]:[['Exclusion audit','Not needed (no automatic exclusions)','']])];
+  // Record ID is the uploaded file's first-column ID for that same record, as in the validation report.
+  const fileId=id=>importFileId(recordById.get(id))?.value||(state.archives||[]).map(a=>a.test?.referenceOriginal?.ids?.[id]).find(Boolean)||test.referenceOriginal?.ids?.[id]||id;
+  const evidence=result=>(result.evidence||[]).map(item=>item.dimension+': '+item.type+(item.quote?' ("'+item.quote+'")'+(item.verified?'':' [quote not found]'):'')).join('\n');
+  const head=['Record ID','Title','Year','DOI','Final decision','Decided by','Reason','GPT','GPT reason','DeepSeek','DeepSeek reason','JEV','JEV independent','JEV check of GPT','JEV check of DeepSeek',
+    'JEV evidence from the abstract','Evidence confidence','AI route','Human decision','Exclusion audit decision'];
+  const records=rows.map(x=>{const r=x.r,raw=x.result.raw||{};
+    return [fileId(r.uid),r.title||'',r.year||'',r.doi||'',x.decision,x.by,x.reason,label(x.result.votes?.gpt),raw.gpt?.reason||'',label(x.result.votes?.deepseek),raw.deepseek?.reason||'',
+      label(x.result.votes?.jev),label(raw.jev?.independent),raw.jev?.checks?.gpt||'',raw.jev?.checks?.deepseek||'',evidence(x.result),x.result.confidence||'',label(x.result.route),
+      x.human?label(x.human.decision):'',x.auditVote?label(x.auditVote.decision):''];});
+  const auditRows=[['Order','Record ID','Title','Audit decision','Reason'],...(audit?.order||[]).filter(id=>main.auditVotes[id]).map((id,i)=>[i+1,fileId(id),recordById.get(id)?.title||'',label(main.auditVotes[id].decision),main.auditVotes[id].reason||''])];
+  if(auditRows.length===1)auditRows.push(['','','No automatic exclusion has been audited.']);
+  const models=[['Model','Version','Include','Exclude','Uncertain','Invalid replies'],...ensembleMethod.roles.map(role=>{
+    const votes=rows.map(x=>x.result.votes?.[role]);
+    return [ensembleNames[role],test.models?.[role]||'',votes.filter(v=>v==='yes').length,votes.filter(v=>v==='no').length,votes.filter(v=>v==='maybe').length,rows.filter(x=>(x.result.invalid||[]).includes(role)).length];})];
+  const registration=[['Setting','Value'],['Screening policy',test.version||''],...ensembleMethod.roles.map(role=>[ensembleNames[role]+' model',test.models?.[role]||'']),
+    ['Pilot screening',pilot],['Pilot rounds completed',(state.archives||[]).filter(a=>a.test&&!a.test.skipped&&ensemblePilotAssessed(a.test)).length+(test.skipped?0:1)],
+    ['Main screening started',main.at||''],['Main screening random seed',main.seed??''],['Screening prompt',protocol.prompt||''],['Screening notes used',protocol.notes||''],
+    ...(protocol.criteria||[]).map((c,i)=>['Criterion '+(i+1)+': '+c.dimension,['Include: '+(c.inclusionRule||''),'Exclude: '+(c.exclusionRule||'')].join('\n')])];
+  return [{name:'Summary',layout:'table',rows:summary},{name:'Records',layout:'table',rows:[head,...records]},{name:'Exclusion audit',layout:'table',rows:auditRows},
+    {name:'Models',layout:'table',rows:models},{name:'Registration',layout:'table',rows:registration}];
 }
 function renderEnsembleMain(){
   const panel=$('ensemble-main'),test=ensembleState()?.test,main=ensembleCurrent()?ensembleState()?.main:null;
@@ -4268,6 +4274,11 @@ async function ensembleAction(action,id){
     if(!test?.skipped||main)return;
     const previous=structuredClone(state),archives=[...state.archives],restored=test.restoresArchived?archives.pop():null;
     await ensembleCommit(()=>{workspace.ensemble={test:restored?.test||null,archives,main:restored?.main||null};},()=>{workspace.ensemble=previous;});
+  }else if(action==='main-excel'){
+    if(!ensembleCurrent()||!main||!globalThis.AimstepExtractionResults)return;
+    download('title-abstract-main-screening-'+stamp()+'.xlsx',AimstepExtractionResults.mime,AimstepExtractionResults.workbook(ensembleMainSheets()));
+    log('main-screening-exported',{format:'xlsx',records:source.records.length});
+    return;
   }else if(action==='criteria-accept'||action==='criteria-dismiss'||action==='criteria-undo'){
     if(ensembleCurrent()&&id!=null)await ensembleCriteriaDecision(Number(id),action.slice(9));
     render();return;
@@ -4486,13 +4497,6 @@ function bindEnsemble(){
     }
     catch(error){ensemblePilotNotice(error.message);}
   });
-  // Download screening results menu (Main screening, once complete).
-  $('ensemble-full-content').addEventListener('click',event=>{
-    if(event.target.closest('#main-download')){setMainDownloadOpen($('main-download-menu')?.hidden);return;}
-    const item=event.target.closest('[data-main-export]');
-    if(item){setMainDownloadOpen(false);Promise.resolve(ensembleMainExport(item.dataset.mainExport)).catch(error=>toast(error.message));}
-  });
-  document.addEventListener('click',event=>{if(!event.target.closest?.('#main-download,#main-download-menu'))setMainDownloadOpen(false);});
   for(const [stage,id] of [['pilot','pilot-body'],['full','ensemble-full-content']]){
     $(id).addEventListener('click',async event=>{
       const button=event.target.closest('[data-ensemble]');
