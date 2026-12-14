@@ -722,7 +722,7 @@ el('ensemble-size-prevalence').value='100';
       const main=w.ensembleState().main,kept=structuredClone(main.results),audit=main.audit;
       for(const id of Object.keys(main.results).slice(0,3))delete main.results[id];main.audit=null;w.renderEnsemble();
       const html=el('ensemble-main').innerHTML,buttons=[...html.matchAll(/data-ensemble="([\w-]+)"/g)].map(m=>m[1]);
-      assert.equal(JSON.stringify(buttons),JSON.stringify(['main','unclear-open','main-excel']),'Paused: Resume, Review unclear records and Download screening report');
+      assert.equal(JSON.stringify(buttons),JSON.stringify(['main','unclear-open','main-excel']),'Paused: Resume, then the counts (Unclear opens the review) and Download screening report');
       assert.match(html,/main-count unclear/,'Paused: the counts are shown');
       assert.match(html,/Resume main screening/);
       main.results=kept;main.audit=audit;w.renderEnsemble();
@@ -737,7 +737,8 @@ el('ensemble-size-prevalence').value='100';
     assert.equal(decided.length,4,'The report marks each unclear record as sent to full text without review');
     // A reviewer decides Unclear records one by one; each choice moves the record and goes into the report.
     const dialog=el('unclear-review-dialog');dialog.showModal=function(){this.open=true;};dialog.close=function(){this.open=false;};
-    assert.match(el('ensemble-main').innerHTML,/data-ensemble="unclear-open"[^>]*>Review unclear records \(4\)/);
+    assert.match(el('ensemble-main').innerHTML,/<button class="main-count unclear" type="button" data-ensemble="unclear-open"[^>]*><strong>4<\/strong><span>Unclear<\/span><small>0 \/ 4 reviewed<\/small><\/button><button[^>]*data-ensemble="main-excel"/,'The Unclear count opens the review; Download follows it');
+    assert.doesNotMatch(el('ensemble-main').innerHTML,/Review unclear records \(/,'No separate review button');
     await w.ensembleAction('unclear-open');
     assert(dialog.open);assert.match(el('unclear-review-body').innerHTML,/Record 1 of 4 unclear records[\s\S]*4 still to review/);
     assert.match(el('unclear-review-body').innerHTML,/data-ensemble="unclear-no">Exclude<\/button><span class="unclear-nav"><button[^>]*data-ensemble="unclear-prev"[^>]*disabled>‹<\/button><button[^>]*data-ensemble="unclear-next"[^>]*>›<\/button>/,'‹ › sit right of Include and Exclude');
