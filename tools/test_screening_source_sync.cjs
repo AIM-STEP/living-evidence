@@ -6,7 +6,7 @@ function setup(){
  const writes=[],events=[],c={SCREENING_DECISION_POLICY:'title-abstract-evidence-v2',structuredClone,Map,Set,JSON,Promise,AimstepDedup:require('../app/screening-dedup.js'),
  workspace:{decisionPolicyVersion:'title-abstract-evidence-v2',sourceSig:'old',criteriaSig:'criteria',imports:[{id:'kept',records:[{uid:'r',title:'Original title',abstract:'Original abstract',authors:[],provenance:[]}]}],importedRuns:[],screeningStages:{saved:'criteria'},criteriaUpload:null,pilot:{size:20,rounds:[{ids:['r']}],human:{r:{decision:'yes'}},approved:{}},full:{ai:{r:{decision:'no'}},ai2:{},human:{}}},
  source:{sourceSig:'new',criteriaSig:'criteria',records:[{uid:'r',title:'Title'}],runs:[]},sourceError:'',busy:'',importing:false,pilotReviewSaving:false,fullReviewSaving:false,
- pilotReviewDrafts:new Map(),exclusionDrafts:new Map(),stagesDialog:{open:false},document:{visibilityState:'visible'},window:{},refreshPromise:null,
+ exclusionDrafts:new Map(),stagesDialog:{open:false},document:{visibilityState:'visible'},window:{},refreshPromise:null,
  newPilot:size=>({size,rounds:[],ai:{},human:{},approved:null}),newFull:()=>({ai:{},ai2:{},human:{}}),
  log:(action,detail)=>events.push({action,...detail}),now:()=> 'test',save:async()=>{writes.push(structuredClone(c.workspace))},publishSummary(){},render(){},
  showNotice(...args){c.notice=args},fingerprint:JSON.stringify,
@@ -15,10 +15,10 @@ function setup(){
 }
 (async()=>{
  let c=setup(),imports=JSON.stringify(c.workspace.imports),settings=JSON.stringify(c.workspace.screeningStages);
- c.pilotReviewDrafts.set('r',{note:'Unfinished correction'});c.exclusionDrafts.set('r','Unfinished reason');
+ c.exclusionDrafts.set('r','Unfinished reason');
  c.confirm=()=>{throw Error('No confirmation allowed')};c.screeningStagesReady=()=>false;
  assert.equal(await c.syncSource(),true);assert.equal(c.workspace.sourceSig,'new');assert.equal(c.workspace.pilot.rounds.length,0);
- assert.equal(c.workspace.dedupArchives[0].pilot.human.r.decision,'yes');assert.equal(c.workspace.dedupArchives[0].full.ai.r.decision,'no');assert.equal(c.workspace.dedupArchives[0].automatic,true);assert.equal(c.workspace.dedupArchives[0].drafts.pilot[0][1].note,'Unfinished correction');assert.equal(c.pilotReviewDrafts.size,0);assert.equal(c.exclusionDrafts.size,0);
+ assert.equal(c.workspace.dedupArchives[0].pilot.human.r.decision,'yes');assert.equal(c.workspace.dedupArchives[0].full.ai.r.decision,'no');assert.equal(c.workspace.dedupArchives[0].automatic,true);assert.equal(c.exclusionDrafts.size,0);
  assert.equal(JSON.stringify(c.workspace.imports),imports);assert.equal(JSON.stringify(c.workspace.screeningStages),settings);assert(c.workspace.sourceUpdateNotice.includes('archived'));
  assert.equal(await c.syncSource(),false);assert.equal(c.writes.length,1);assert.equal(c.workspace.dedupArchives.length,1);
  console.log('PASS: automatic archive/reset without button, confirmation or criteria popup; unchanged source is a no-op');
@@ -40,7 +40,7 @@ function setup(){
  c=setup();let reads=0,release;c.loadSource=async()=>{reads++;await new Promise(resolve=>{release=resolve})};
  vm.runInContext(part('function refreshSource()', "window.addEventListener('storage'"),c);
  for(const flag of ['busy','importing','pilotReviewSaving','fullReviewSaving']){c[flag]=flag==='busy'?'pilot':true;await c.refreshSource();assert.equal(reads,0);c[flag]=flag==='busy'?'':false;}
- c.pilotReviewDrafts.set('r',{});await c.refreshSource();assert.equal(reads,0);c.pilotReviewDrafts.clear();
+ c.exclusionDrafts.set('r','draft');await c.refreshSource();assert.equal(reads,0);c.exclusionDrafts.clear();
  c.exclusionDrafts.set('r','draft');await c.refreshSource();assert.equal(reads,0);c.exclusionDrafts.clear();
  c.window.screeningCriteriaDialog={active:true};await c.refreshSource();assert.equal(reads,0,'Eligibility popup pauses background source reads and deduplication');c.window.screeningCriteriaDialog.active=false;
  const pending=c.refreshSource();assert.equal(reads,1);assert.equal(c.busy,'source-refresh');await c.refreshSource();assert.equal(reads,1);release();await pending;assert.equal(c.busy,'');assert.equal(c.refreshPromise,null);

@@ -192,3 +192,23 @@ cd tools && python3 -B -m unittest test_typesafe_model.py
 - If the browser lacks the API, or it does not answer within 4 s, the title and abstract open in Google Translate in a new tab. The dialog also shows the link.
 - The server action `screening-translate` was removed.
 - Superseded the same day. The Chrome/Google Translate route did not work for the user. Translation now uses the local Gemma model (`gemma4:31b-it-q8_0` via Ollama) that the AIM-STEP Mac already runs (`screening-translate` in `local_model_server.py`). It is free, with good medical terminology, and takes about 17–22 s per full abstract once the model is loaded. In Chinese mode, the next two undecided records are translated ahead, one request at a time.
+
+## 2026-12-14 · Code cleanup and layout
+
+- Removed code the page no longer uses:
+  - the single-model pilot from before the three-model screening (its view was always hidden), with its correction-learning, round review and approval logic;
+  - the old Start/Stop for Main screening;
+  - the TypeSafe key dialog, which nothing opened;
+  - the two always-hidden ⓘ help tooltips;
+  - always-false state flags and unreferenced functions and constants;
+  - 131 CSS rules for elements that no longer exist.
+- The page no longer loads `app/screening-calibration.js`. Full-text screening still uses it.
+- Size went from 440 KB to about 361 KB.
+- Kept: the read-only "Previous Main screening results" view and export for projects screened before the three-model screening. Their earlier data stays in the project.
+- Layout:
+  - an empty Main screening panel folds to its header;
+  - the counts beside the Main title show only while the models run or the panel is folded, because the result chips show them otherwise;
+  - the source table's Duplicates header is no longer cut off.
+- Tests:
+  - updated those that cut the page script at removed functions;
+  - removed `tools/test_pilot_ai_review.cjs` and `tools/test_calibration_runtime.cjs`, which tested only the removed pilot and already failed before this change.

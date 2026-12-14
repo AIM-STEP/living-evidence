@@ -4,18 +4,17 @@ const clear=html.slice(html.indexOf('function clearActionsBlocked()'),html.index
 const calibration=html.slice(html.indexOf('function clearCalibration()'),html.indexOf('async function syncSource()'));
 function setup(){
   const nodes=new Map(),freshFull=()=>({ai:{},ai2:{},human:{}}),freshPilot=size=>({size,rounds:[],ai:{},human:{},approved:null});
-  const ctx={structuredClone,Map,Set,busy:'',importing:false,pilotReviewSaving:false,fullReviewSaving:false,scope:'synthetic',confirm:()=>true,
+  const ctx={structuredClone,Map,Set,busy:'',importing:false,fullReviewSaving:false,ensembleSaving:false,ensembleActive:()=>false,ensembleSized:false,ensembleStatus:{pilot:''},syncEnsembleSizeMode(){},ensemblePilotNotice(){},scope:'synthetic',confirm:()=>true,
     workspace:{imports:[{id:'local',records:[{uid:'a'}]}],importedRuns:[{runId:'search'}],excludedRuns:[],sourceSig:'source',criteriaSig:'criteria',pilot:{size:10,rounds:[{}],human:{a:{}},approved:{}},full:{ai:{a:{}},human:{b:{}}}},
     source:{records:[{uid:'a'}],runs:[{}],sourceSig:'source',criteriaSig:'criteria',criteria:{rows:[{}]}},dedupStats:{total:2},recordById:new Map([['a',{}]]),
     newFull:freshFull,newPilot:freshPilot,fingerprint:JSON.stringify,now:()=>'',importStore:{},save:async()=>{},putProject:async()=>{},log:()=>{},publishSummary:()=>{},render:()=>{},showNotice:()=>{},toast:()=>{},$:(id)=>{if(!nodes.has(id))nodes.set(id,{});return nodes.get(id)},
-    fullReviewErrors:new Map(),exclusionDrafts:new Map(),expandedFullAssessments:new Set(),collapsedFullAssessments:new Set(),fullFilter:'yes',fullNow:new Map(),fullDone:[1],pilotReviewDrafts:new Map(),pilotReviewErrors:new Map(),expandedPilotAssessments:new Set()};
+    fullReviewErrors:new Map(),exclusionDrafts:new Map(),expandedFullAssessments:new Set(),collapsedFullAssessments:new Set(),fullFilter:'yes',};
   vm.createContext(ctx);vm.runInContext(calibration+clear,ctx);return ctx;
 }
 (async()=>{
   let c=setup();c.confirm=()=>false;await c.clearScreeningSection('source');assert.equal(c.source.records.length,1);assert.equal(c.workspace.pilot.rounds.length,1);
   c=setup();c.busy='pilot';await c.clearScreeningSection('source');assert.equal(c.source.records.length,1);
   c=setup();await c.clearScreeningSection('full');assert.equal(Object.keys(c.workspace.full.ai).length,0);assert.equal(c.workspace.pilot.rounds.length,1);assert(c.workspace.pilot.approved);assert.equal(c.source.records.length,1);
-  c=setup();await c.clearScreeningSection('pilot');assert.equal(c.workspace.pilot.rounds.length,0);assert.equal(Object.keys(c.workspace.full.ai).length,0);assert.equal(c.source.records.length,1);
   // Three-model pilot: Clear removes only the test set; Eligibility criteria, Screening criteria, prompt and notes stay.
   c=setup();Object.assign(c,{AimstepScreeningEnsemble:{},ensembleActive:()=>false,ensembleSaving:false,ensembleSized:true,ensembleStatus:{pilot:'old'},syncEnsembleSizeMode(){c.synced=true},ensemblePilotNotice(){}});
   const kept={screeningStages:{version:2,elements:[{id:'p'}]},screeningPrompt:{text:'Prompt'},screeningNotes:{text:'Notes'},screeningPromptCleared:false};

@@ -70,7 +70,7 @@ const context={console,URL,URLSearchParams,TextEncoder,Blob,AbortController,DOME
   localStorage:{getItem(){return null}},sessionStorage:{getItem(){return null}},setInterval(){},setTimeout,
   AIMScreeningCriteriaDialog:()=>({}),AimstepScreeningEnsemble:method,AimstepScreeningPrompt:prompt,
   AimstepScreeningStages:stages,AimstepCalibration:calibration,confirm:()=>true};
-const code=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(m=>m[1]).find(script=>script.includes('const PILOT_PROMPT'));
+const code=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(m=>m[1]).find(script=>script.includes('function defaults()'));
 vm.runInNewContext(code.replace(/\ninit\(\);/, `
   globalThis.workflow={setup(records,protocol,api){
     workspace=defaults();source={records,sourceSig:'test-source',criteriaSig:'test-criteria',runs:[]};
@@ -142,7 +142,6 @@ el('ensemble-size-prevalence').value='100';
   w.restoreLegacyResults('r0');
   w.renderEnsemble();
   assert.equal(run.disabled,true,'The run button is shown but waits for a drawn test set');
-  assert.equal(el('legacy-pilot').hidden,true);
   assert.equal(el('legacy-full').hidden,false);
   assert.equal(w.summary().yes,1,'A legacy Main decision is still in the project summary');
   w.useRecords(false);

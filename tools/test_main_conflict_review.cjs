@@ -35,7 +35,7 @@ t.bindSave(async()=>{saved=structuredClone(t.get())});
  const withNewInference=JSON.stringify([state.full.ai,state.full.ai2]);release();await saving;
  assert.equal(state.full.human[second].decision,'no');assert.equal(t.summary().conflictsPending,0);assert.equal(t.fullCategoryIds('conflicts').length,0);
  assert.equal(JSON.stringify([state.full.ai,state.full.ai2]),withNewInference,'Human save must retain a concurrently completed inference');assert(!t.exclusionDrafts.has('full|'+second));
- assert.equal(saved.full.ai[next].decision,'yes');assert.equal(t.currentCalibration().lessons.length,0,'Main decisions are not silently learned as Pilot feedback');
+ assert.equal(saved.full.ai[next].decision,'yes');
  const unfinished=records[921].uid;assert(!t.canReviewFullRecord(unfinished));await t.castFullVote(unfinished,'yes');assert(!state.full.human[unfinished]);
  for(const operation of ['source-refresh','pilot','clear','stage-settings']){t.bindBusy(operation);assert(!t.canReviewFullRecord(first));await t.castFullVote(first,'no');assert.equal(state.full.human[first].decision,'yes');}
  t.bindBusy('full');assert(t.canReviewFullRecord(first));

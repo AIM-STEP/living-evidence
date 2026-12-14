@@ -8,7 +8,9 @@ const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
  const c=vm.createContext({window:{},URL,LOCAL_SERVER:'http://127.0.0.1:8765',location:{href:'http://127.0.0.1:8765/eligibility.html'},localFetch:async()=>({ok:true,json:async()=>({service:'aimstep-local-eligibility',model:'synthetic-local',api:{ready:true,model:'synthetic-api'}})})});
  vm.runInContext(fn,c);const model=await c.findLocalBackend(new AbortController().signal);assert.equal(model.source,'local');assert.equal(model.name,'synthetic-local');
  assert(read('search-strategy.html').includes("model.provider==='backend'?{messages,format:schema,provider:'local'}"));
- for(const file of ['title-abstract-screening.html','full-text-screening.html']){
+ // Title/abstract screening runs only the server-configured three-model screening: no key or model picker.
+ const screening=read('title-abstract-screening.html');assert(!screening.includes('id="screen-api-key"')&&!screening.includes('id="screen-model-source"'));
+ for(const file of ['full-text-screening.html']){
   const html=read(file);assert(!html.slice(0,html.indexOf('</main>')).includes('id="screen-api-key"'));assert(html.includes('id="screen-api-model" hidden'));const start=html.indexOf('async function resolvePilotModel('),end=html.indexOf('\nfunction isUnreachable',start);
   let fetches=0,configured=false;
   const ctx=vm.createContext({window:{},typesafeKey:'',typesafeBackend:'',typesafeServerReady:false,workspace:{screeningProvider:'local',screeningModel:'old-local'},
