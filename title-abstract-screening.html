@@ -3333,20 +3333,22 @@ function ensembleMainDecisions(){
     const by=human?'Human review':auditVote?'Exclusion audit':result.route==='include'?'Models':result.route==='human'?'Models (uncertain, sent to full text without review)':'Models (exclusion audit passed)';
     const quotes=(result.evidence||[]).filter(e=>e.quote).map(e=>e.dimension+': "'+e.quote+'"').join(' | ');
     const reason=(human||auditVote)?.reason||(d==='no'?quotes||result.raw?.gpt?.reason||'':'');
-    return {r,result,human,auditVote,decision:d==='yes'?'Include':d==='no'?'Exclude':'',by,reason};
+    const unclear=!human&&!auditVote&&result.route==='human'||(human||auditVote)?.decision==='maybe';
+    return {r,result,human,auditVote,decision:d==='no'?'Exclude':unclear?'Unclear (to full text)':d==='yes'?'Include':'',by,reason};
   });
 }
 function ensembleMainSheets(){
   const state=ensembleState(),test=state.test,main=state.main,audit=ensembleAudit(),rows=ensembleMainDecisions();
   const label=value=>ensembleLabels[value]||value||'',protocol=test.protocol||{};
   const count=f=>rows.filter(f).length,pct=value=>value==null?'':ensemblePercent(value);
-  const included=count(x=>x.decision==='Include'),excluded=count(x=>x.decision==='Exclude');
+  const included=count(x=>x.decision==='Include'),excluded=count(x=>x.decision==='Exclude'),unclear=count(x=>x.decision.startsWith('Unclear'));
   const routes={include:count(x=>x.result.route==='include'),human:count(x=>x.result.route==='human'),exclude:count(x=>x.result.route==='exclude')};
   const humanDecisions=Object.keys(main.human).length;
   const pilot=test.skipped?'Skipped (not validated against human screening)':test.approved?'Approved by the reviewer on '+String(test.approved.at||'').slice(0,10)+' (pass criterion not met)':'Passed';
   const summary=[['Item','Value','Meaning'],
     ['Records screened',rows.length,'All records in the screening library after deduplication.'],
-    ['Included',included,'Go forward to full-text assessment (human Include or Uncertain count as Include).'],
+    ['Included',included,'Kept by the models (or a human Include); go forward to full-text screening.'],
+    ['Unclear',unclear,'The models disagreed or were unsure; go forward to full-text screening without title/abstract review.'],
     ['Excluded',excluded,'Excluded at title/abstract.'],
     ['Routed to Include by the models',routes.include,'Kept without human review.'],
     ['Routed to Uncertain',routes.human,'The models disagreed or were unsure; these records go straight to full-text screening without title/abstract review.'],
@@ -3381,8 +3383,24 @@ function ensembleMainSheets(){
   return [{name:'Summary',layout:'table',rows:summary},{name:'Records',layout:'table',rows:[head,...records]},{name:'Exclusion audit',layout:'table',rows:auditRows},
     {name:'Models',layout:'table',rows:models},{name:'Registration',layout:'table',rows:registration}];
 }
+// Included: kept by the models or a human Include. Unclear: the models disagreed or were unsure, so the record
+// goes to full text without review. Excluded: excluded automatically (confirmed or awaiting the audit) or by a human.
+function ensembleMainCounts(main){
+  const counts={included:0,excluded:0,unclear:0};
+  if(!main)return counts;
+  for(const {uid:id} of source.records){
+    const result=main.results[id],human=main.human[id]||main.auditVotes[id];
+    if(!result)continue;
+    if(human)counts[human.decision==='no'?'excluded':human.decision==='maybe'?'unclear':'included']++;
+    else counts[result.route==='exclude'?'excluded':result.route==='human'?'unclear':'included']++;
+  }
+  return counts;
+}
 function renderEnsembleMain(){
   const panel=$('ensemble-main'),test=ensembleState()?.test,main=ensembleCurrent()?ensembleState()?.main:null;
+  // A run that finished while records still waited for title/abstract review never started the exclusion audit;
+  // those records now go to full text, so the audit starts as soon as every record has a model result.
+  if(main&&!main.audit&&!busy&&!ensembleSaving){ensembleInitializeAudit(main);if(main.audit)save().catch(()=>{});}
   const passed=!!ensembleCurrent()&&ensembleMainOpen(test),s=ensembleSummary(),audit=ensembleAudit();
   const locked=!!busy,queue=ensembleMainQueue(main,audit);
   const running=busy==='ensemble-full';
@@ -3392,7 +3410,8 @@ function renderEnsembleMain(){
   // Records/Export footer (user decision, 2026-12-14).
   const footer=$('export-option')?.closest?.('.panel-footer');if(footer)footer.hidden=true;
   $('main-summary').hidden=false;
-  $('main-summary').textContent=s.aiScreened.toLocaleString()+' / '+s.sourceCount.toLocaleString()+' assessed · '+s.yes.toLocaleString()+' included · '+s.no.toLocaleString()+' excluded · '+s.pending.toLocaleString()+' pending';
+  const counts=ensembleMainCounts(main);
+  $('main-summary').textContent=counts.included.toLocaleString()+' included · '+counts.excluded.toLocaleString()+' excluded · '+counts.unclear.toLocaleString()+' unclear';
   const complete=!!main&&!running&&s.sourceCount>0&&s.aiScreened===s.sourceCount&&s.pending===0;
   if(complete){
     // Once every record has a final decision, the results are offered for download as in Pilot screening.
