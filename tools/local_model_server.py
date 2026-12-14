@@ -531,7 +531,7 @@ class Handler(SimpleHTTPRequestHandler):
             action = payload.get('action', 'screen')
             if action != 'screening-ensemble-run':
                 self.log_message('typesafe action=%s', action)
-            if action in ('screening-ensemble-config', 'screening-ensemble-run', 'screening-pilot-analysis', 'screening-pilot-notes', 'screening-prompt-generate', 'screening-prompt-revise', 'screening-pilot-synthesis'):
+            if action in ('screening-ensemble-config', 'screening-ensemble-run', 'screening-pilot-analysis', 'screening-pilot-notes', 'screening-prompt-generate', 'screening-prompt-revise', 'screening-pilot-synthesis', 'screening-criteria-suggest'):
                 return self._send_json(200, screening_ensemble.handle(payload))
             if action == 'models':
                 result = typesafe_model.models(payload.get('apiKey'))
