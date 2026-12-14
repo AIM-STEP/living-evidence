@@ -593,10 +593,12 @@ el('ensemble-size-prevalence').value='100';
   }
   // Skip pilot screening: Main screening opens without a pilot; undo is possible until Main starts.
   {
-    let mainRequests=0,mainProgress='';
+    let mainRequests=0,mainProgress='',inFlight=0,peak=0;
     w.setup(records.slice(0,20),protocol,async (_base,request)=>{
       if(request.action==='screening-ensemble-config')return {version:method.version,models};
-      if(!mainRequests++)mainProgress=el('ensemble-main').innerHTML;return readings('yes','yes','yes');
+      if(!mainRequests++)mainProgress=el('ensemble-main').innerHTML;
+      inFlight++;peak=Math.max(peak,inFlight);await new Promise(resolve=>setTimeout(resolve,2));inFlight--;
+      return readings('yes','yes','yes');
     });
     w.renderEnsemble();
     assert.equal(el('ensemble-skip-pilot').hidden,false,'Skip is offered before a pilot passes');
@@ -611,6 +613,7 @@ el('ensemble-size-prevalence').value='100';
     await w.ensembleAction('skip-pilot');
     await w.ensembleAction('main');
     assert.equal(mainRequests,20,'Main screening screens every record after skipping');
+    assert.equal(peak,8,'Eight records are screened at a time');
     assert.match(mainProgress,/Screening all records · 0 \/ 20 records<\/p><progress max="20" value="0">/,'Main screening shows progress like the pilot');
     assert(!/Pilot screening was skipped/.test(mainProgress+el('ensemble-main').innerHTML),'The skip note is kept for the report, not shown');
     w.renderEnsemble();

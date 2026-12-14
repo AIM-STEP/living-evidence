@@ -2878,7 +2878,7 @@ const ensembleFastReport=new WeakMap(),ensembleAuditCache=new WeakMap();
 let ensembleSaving=false;
 let ensembleBrowse='',ensembleLimit=20,ensembleSized=false;
 const ensembleSizeRestored=new WeakSet();
-const ENSEMBLE_RETRIES=2,ENSEMBLE_NOTES_LIMIT=8000;
+const ENSEMBLE_RETRIES=2,ENSEMBLE_NOTES_LIMIT=8000,ENSEMBLE_WORKERS=8;
 let ensembleRetryMs=3000;
 const ensembleLabels={yes:'Include',no:'Exclude',maybe:'Uncertain',human:'Human review',include:'Include',exclude:'Exclude'};
 const ensembleNames={gpt:'GPT',deepseek:'DeepSeek',jev:'JEV'};
@@ -3846,19 +3846,27 @@ async function ensembleRun(kind){
       if(!ensembleCurrent()||signal.aborted)throw new DOMException('Stopped','AbortError');
       return {...ensembleMethod.assess(raw,input,test.protocol.criteria),at:now()};
     };
+    // ENSEMBLE_WORKERS records are screened at a time; as soon as one is saved the next starts, so a slow
+    // record no longer holds up the others. Each record's result is the same; only the order they finish in
+    // differs. The page redraws at most every 250 ms. On a failure no new record starts and the error is
+    // reported once the records already running have finished.
     const run=async(pending,target)=>{
-      for(let i=0;i<pending.length;i+=AI_WORKERS){
-        if(signal.aborted)throw new DOMException('Stopped','AbortError');
-        const batch=pending.slice(i,i+AI_WORKERS);
-        const settled=await Promise.allSettled(batch.map(request)),priorAudit=main?.audit;
-        await ensembleCommit(()=>{
-          settled.forEach((result,index)=>{if(result.status==='fulfilled')target[batch[index]]=result.value;});
-          if(isMain)ensembleInitializeAudit(main);
-        },()=>{batch.forEach(id=>delete target[id]);if(isMain)main.audit=priorAudit;});
-        safely(renderEnsemble);
-        const rejected=settled.find(result=>result.status==='rejected');
-        if(rejected)throw rejected.reason;
-      }
+      let next=0,failure=null,paintTimer=null;
+      const paint=()=>{paintTimer??=setTimeout(()=>{paintTimer=null;safely(renderEnsemble);},250);};
+      const worker=async()=>{
+        while(!failure&&next<pending.length){
+          if(signal.aborted){failure??=new DOMException('Stopped','AbortError');break;}
+          const id=pending[next++];
+          try{
+            const value=await request(id),priorAudit=main?.audit;
+            await ensembleCommit(()=>{target[id]=value;if(isMain)ensembleInitializeAudit(main);},()=>{delete target[id];if(isMain)main.audit=priorAudit;});
+            paint();
+          }catch(error){failure??=error;}
+        }
+      };
+      await Promise.all(Array.from({length:Math.min(ENSEMBLE_WORKERS,pending.length)},worker));
+      clearTimeout(paintTimer);safely(renderEnsemble);
+      if(failure)throw failure;
     };
     if(isRepeat){
       if(!test.replayIds)await ensembleCommit(()=>{

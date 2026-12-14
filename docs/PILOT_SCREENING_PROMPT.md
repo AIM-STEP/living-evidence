@@ -156,3 +156,4 @@ cd tools && python3 -B -m unittest test_typesafe_model.py
 - 四个文档只能在各自对话框中清除（2026-12-14 用户原则）：Pilot screening 下的 Eligibility criteria、Screening criteria、Screening prompt、Screening notes，只有打开对应对话框并点击其中的 Clear 才能清除；Screening source、Pilot screening、Main screening 的 Clear，以及任何后台流程，都不得清除它们（tools/test_screening_clear.cjs 守护）。
 - Screening notes 的 Clear（2026-12-14 用户决定）：Screening notes 对话框 Save 旁增加 Clear，确认后清空并保存；如对话框打开期间 notes 被分析追加，则要求关闭重开后再清除。清空后已写入过的分析不会自动重新追加，新的分析仍会照常追加。
 - 验证报告 Records/Missed 列（2026-12-14 用户决定，修订“保留原始文件首列 ID”）：删除 Round、No.、Import file ID、Human results file ID 四列；第一列 Record ID 取上传文件首列 ID——优先导入检索文件的首列 ID（导入时附在该记录上，与同行 title/year/DOI 来自同一条目；合并的重复条目列出各自 ID，分号分隔），其次人工筛选结果文件首列 ID（按记录 ID/DOI/标题匹配到该记录），都没有时用 AIM-STEP 记录 ID。
+- 筛选提速（2026-12-14 用户要求，不改变任何筛选内容）：三模型筛选由“每批 4 条、等最慢一条”改为 8 条并发的滑动队列（一条完成即开始下一条，页面每 250 ms 刷新一次）；服务器端 JEV 的独立判断（本就不接收 GPT/DeepSeek 理由）与 GPT、DeepSeek 同时进行。每条记录的输入、模型、提示和判定规则不变。实测（本机、真实模型）每条平均 0.67 s → 0.30 s，8 并发无报错或限流。
