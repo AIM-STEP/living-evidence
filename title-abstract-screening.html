@@ -3071,8 +3071,12 @@ function ensembleRecord(id,assessment=null){
     esc(record.title||'(untitled record)')+'</h3><p class="abstract">'+esc(record.abstract||'No abstract available.')+'</p>'+
     (assessment?ensembleAssessment(assessment):'')+'</article>';
 }
+// Pages are redrawn while screening runs or after each decision; an opened "Model decisions and evidence"
+// stays open (also for the next record) until the reviewer closes it (user request, 2026-12-14).
+let ensembleEvidenceOpen=false;
+document.addEventListener('toggle',event=>{if(event.target.matches?.('details.model-evidence'))ensembleEvidenceOpen=event.target.open;},true);
 function ensembleAssessment(result){
-  return '<details><summary>Model decisions and evidence</summary>'+ensembleMethod.roles.map(role=>{
+  return '<details class="model-evidence"'+(ensembleEvidenceOpen?' open':'')+'><summary>Model decisions and evidence</summary>'+ensembleMethod.roles.map(role=>{
     const model=result.raw[role];
     return '<p><strong>'+ensembleNames[role]+'</strong> · '+esc(ensembleLabels[result.votes[role]])+
       (model?.invalid?' · unreadable output':'')+(model?.reason?' · '+esc(model.reason):'')+'</p>';
