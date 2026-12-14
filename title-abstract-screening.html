@@ -3486,9 +3486,11 @@ function renderEnsembleMain(){
     $('ensemble-full-status').textContent='';$('ensemble-full-status').hidden=true;
     updateExportCount();return;
   }
-  let content=running?'<div class="toolbar">'+ensembleButton('stop','Stop')+'</div><p class="hint">Screening all records · '+s.aiScreened.toLocaleString()+' / '+s.sourceCount.toLocaleString()+
-      ' records</p><progress max="'+s.sourceCount+'" value="'+s.aiScreened+'"></progress>':
-    (passed&&s.aiScreened<s.sourceCount?'<div class="toolbar">'+ensembleButton('main',main?'Resume model screening':'Start main screening',locked)+'</div>':'');
+  // The run button and progress bar are the same as in Pilot screening (user decision, 2026-12-14).
+  const runButton=(action,label,disabled)=>'<div class="pilot-run-row"><button class="btn primary" type="button" data-ensemble="'+action+'"'+(disabled?' disabled':'')+'>'+label+'</button></div>';
+  let content=running?runButton('stop','Stop main screening · '+s.aiScreened+'/'+s.sourceCount)+'<div class="pilot-results"><p class="hint">Screening all records · '+s.aiScreened.toLocaleString()+' / '+s.sourceCount.toLocaleString()+
+      ' records</p><progress max="'+s.sourceCount+'" value="'+s.aiScreened+'"></progress></div>':
+    (passed&&s.aiScreened<s.sourceCount?runButton('main',main?'Resume main screening':'Start main screening',locked):'');
   if(main&&!locked){
     const next=queue[0]||(audit?.conclusion==='sampling'&&audit.order.find(id=>!main.auditVotes[id]));
     if(audit)content+='<p class="hint">Exclusion audit · '+audit.N+' candidates · '+audit.R+' included through other routes · '+audit.n+' / '+audit.required+' sampled · '+(
@@ -3505,7 +3507,7 @@ function renderEnsembleMain(){
       ensembleButton('main-excel','Download screening report (Excel)',!!busy)+'</div>';
   }
   panel.innerHTML=content;renderUnclearReview();
-  // A stopped run says nothing (the button reads Resume model screening); errors are still shown.
+  // A stopped run says nothing (the button reads Resume main screening); errors are still shown.
   const fullStatus=/^Stopped\./.test(ensembleStatus.full||'')?'':ensembleStatus.full||'';
   $('ensemble-full-status').textContent=fullStatus;$('ensemble-full-status').hidden=!fullStatus;
   updateExportCount();

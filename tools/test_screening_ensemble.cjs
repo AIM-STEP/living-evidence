@@ -637,7 +637,7 @@ el('ensemble-size-prevalence').value='100';
     await w.ensembleAction('main');
     assert.equal(mainRequests,20,'Main screening screens every record after skipping');
     assert.equal(peak,8,'Eight records are screened at a time');
-    assert.match(mainProgress,/Screening all records · 0 \/ 20 records<\/p><progress max="20" value="0">/,'Main screening shows progress like the pilot');
+    assert.match(mainProgress,/<button class="btn primary" type="button" data-ensemble="stop">Stop main screening · 0\/20<\/button><\/div><div class="pilot-results"><p class="hint">Screening all records · 0 \/ 20 records<\/p><progress max="20" value="0">/,'Main screening shows the same run button and progress bar as the pilot');
     assert(!/Pilot screening was skipped/.test(mainProgress+el('ensemble-main').innerHTML),'The skip note is kept for the report, not shown');
     w.renderEnsemble();
     assert.equal(el('main-summary').textContent,'20 included · 0 excluded · 0 unclear','The counts sit beside the Main screening title');
@@ -720,7 +720,7 @@ el('ensemble-size-prevalence').value='100';
       const html=el('ensemble-main').innerHTML,buttons=[...html.matchAll(/data-ensemble="([\w-]+)"/g)].map(m=>m[1]);
       assert.equal(JSON.stringify(buttons),JSON.stringify(['main','unclear-open','main-excel']),'Paused: Resume, Review unclear records and Download screening report');
       assert.match(html,/main-count unclear/,'Paused: the counts are shown');
-      assert.match(html,/Resume model screening/);
+      assert.match(html,/Resume main screening/);
       main.results=kept;main.audit=audit;w.renderEnsemble();
     }
     // A run finished under the old rule has no audit yet; rendering starts it and the lone exclusion is settled.
