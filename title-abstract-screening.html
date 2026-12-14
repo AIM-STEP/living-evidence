@@ -3109,6 +3109,8 @@ function renderEnsemblePilotResults(test){
     if(!test.analysis&&ensembleAnalysing!==test&&ensembleAnalysisError.has(test))
       content+='<p class="hint">'+esc(ensembleAnalysisError.get(test))+' '+ensembleButton('analyse','Retry the analysis',!!busy)+'</p>';
   }
+  if(!report.passed&&!test.approved&&(test.analysis||!report.missed.length)&&!ensembleSynthesising)setTimeout(()=>ensembleSynthesise().catch(()=>{}),0);
+  if(ensembleSynthesisError&&!ensembleSynthesising)content+='<p class="hint">'+esc(ensembleSynthesisError)+' '+ensembleButton('synthesise','Retry',!!busy)+'</p>';
   content+='<div class="toolbar">'+
 
     (incomplete?ensembleButton('append','Randomly draw more records',!!busy):'')+
@@ -3129,7 +3131,8 @@ function ensembleNextRoundHtml(test){
   return '<div class="next-round"><h3 class="sub-head">Test set · round '+round+'</h3><div class="pilot-size-options" role="radiogroup" aria-label="Next test set size">'+
     '<div class="pilot-size-option"><label><input type="radio" name="ensemble-next-mode" value="calculated" data-next-mode'+(entered?'':' checked')+'> Calculated size</label><span>'+(calc==null?'':calc.toLocaleString()+' records')+'</span></div>'+
     '<div class="pilot-size-option"><label><input type="radio" name="ensemble-next-mode" value="entered" data-next-mode'+(entered?' checked':'')+'> Enter size</label><label>Records to screen <input class="input compact" type="number" min="1" step="1" data-next-custom value="'+esc(ensembleNextSize.custom)+'"'+(entered?'':' disabled')+'></label></div></div>'+
-    '<div class="toolbar">'+ensembleButton('next-round','Draw next test set',!!busy||ensembleAnalysing===test||available===0)+'</div>'+
+    '<div class="toolbar">'+ensembleButton('next-round','Draw next test set',!!busy||ensembleAnalysing===test||ensembleSynthesising||available===0)+'</div>'+
+    (ensembleSynthesisDraft()?'<p class="hint">The Screening prompt will gain '+ensembleSynthesisDraft().changes.length+' rule'+(ensembleSynthesisDraft().changes.length===1?'':'s')+' from earlier rounds when this round is drawn.</p>':'')+
     (available===0?'<p class="hint">No unused records remain for another round.</p>':available!=null?'<p class="hint">Drawn at random from the '+available.toLocaleString()+' records not used in earlier rounds.</p>':'')+'</div>';
 }
 // Earlier rounds, as one line each above the current Test set.
@@ -3879,6 +3882,87 @@ function ensembleLegacyNotesText(test,report,analysis){
     ...(analysis.possibleReferenceErrors?.length?['Human results to recheck: '+analysis.possibleReferenceErrors.map(n=>'#'+n).join(', ')]:[])
   ].filter(Boolean).join('\n');
 }
+// Earlier rounds that missed eligible records are analysed too (once), and once two or more rounds have been
+// analysed they are combined into one block of Screening notes, kept at the end so it is always sent to the
+// models. General rules the rounds show the prompt is missing are written into the Screening prompt when the
+// next round is drawn (user decision, 2026-12-14).
+let ensembleSynthesising=false,ensembleSynthesisError='';
+const ensembleSynthesisTried=new Set();
+function ensembleRounds(){
+  const state=ensembleState(),archives=state?.archives||[];
+  return [...archives.map((a,i)=>({test:a.test,round:i+1})),{test:state?.test,round:archives.length+1}]
+    .filter(({test})=>test&&!test.skipped&&test.ids?.length&&test.sourceSig===source.sourceSig);
+}
+function ensembleNeedsAnalysis(test){
+  const report=ensembleTestReport(test);
+  return !!report&&!report.passed&&!test.approved&&report.missed.length>0&&!test.analysis;
+}
+function ensembleSynthesisDraft(){
+  const draft=workspace?.screeningSynthesis?.promptDraft,prompt=currentScreeningPrompt();
+  return draft&&!draft.applied&&!draft.error&&prompt?.current&&prompt.hash===draft.promptHash?draft:null;
+}
+async function ensembleSynthesise(force=false){
+  if(ensembleSynthesising||ensembleSaving||busy||ensembleAnalysing||!ensembleCurrent())return;
+  const current=ensembleState().test,key=JSON.stringify(ensembleRounds().map(({test})=>[test.at,test.analysis?.at||'']));
+  if(!force&&ensembleSynthesisTried.has(key))return;
+  ensembleSynthesisTried.add(key);ensembleSynthesising=true;ensembleSynthesisError='';render();
+  try{
+    let base=null;const backend=async()=>base??=await findTypesafeBackend();
+    for(const {test} of ensembleRounds()){
+      if(test===current||!ensembleNeedsAnalysis(test))continue;
+      const result=await typesafeRequest(await backend(),{action:'screening-pilot-analysis',report:ensembleAnalysisInput(test,ensembleTestReport(test))});
+      if(!ensembleCurrent()||ensembleState().test!==current)return;
+      const analysis={at:now(),model:result.model,summary:result.summary,notes:result.notes||[],causes:result.causes||[],recommendations:result.recommendations||[],
+        possibleReferenceErrors:result.possible_reference_errors||[],backfilled:true};
+      await ensembleCommit(()=>{test.analysis=analysis;},()=>{delete test.analysis;});
+    }
+    const analysed=ensembleRounds().filter(({test})=>test.analysis),sig=analysed.map(({test})=>test.at+'|'+test.analysis.at).join(',');
+    if(analysed.length===1&&analysed[0].test.analysis.backfilled&&!analysed[0].test.analysis.inNotes){
+      const {test}=analysed[0],previousNotes=workspace.screeningNotes;
+      await ensembleCommit(()=>ensembleAppendNotes(test,ensembleTestReport(test)),()=>{workspace.screeningNotes=previousNotes;delete test.analysis.inNotes;});
+    }
+    if(analysed.length<2||workspace.screeningSynthesis?.sig===sig)return;
+    const prompts=[...new Set(analysed.map(({test})=>test.protocol?.prompt||''))],prompt=currentScreeningPrompt(),criteria=ensembleCriteria()?.criteria||[];
+    const pct=value=>value==null?null:Math.round(value*10000)/100;
+    const rounds=analysed.map(({test,round})=>{
+      const report=ensembleTestReport(test),a=test.analysis;
+      return {round,date:String(test.at||'').slice(0,10),promptVersion:prompts.indexOf(test.protocol?.prompt||'')+1,testRecords:test.ids.length,
+        eligible:report.eligible,missed:report.missed.length,sensitivityPercent:pct(report.sensitivity),lowerBoundPercent:pct(report.lower),
+        summary:a.summary||'',causes:(a.causes||[]).map(c=>({cause:c.cause||'',records:c.records??null})),
+        recommendations:(a.recommendations||[]).map(r=>({target:r.target||'',change:r.change||''})),notes:a.notes||[]};
+    });
+    const result=await typesafeRequest(await backend(),{action:'screening-pilot-synthesis',rounds,prompt:prompt?.current?prompt.text:'',criteria});
+    let promptDraft=null;
+    if(result.prompt_rules?.length&&prompt?.current){
+      const revised=await typesafeRequest(await backend(),{action:'screening-prompt-revise',prompt:prompt.text,notes:result.prompt_rules.map(rule=>'- '+rule).join('\n'),criteria});
+      if(revised.changes?.length&&revised.prompt.trim()!==prompt.text.trim())promptDraft={text:revised.prompt,changes:revised.changes,promptHash:prompt.hash,model:revised.model};
+    }
+    if(!ensembleCurrent()||ensembleState().test!==current)return;
+    const text=['Synthesis of '+analysed.length+' pilot rounds · '+now().slice(0,10),...result.notes.map(note=>'- '+note)].join('\n');
+    const previous=workspace.screeningSynthesis,previousNotes=workspace.screeningNotes;
+    await ensembleCommit(()=>{
+      let notes=screeningNotesText();
+      if(previous?.text&&notes.includes(previous.text))notes=notes.replace(previous.text,'').replace(/\n{3,}/g,'\n\n').trim();
+      workspace.screeningNotes={text:(notes?notes+'\n\n':'')+text,updatedAt:now()};
+      workspace.screeningSynthesis={at:now(),model:result.model,sig,rounds:analysed.map(({round})=>round),summary:result.summary||'',notes:result.notes,
+        promptRules:result.prompt_rules||[],text,promptDraft};
+    },()=>{workspace.screeningSynthesis=previous;workspace.screeningNotes=previousNotes;});
+    log('screening-pilot-synthesis',{rounds:analysed.length,promptRules:result.prompt_rules?.length||0,promptDraft:!!promptDraft});
+  }catch(error){ensembleSynthesisError='The analysis of earlier rounds could not run: '+error.message;}
+  finally{ensembleSynthesising=false;render();}
+}
+// The prompt rules from the synthesis are saved into the Screening prompt just before the next round is drawn,
+// unless the prompt was changed since. A prompt that cannot be saved leaves the round to use the current one.
+async function ensembleApplySynthesisPrompt(){
+  const draft=ensembleSynthesisDraft();
+  if(!draft)return;
+  try{
+    await saveScreeningPrompt({text:draft.text,mode:'edited',filename:'',generation:null},screeningPromptContext().signatures);
+    draft.applied=now();await save();
+    log('screening-prompt-synthesis-applied',{changes:draft.changes.length});
+    toast('Screening prompt updated from earlier rounds: '+draft.changes.join(' '));
+  }catch(error){draft.error=error.message;toast('The Screening prompt was not updated: '+error.message);}
+}
 async function ensembleAction(action,id){
   if(action==='stop'){controller?.abort();return;}
   await ensembleAfterRefresh();
@@ -3888,6 +3972,7 @@ async function ensembleAction(action,id){
     $('ensemble-size-mode-entered').checked=ensembleNextSize.mode==='entered';$('ensemble-size-mode-calculated').checked=ensembleNextSize.mode!=='entered';
     $('ensemble-size-custom').value=ensembleNextSize.mode==='entered'?ensembleNextSize.custom:'';syncEnsembleSizeMode();
     ensembleRequestedSize();
+    await ensembleApplySynthesisPrompt();
     await registerEnsemble();
     ensembleNextSize.mode='calculated';ensembleNextSize.custom='';
     return;
@@ -3913,6 +3998,9 @@ async function ensembleAction(action,id){
     if(!test?.skipped||main)return;
     const previous=structuredClone(state),archives=[...state.archives],restored=test.restoresArchived?archives.pop():null;
     await ensembleCommit(()=>{workspace.ensemble={test:restored?.test||null,archives,main:restored?.main||null};},()=>{workspace.ensemble=previous;});
+  }else if(action==='synthesise'){
+    if(ensembleCurrent())await ensembleSynthesise(true);
+    return;
   }else if(action==='analyse'){
     if(ensembleCurrent())await runEnsembleAnalysis(test);
     return;

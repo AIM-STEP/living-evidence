@@ -87,6 +87,9 @@ vm.runInNewContext(code.replace(/\ninit\(\);/, `
     this.useRecords=available=>{source.records=available?records:[];};
     this.startRefresh=()=>{busy='source-refresh';refreshPromise=Promise.resolve().then(()=>{busy='';refreshPromise=null;});};
     this.setBusy=value=>{busy=value;};
+    this.synthesis=()=>workspace.screeningSynthesis;
+    this.stubPrompt=saveFn=>{let text=protocol.prompt,n=1;currentScreeningPrompt=()=>({current:true,text,hash:'h'+n});
+      toast=()=>{};screeningPromptContext=()=>({signatures:{}});saveScreeningPrompt=async draft=>{saveFn(draft);text=draft.text;n++;};};
   },registerEnsemble,ensembleRequestedSize,ensembleReportSheets,showEnsembleMetric,ensembleMetrics,screeningNotesText,renderPilotDocumentLock,ensembleLegacyNotesText,ensembleState,ensembleTestSetFile,ensembleReferenceEntries,ensembleAction,ensembleAudit,ensembleTestReport,ensembleCurrent,importEnsembleReference,
     restoreLegacyResults(id){
       screeningStagesReady=()=>true;
@@ -584,6 +587,45 @@ el('ensemble-size-prevalence').value='100';
     assert(w.ensembleState().test.protocol&&w.ensembleState().test.models,'The skipped registration records the prompt and models used');
     w.renderEnsemble();assert.doesNotMatch(el('ensemble-skip-status').innerHTML,/Undo skip/,'No undo after Main screening starts');
     await w.ensembleAction('unskip-pilot');assert(w.ensembleState().test.skipped);
+  }
+  // Earlier rounds are analysed afterwards, all analysed rounds are combined into one block at the end of
+  // Screening notes, and rules missing from the prompt are saved into it when the next round is drawn.
+  {
+    let failAnalysis=true,savedPrompt=null;const synth=[],revise=[],backfill=[];
+    w.setup(records,protocol,async (_base,request)=>{
+      if(request.action==='screening-ensemble-config')return {version:method.version,models};
+      if(request.action==='screening-pilot-analysis'){if(failAnalysis)throw new Error('offline');backfill.push(request.report);
+        return {model:'gpt-6.2-astra',summary:'Round lesson.',notes:['Round lesson.'],causes:[{cause:'Missing design',records:1}],recommendations:[]};}
+      if(request.action==='screening-pilot-synthesis'){synth.push(request);return {model:'gpt-6.2-astra',summary:'Same cause twice.',notes:['Treat an unreported design as Uncertain.'],prompt_rules:['Do not exclude when the design is not reported.']};}
+      if(request.action==='screening-prompt-revise'){revise.push(request);return {model:'gpt-6.2-astra',prompt:request.prompt+'\nUnreported design is Uncertain.',changes:['Added a rule for unreported design.']};}
+      return Number(request.record.title.split(' ').at(-1))>=200?readings('no','no','no'):readings('yes','yes','yes');
+    });
+    w.stubPrompt(draft=>{savedPrompt=draft.text;});
+    const waitFor=async check=>{for(let i=0;i<100&&!check();i++)await new Promise(resolve=>setTimeout(resolve,5));};
+    const round=async()=>{
+      el('ensemble-size-total').value='';el('ensemble-size-prevalence').value='100';el('ensemble-size-mode-entered').checked=true;el('ensemble-size-custom').value='20';
+      await calculator.handlers.submit({preventDefault(){}});
+      const test=w.ensembleState().test,[header,...rows]=w.ensembleTestSetFile(test,'csv').text.replace(/^\uFEFF/,'').trimEnd().split('\r\n');
+      await runPilot();await w.importEnsembleReference([header,...rows.map(row=>fill(row,'Include'))].join('\r\n'));
+      w.renderEnsemble();return test;
+    };
+    const first=await round();await new Promise(resolve=>setTimeout(resolve,20));
+    assert(w.ensembleTestReport(first).missed.length>0&&!first.analysis,'Round 1 missed records and its analysis failed');
+    failAnalysis=false;
+    const second=await round();
+    await waitFor(()=>w.synthesis()&&!el('ensemble-pilot-results').innerHTML.includes('disabled data-ensemble="next-round"'));
+    assert(second.analysis&&!second.analysis.backfilled,'Round 2 is analysed as usual');
+    assert(first.analysis?.backfilled,'Round 1 is analysed afterwards');
+    assert.equal(synth.length,1);assert.equal(JSON.stringify(synth[0].rounds.map(r=>r.round)),'[1,2]');
+    assert.equal(synth[0].prompt,protocol.prompt,'The synthesis sees the current prompt');
+    assert.match(w.screeningNotesText(),/Synthesis of 2 pilot rounds · [\d-]+\n- Treat an unreported design as Uncertain\.$/,'The synthesis is the last block of Screening notes');
+    assert.equal(revise.length,1);assert.equal(revise[0].notes,'- Do not exclude when the design is not reported.');
+    assert.match(el('ensemble-pilot-results').innerHTML,/The Screening prompt will gain 1 rule from earlier rounds/);
+    w.renderEnsemble();await new Promise(resolve=>setTimeout(resolve,20));
+    assert.equal(synth.length,1,'Rendering again does not repeat the synthesis');
+    await w.ensembleAction('next-round');
+    assert.equal(savedPrompt,protocol.prompt+'\nUnreported design is Uncertain.','The rules are saved into the prompt before the next round');
+    assert(w.synthesis().promptDraft.applied);assert.equal(w.ensembleState().archives.length,2,'The next round is drawn');
   }
   console.log('PASS sample calculator, three-model routing, quotes, exact thresholds, offline test-set draw, export and gold-standard import, round history for existing projects, sensitivity gate, optional repeats, and Main audit failover/export');
 })().catch(error=>{console.error(error);process.exitCode=1;});
