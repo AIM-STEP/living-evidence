@@ -92,7 +92,7 @@ vm.runInNewContext(code.replace(/\ninit\(\);/, `
     this.stubPrompt=saveFn=>{let text=protocol.prompt,n=1;currentScreeningPrompt=()=>({current:true,text,hash:'h'+n});
       ensembleProtocol=()=>({...protocol,prompt:text,promptHash:'h'+n});
       toast=()=>{};screeningPromptContext=()=>({signatures:{}});saveScreeningPrompt=async draft=>{saveFn(draft);text=draft.text;n++;};};
-  },registerEnsemble,ensembleRequestedSize,ensembleReportSheets,showEnsembleMetric,ensembleMetrics,screeningNotesText,renderPilotDocumentLock,ensembleLegacyNotesText,ensembleState,ensembleTestSetFile,ensembleReferenceEntries,ensembleAction,ensembleAudit,ensembleTestReport,ensembleCurrent,importEnsembleReference,ensemblePassConditions,ensembleMainSheets,
+  },registerEnsemble,ensembleRequestedSize,ensembleReportSheets,showEnsembleMetric,ensembleMetrics,screeningNotesText,renderPilotDocumentLock,ensembleLegacyNotesText,ensembleState,ensembleTestSetFile,ensembleReferenceEntries,ensembleAction,ensembleAudit,ensembleTestReport,ensembleCurrent,importEnsembleReference,ensemblePassConditions,ensembleMainSheets,ensembleAiResultSheets,
     restoreLegacyResults(id){
       screeningStagesReady=()=>true;
       workspace.pilot.rounds=[{ids:[id]}];
@@ -239,6 +239,11 @@ el('ensemble-size-prevalence').value='100';
   test.gold={};w.renderEnsemble();
   assert.match(results.innerHTML,/Pilot screening complete · 50 records\. Waiting for the human screening results \(gold standard\) · 0 \/ 50 uploaded\./);
   assert(!results.innerHTML.includes('verdict'),'No result before the gold standard is checked');
+  assert.match(results.innerHTML,/data-ensemble="ai-results"[^>]*>Download AI screening results \(Excel\)/,'The AI results can be downloaded before the human results are uploaded');
+  const aiSheets=w.ensembleAiResultSheets(test);
+  assert.equal(JSON.stringify(aiSheets.map(x=>x.name)),JSON.stringify(['Summary','AI results']));
+  assert.equal(aiSheets[1].rows.length,51,'One row per test record');assert.equal(aiSheets[1].rows[0][0],'Record ID');
+  assert(aiSheets[1].rows.slice(1).every(row=>['Include','Unclear','Exclude'].includes(row[4])),'Each record has the AI decision');
   test.gold=savedGold;w.renderEnsemble();
   assert.match(el("ensemble-overall").innerHTML,/class="verdict pass">Passed\. Main screening is open\./);
   assert.match(el("ensemble-overall").innerHTML,/One-sided 95% lower bound<\/span><small class="metric-target">Target ≥ 95% · met<\/small>/);

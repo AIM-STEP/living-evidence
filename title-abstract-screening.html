@@ -3134,7 +3134,7 @@ function renderEnsemblePilotResults(test){
   if(!report){
     const gold=test.ids.filter(id=>test.gold[id]).length;
     panel.innerHTML='<p class="hint">Pilot screening complete · '+total.toLocaleString()+' records. Waiting for the human screening results (gold standard) · '+
-      gold.toLocaleString()+' / '+total.toLocaleString()+' uploaded.</p>';
+      gold.toLocaleString()+' / '+total.toLocaleString()+' uploaded.</p><div class="toolbar">'+ensembleButton('ai-results','Download AI screening results (Excel)',!!busy)+'</div>';
     return;
   }
   // The Test result is the combined result of every completed round, shown above Earlier rounds (user decisions, 2026-12-14).
@@ -3172,7 +3172,7 @@ function renderEnsemblePilotResults(test){
 
     (incomplete?ensembleButton('append','Randomly draw more records',!!busy):'')+
     (test.approved&&!ensembleState()?.main?ensembleButton('unapprove-pilot','Undo approval',!!busy):'')+
-    ensembleButton('report','Download validation report (Excel)',!!busy)+
+    ensembleButton('report','Download validation report (Excel)',!!busy)+ensembleButton('ai-results','Download AI screening results (Excel)',!!busy)+
     (report.replay.n<report.replay.planned?ensembleButton('repeat',report.replay.n?'Resume stability check':'Run stability check (10%)',!!busy):'')+'</div>';
   if(!report.passed&&!test.approved)content+=ensembleCriteriaSuggestionsHtml()+ensembleNextRoundHtml(test);
   panel.innerHTML=content;
@@ -3904,6 +3904,22 @@ async function ensembleRun(kind){
 // The pilot validation report as an Excel workbook: the verdict and metrics, every test record with
 // the human and model decisions, the missed eligible records, each model's own results and the
 // registered settings needed to reproduce the test.
+// The AI's decisions for this round's test set, available as soon as the models finish and before the human
+// results are uploaded (user decision, 2026-12-14). Record ID is the imported file's first-column ID.
+function ensembleAiResultSheets(test){
+  const label=value=>ensembleLabels[value]||value||'',route={include:'Include',human:'Unclear',exclude:'Exclude'};
+  const evidence=result=>(result.evidence||[]).map(item=>item.dimension+': '+item.type+(item.quote?' ("'+item.quote+'")'+(item.verified?'':' [quote not found]'):'')).join('\n');
+  const ids=test.ids.filter(id=>test.results[id]),count=r=>ids.filter(id=>test.results[id].route===r).length;
+  const summary=[['Item','Value','Meaning'],['Test set records',test.ids.length,''],['Screened by the models',ids.length,''],
+    ['Include',count('include'),'The models keep the record.'],['Unclear',count('human'),'The models disagreed or were unsure.'],
+    ['Exclude',count('exclude'),'All three models excluded it with verified abstract evidence.'],
+    ...ensembleMethod.roles.map(role=>[ensembleNames[role]+' model',test.models?.[role]||'','']),['Drawn at',test.at||'',''],['Sample token',ensembleSampleToken(test),'']];
+  const head=['Record ID','Title','Year','DOI','AI decision','GPT','GPT reason','DeepSeek','DeepSeek reason','JEV','JEV independent','JEV check of GPT','JEV check of DeepSeek','JEV evidence from the abstract','Evidence confidence'];
+  const rows=ids.map(id=>{const r=recordById.get(id)||{},result=test.results[id],raw=result.raw||{};
+    return [importFileId(r)?.value||id,r.title||'',r.year||'',r.doi||'',route[result.route]||label(result.route),label(result.votes?.gpt),raw.gpt?.reason||'',label(result.votes?.deepseek),raw.deepseek?.reason||'',
+      label(result.votes?.jev),label(raw.jev?.independent),raw.jev?.checks?.gpt||'',raw.jev?.checks?.deepseek||'',evidence(result),result.confidence||''];});
+  return [{name:'Summary',layout:'table',rows:summary},{name:'AI results',layout:'table',rows:[head,...rows]}];
+}
 // The validation report covers every completed round: the Summary is the combined result the Test result shows,
 // with one row per round, every record and miss labelled by round, and each round's settings (user decision, 2026-12-14).
 function ensembleReportSheets(test,report){
@@ -4290,6 +4306,10 @@ async function ensembleAction(action,id){
     if(!test?.skipped||main)return;
     const previous=structuredClone(state),archives=[...state.archives],restored=test.restoresArchived?archives.pop():null;
     await ensembleCommit(()=>{workspace.ensemble={test:restored?.test||null,archives,main:restored?.main||null};},()=>{workspace.ensemble=previous;});
+  }else if(action==='ai-results'){
+    if(!ensembleCurrent()||!test||!globalThis.AimstepExtractionResults)return;
+    download('title-abstract-pilot-ai-results-'+stamp()+'.xlsx',AimstepExtractionResults.mime,AimstepExtractionResults.workbook(ensembleAiResultSheets(test)));
+    return;
   }else if(action==='main-excel'){
     if(!ensembleCurrent()||!main||!globalThis.AimstepExtractionResults)return;
     download('title-abstract-main-screening-'+stamp()+'.xlsx',AimstepExtractionResults.mime,AimstepExtractionResults.workbook(ensembleMainSheets()));
