@@ -164,3 +164,8 @@ cd tools && python3 -B -m unittest test_typesafe_model.py
 - Main screening 暂停时的显示（2026-12-14 用户决定）：暂停或未完成时，面板只保留 Resume model screening 和 Download screening report (Excel)；删除 Included / Excluded / Human decisions 浏览按钮和旧的 JSON 报告按钮。排除抽查需要人工核查时，核查界面仍显示。
 - 试筛 AI 结果下载（2026-12-14 用户决定）：每轮 AI 筛完测试集后即显示 Download AI screening results (Excel)（上传人工结果前后均可用）。工作簿含 Summary（Include / Unclear / Exclude 数量、模型版本、抽样时间与样本标识）和 AI results（Record ID 为导入文件首列 ID，含 AI 决定、三个模型的判断与理由、JEV 核查与引用证据、证据信心）。 按钮位置（2026-12-14 用户决定）：放在 Test set 一行 Download test set 之后、Upload human screening results 之前，不再出现在结果区。
 - 试筛完成后的显示（2026-12-14 用户决定）：“Pilot screening complete” 按钮后显示 AI 对测试集的结果 “N included · N excluded · N unclear”；不再显示 “Waiting for the human screening results (gold standard) …” 等待说明。
+
+## 2026-12-14 · Prompt decision words and when rounds are analysed
+
+- A saved Screening prompt may define its own output, for example `"decision":"INCLUDE|EXCLUDE|UNCLEAR"`. DeepSeek followed that format, so its decisions were rejected as invalid and counted as Uncertain. Automatic exclusion was then impossible, and too many records went to Unclear. The server now reads INCLUDE/EXCLUDE/UNCLEAR (and Uncertain) as yes/no/maybe. The model instruction also says the decision must keep those meanings. Unknown words are still invalid.
+- A pilot round is now analysed, and its key lessons added to Screening notes, whenever it shows an error, whether it passed or not. Errors are: a missed eligible record, an invalid model reply, or a human-excluded record the models did not exclude. Approved rounds are not analysed.

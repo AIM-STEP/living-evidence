@@ -420,7 +420,7 @@ th{background:#f4f4f4}
 <p class="notice error" id="screening-prompt-error" role="alert" hidden></p><div class="toolbar"><button type="button" class="btn small" id="export-screening-prompt" aria-haspopup="menu" aria-expanded="false" aria-controls="screening-prompt-export-menu" disabled><span data-ui-localize>Export</span><span aria-hidden="true"> ▾</span></button><div id="screening-prompt-export-menu" class="source-export-menu" role="menu" aria-labelledby="export-screening-prompt" hidden><button type="button" role="menuitem" data-prompt-export="txt">TXT (.txt)</button><button type="button" role="menuitem" data-prompt-export="md">Markdown (.md)</button><button type="button" role="menuitem" data-prompt-export="json">JSON (.json)</button></div><button type="button" class="btn small" id="save-screening-prompt" data-ui-localize disabled>Save</button></div>
 </div></dialog>
 <dialog id="screening-notes-dialog" class="dialog" aria-labelledby="screening-notes-title"><div class="panel-head"><h2 id="screening-notes-title" data-ui-localize>Screening notes</h2><button type="button" class="source-delete" id="close-screening-notes" aria-label="Close screening notes">×</button></div><div class="panel-body">
-<p class="hint" data-ui-localize>Notes for the next pilot. When a pilot fails, the AI analysis of its validation report is added here; edit freely and use the notes to revise the Screening prompt or criteria.</p>
+<p class="hint" data-ui-localize>Notes for the next pilot. When a pilot round misses eligible records, leaves human-excluded records unexcluded or gets invalid model replies, the AI analysis of its validation report is added here; edit freely and use the notes to revise the Screening prompt or criteria.</p>
 <p class="hint" id="screening-notes-status" role="status" hidden></p>
 <label class="label" for="screening-notes-text" data-ui-localize>Notes</label><textarea class="textarea" id="screening-notes-text" rows="15" maxlength="100000" autocomplete="off" style="width:100%"></textarea>
 <p class="notice error" id="screening-notes-error" role="alert" hidden></p><div class="toolbar"><button type="button" class="btn small" id="save-screening-notes" data-ui-localize disabled>Save</button><button type="button" class="btn small" id="clear-screening-notes" data-ui-localize>Clear</button></div>
@@ -429,7 +429,7 @@ th{background:#f4f4f4}
 <script src="app/extraction-results.js?v=20261116-study-links"></script>
 <script src="app/screening-dedup-export.js?v=duplicates-five-columns-v2"></script>
 <script src="app/screening-dedup.js?v=report-dedup-v3"></script>
-<script src="app/screening-ensemble.js?v=4"></script>
+<script src="app/screening-ensemble.js?v=5"></script>
 <script src="app/screening-stages.js?v=framework-editor-v3"></script>
 <script src="app/screening-criteria-suggestions.js?v=1"></script>
 <script src="app/screening-calibration.js?v=20261116-feedback-prompt-v2"></script>
@@ -3162,8 +3162,9 @@ function renderEnsemblePilotResults(test){
         (m.pooledAll!=null?'<div class="metric-pooled" title="All rounds combined"><strong>'+esc(m.pooledAll)+'</strong><span>All '+n+' rounds</span></div>':'')+'</div>';
     }).join('')+'</div>'+ensemblePassConditionsHtml(test,report);
   let content='';
-  // Any round that missed an eligible record is analysed, whether it failed or cannot be judged yet (decision 2026-12-14).
-  const failed=!report.passed&&!test.approved&&report.missed.length>0;
+  // A round is analysed whenever it shows something to learn: a missed eligible record, an invalid model reply, or
+  // a human-excluded record the models did not exclude, whether or not it passed (decision 2026-12-14).
+  const failed=ensembleRoundHasErrors(test,report);
   if(failed){
     if(!test.analysis&&!ensembleAnalysisTried.has(test)){ensembleAnalysisTried.add(test);setTimeout(()=>runEnsembleAnalysis(test).catch(()=>{}),0);}
     // The analysis runs in the background and goes into Screening notes; only a failure is shown here.
@@ -4036,21 +4037,27 @@ function ensembleAnalysisInput(test,report){
   const label=value=>ensembleLabels[value]||value||'';
   const number=new Map(test.ids.map((id,i)=>[id,i+1]));
   const pct=value=>value==null?null:Math.round(value*10000)/100;
+  const detail=id=>{
+    const r=recordById.get(id)||{},result=test.results[id]||{},raw=result.raw||{};
+    return {record:number.get(id),title:r.title||'',abstract:String(r.abstract||'').slice(0,3000),human:label(test.gold[id]),route:label(result.route),
+      gpt:label(result.votes?.gpt),gptReason:raw.gpt?.reason||'',deepseek:label(result.votes?.deepseek),deepseekReason:raw.deepseek?.reason||'',
+      jev:label(result.votes?.jev),invalidReplies:result.invalid||[],confidence:result.confidence||'',
+      jevEvidence:(result.evidence||[]).map(item=>({criterion:item.dimension,type:item.type,quote:item.quote||''}))};
+  };
   return {metrics:{testRecords:test.ids.length,eligible:report.eligible,eligibleRequired:test.eligibleTarget,missed:report.missed.length,
       sensitivityPercent:pct(report.sensitivity),lowerBoundPercent:pct(report.lower),specificityPercent:pct(report.specificity),accuracyPercent:pct(report.accuracy),
       mcc:report.mcc,routes:report.routes,invalidReplies:report.invalidRecords,unverifiedQuotes:report.failedQuotes,
       models:Object.fromEntries(ensembleMethod.roles.map(role=>[ensembleNames[role],report.models[role].confusion]))},
     prompt:test.protocol?.prompt||'',screeningNotes:test.protocol?.notes||'',criteria:test.protocol?.criteria||[],
-    missed:report.missed.slice(0,60).map(({id})=>{
-      const r=recordById.get(id)||{},result=test.results[id]||{},raw=result.raw||{};
-      return {record:number.get(id),title:r.title||'',abstract:String(r.abstract||'').slice(0,3000),human:label(test.gold[id]),
-        gpt:label(result.votes?.gpt),gptReason:raw.gpt?.reason||'',deepseek:label(result.votes?.deepseek),deepseekReason:raw.deepseek?.reason||'',
-        jev:label(result.votes?.jev),jevEvidence:(result.evidence||[]).map(item=>({criterion:item.dimension,type:item.type,quote:item.quote||''}))};
-    })};
+    missed:report.missed.slice(0,60).map(({id})=>detail(id)),
+    notExcluded:(report.overcalled||[]).slice(0,40).map(({id})=>detail(id))};
+}
+function ensembleRoundHasErrors(test,report){
+  return !!report&&!test.approved&&(report.missed.length>0||report.invalidRecords>0||(report.overcalled||[]).length>0);
 }
 async function runEnsembleAnalysis(test){
   const report=ensembleTestReport(test);
-  if(!report||report.passed||test.analysis||ensembleAnalysing)return;
+  if(!ensembleRoundHasErrors(test,report)||test.analysis||ensembleAnalysing)return;
   ensembleAnalysing=test;ensembleAnalysisError.delete(test);render();
   try{
     const base=await findTypesafeBackend();
@@ -4131,8 +4138,7 @@ function ensembleRounds(){
     .filter(({test})=>test&&!test.skipped&&test.ids?.length&&test.sourceSig===source.sourceSig);
 }
 function ensembleNeedsAnalysis(test){
-  const report=ensembleTestReport(test);
-  return !!report&&!report.passed&&!test.approved&&report.missed.length>0&&!test.analysis;
+  return !test.analysis&&ensembleRoundHasErrors(test,ensembleTestReport(test));
 }
 function ensembleSynthesisDraft(){
   const draft=workspace?.screeningSynthesis?.promptDraft,prompt=ensembleScreeningPromptInUse();

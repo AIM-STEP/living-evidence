@@ -92,7 +92,7 @@ vm.runInNewContext(code.replace(/\ninit\(\);/, `
     this.stubPrompt=saveFn=>{let text=protocol.prompt,n=1;currentScreeningPrompt=()=>({current:true,text,hash:'h'+n});
       ensembleProtocol=()=>({...protocol,prompt:text,promptHash:'h'+n});
       toast=()=>{};screeningPromptContext=()=>({signatures:{}});saveScreeningPrompt=async draft=>{saveFn(draft);text=draft.text;n++;};};
-  },registerEnsemble,ensembleRequestedSize,ensembleReportSheets,showEnsembleMetric,ensembleMetrics,screeningNotesText,renderPilotDocumentLock,ensembleLegacyNotesText,ensembleState,ensembleTestSetFile,ensembleReferenceEntries,ensembleAction,ensembleAudit,ensembleTestReport,ensembleCurrent,importEnsembleReference,ensemblePassConditions,ensembleMainSheets,ensembleAiResultSheets,
+  },registerEnsemble,ensembleRequestedSize,ensembleReportSheets,showEnsembleMetric,ensembleMetrics,screeningNotesText,renderPilotDocumentLock,ensembleLegacyNotesText,ensembleState,ensembleTestSetFile,ensembleReferenceEntries,ensembleAction,ensembleAudit,ensembleTestReport,ensembleCurrent,importEnsembleReference,ensemblePassConditions,ensembleMainSheets,ensembleAiResultSheets,ensembleRoundHasErrors,
     restoreLegacyResults(id){
       screeningStagesReady=()=>true;
       workspace.pilot.rounds=[{ids:[id]}];
@@ -449,6 +449,11 @@ el('ensemble-size-prevalence').value='100';
   assert.equal(analysisRequests.length,1,'A failed pilot is analysed once automatically');
   assert.equal(analysisRequests[0].missed.length,failedReport.missed.length);
   assert(analysisRequests[0].missed[0].abstract&&analysisRequests[0].missed[0].gptReason,'The analysis sees each missed record with its abstract and reasons');
+  assert(Array.isArray(analysisRequests[0].notExcluded),'The analysis also sees human-excluded records the models did not exclude');
+  // Rounds are analysed whenever they show an error, even when they pass: misses, invalid replies or unexcluded records.
+  const needs=(test,report)=>w.ensembleRoundHasErrors(test,{missed:[],invalidRecords:0,overcalled:[],...report});
+  assert(needs({},{overcalled:[{id:'r1'}]})&&needs({},{invalidRecords:2})&&needs({},{missed:[{id:'r1'}]}),'Any error triggers the analysis');
+  assert(!needs({},{})&&!needs({approved:true},{overcalled:[{id:'r1'}]}),'A clean or approved round is not analysed');
   assert.equal(failing.analysis.summary,'Synthetic summary of the failed pilot.');
   assert.match(w.screeningNotesText(),/^Pilot \d{4}-\d\d-\d\d · 50 records · sensitivity [\d.]+% \(lower bound [\d.]+%\) · \d+\/50 eligible missed\n- Mark criteria the abstract does not report as Uncertain, not Exclude\.\n- Recheck human result #5\.$/,'Screening notes get one results line and the key changes');
   assert(!w.screeningNotesText().includes('Synthetic summary'),'The long analysis stays in the background');

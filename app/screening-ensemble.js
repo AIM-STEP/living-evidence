@@ -153,7 +153,7 @@
       decisions.map(actual=>[actual,Object.fromEntries(decisions.map(predicted=>[predicted,0]))]))}]));
     const cells=Object.fromEntries(decisions.flatMap(a=>decisions.flatMap(b=>decisions.map(c=>[[a,b,c].join('/'),{total:0,eligible:0}]))));
     const confidence=Object.fromEntries(['high','medium','low'].map(level=>[level,{total:0,eligible:0}]));
-    const missed=[],years={},disagreements=[];
+    const missed=[],overcalled=[],years={},disagreements=[];
     let failedQuotes=0,quoteAssessments=0,invalidRecords=0;
     for(const id of ids){
       const result=test.results[id],actual=keep(test.gold[id]),votes=result.votes;
@@ -175,6 +175,8 @@
         if(actual)confidence[result.confidence].eligible++;
       }
       if(actual&&result.route==='exclude')missed.push({id,title:records.get(id)?.title,combo,modelsExcluding:roles.filter(role=>votes[role]==='no')});
+      // Human-excluded records the models did not exclude: each one adds full-text workload.
+      if(!actual&&result.route!=='exclude')overcalled.push({id,title:records.get(id)?.title,combo,route:result.route});
       if(test.replay[id]&&(test.replay[id].route!==result.route||roles.some(role=>test.replay[id].votes[role]!==votes[role])))disagreements.push(id);
     }
     for(const model of Object.values(models)){
@@ -199,7 +201,7 @@
     // With a recorded library size, judge sensitivity across the library's estimated eligible records.
     const libraryEligible=test.libraryTotal&&ids.length?Math.max(n,Math.round(n*test.libraryTotal/ids.length)):null;
     const lower=libraryEligible?finiteLower(tp,n,libraryEligible):exactLower(tp,n),ci=n?[exactLower(tp,n,.025),1-exactLower(fn,n,.025)]:null;
-    return {...metrics,lower,libraryEligible,ci,lossCI:ci?[1-ci[1],1-ci[0]]:null,eligible:n,missed,models,cells,confidence,years,postCutoff,ranges,
+    return {...metrics,lower,libraryEligible,ci,lossCI:ci?[1-ci[1],1-ci[0]]:null,eligible:n,missed,overcalled,models,cells,confidence,years,postCutoff,ranges,
       failedQuotes,quoteFailureShare:ratio(failedQuotes,quoteAssessments),invalidRecords,invalidShare:ratio(invalidRecords,ids.length),
       replay:{n:Object.keys(test.replay).length,planned:Math.ceil(test.ids.length*.1),disagreements},
       passed:ids.length===test.ids.length&&lower!==null&&lower>=.95};
