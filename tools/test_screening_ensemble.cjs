@@ -250,6 +250,7 @@ el('ensemble-size-prevalence').value='100';
   assert(aiSheets[1].rows.slice(1).every(row=>['Include','Unclear','Exclude'].includes(row[4])),'Each record has the AI decision');
   test.gold=savedGold;w.renderEnsemble();
   assert.match(el("ensemble-overall").innerHTML,/class="verdict pass">Passed\. Main screening is open\./);
+  assert.match(el('ensemble-pilot-results').innerHTML,/Test set · round \d+ \(optional\)[\s\S]*data-ensemble="next-round"/,'A passed round can still be followed by another before Main screening starts');
   assert.match(el("ensemble-overall").innerHTML,/One-sided 95% lower bound<\/span><small class="metric-target">Target ≥ 95% · met<\/small>/);
   assert.match(el("ensemble-overall").innerHTML,/Target: 95% upper bound ≤ 5% · met/);assert.match(el("ensemble-overall").innerHTML,/No preset target · higher is better \(max 1\)/);
   assert.match(el("ensemble-overall").innerHTML,/Specificity \(ineligible records excluded\)/);assert(el("ensemble-overall").innerHTML.includes('Workload saved vs double screening'),'Workload saved is shown with the evidence loss rate');assert(!/<span>Accuracy<\/span>/.test(el("ensemble-overall").innerHTML),'Accuracy is reference only and stays in the report');
