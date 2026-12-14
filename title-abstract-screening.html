@@ -2930,17 +2930,22 @@ function ensemblePooledTests(test){
   const same=key(test);
   return [...(ensembleState()?.archives||[]).map(a=>a.test),test].filter(t=>t?.protocol&&t.models&&key(t)===same&&ensemblePilotAssessed(t)&&ensembleReferenceComplete(t));
 }
-// Every completed round on the same records, whatever its prompt, criteria or models: shown for reference
-// only, never used for the pass decision (user decision, 2026-12-14).
+// Every completed round on the same records, whatever its prompt, criteria or models. The Test result is the
+// combined result of all of them, and it can pass the pilot (user decision, 2026-12-14, replacing the earlier
+// reference-only use).
 function ensembleAllRounds(test){
   return [...(ensembleState()?.archives||[]).map(a=>a.test),test].filter(t=>t&&!t.skipped&&t.sourceSig===test.sourceSig&&ensemblePilotAssessed(t)&&ensembleReferenceComplete(t));
+}
+// The combined test and report the Test result shows: all rounds together, or this round when it is the only one.
+function ensembleOverall(test,report){
+  return report.pooledAll?{test:report.pooledAll.test,report:report.pooledAll.report,rounds:report.pooledAll.rounds}:{test,report,rounds:1};
 }
 function ensembleTestReport(test){
   if(!test||!ensemblePilotAssessed(test)||!ensembleReferenceComplete(test))return null;
   const replayCount=Object.keys(test.replay).length;
   const rounds=ensemblePooledTests(test),allRounds=ensembleAllRounds(test);
   const cached=ensembleFastReport.get(test);
-  if(cached?.replay.n===replayCount&&cached.sampleSize===test.ids.length&&(cached.pooled?.rounds||1)===Math.max(1,rounds.length)&&(cached.pooledAll?.rounds||0)===(allRounds.length>Math.max(1,rounds.length)?allRounds.length:0))return cached;
+  if(cached?.replay.n===replayCount&&cached.sampleSize===test.ids.length&&(cached.pooled?.rounds||1)===Math.max(1,rounds.length)&&(cached.pooledAll?.rounds||0)===(allRounds.length>1?allRounds.length:0))return cached;
   const report=ensembleMethod.report(test,recordById);
   report.sampleSize=test.ids.length;
   Object.assign(report,ensemblePassRule(report,test.eligibleTarget));
@@ -2952,10 +2957,13 @@ function ensembleTestReport(test){
     report.pooled={rounds:rounds.length,test:pooledTest,report:pooled};
     if(!report.passed&&pooled.passed){report.passed=true;report.passedOnPooled=true;}
   }
-  if(allRounds.length>Math.max(1,rounds.length)){
+  if(allRounds.length>1){
     const merge=field=>Object.assign({},...allRounds.map(t=>t[field]));
     const allTest={...test,ids:allRounds.flatMap(t=>t.ids),results:merge('results'),gold:merge('gold'),replay:merge('replay')};
-    report.pooledAll={rounds:allRounds.length,test:allTest,report:ensembleMethod.report(allTest,recordById)};
+    const all=ensembleMethod.report(allTest,recordById);
+    Object.assign(all,ensemblePassRule(all,test.eligibleTarget));
+    report.pooledAll={rounds:allRounds.length,test:allTest,report:all};
+    if(!report.passed&&all.passed){report.passed=true;report.passedOnAll=true;}
   }
   ensembleFastReport.set(test,report);
   return report;
@@ -3096,20 +3104,23 @@ function renderEnsemblePilotResults(test){
       gold.toLocaleString()+' / '+total.toLocaleString()+' uploaded.</p>';
     return;
   }
-  const heading='<div class="test-result-head"><h3 class="sub-head">Test result</h3>';
-  const incomplete=report.eligible<test.eligibleTarget,small=' (the reference set has '+report.eligible+' eligible records; '+test.eligibleTarget+' are needed for the lower-bound test)';
-  const verdict=test.approved?'Approved by the reviewer (the pass criterion was not met). Main screening is open.':report.passedOnPooled?'Passed on the pooled results of '+report.pooled.rounds+' rounds with the same prompt, criteria and models. Main screening is open.':
-    report.passed?(report.basis==='sensitivity'?'Passed on sensitivity ≥ 95%'+small+'. Main screening is open.':'Passed. Main screening is open.'):
-    report.basis==='insufficient'?'Not yet assessable. The reference set has '+report.eligible+' eligible records; at least '+ENSEMBLE_MIN_ELIGIBLE+' are needed (or '+test.eligibleTarget+' for the lower-bound test). Draw more records or pool more rounds.':
+  // The Test result combines every completed round (user decision, 2026-12-14); the latest round is shown beside it.
+  const overall=ensembleOverall(test,report),all=overall.report,n=overall.rounds;
+  const heading='<div class="test-result-head"><h3 class="sub-head">Test result'+(n>1?' · all '+n+' rounds combined':'')+'</h3>';
+  const incomplete=report.eligible<test.eligibleTarget;
+  const verdict=test.approved?'Approved by the reviewer (the pass criterion was not met). Main screening is open.':
+    report.passed?'Passed'+(report.passedOnAll?' on all '+n+' rounds combined':report.passedOnPooled?' on '+report.pooled.rounds+' pooled rounds with the same prompt':n>1?' on the latest round':'')+'. Main screening is open.':
+    all.basis==='insufficient'?'Not yet assessable. '+(n>1?'All '+n+' rounds together have ':'The reference set has ')+all.eligible+' eligible records; at least '+ENSEMBLE_MIN_ELIGIBLE+' are needed (or '+test.eligibleTarget+' for the lower-bound test). Draw another round.':
     'Not passed. None of the pass conditions below is met.';
   // Laid out like the Screening source summary; each result opens how it was calculated.
   let content=heading+'<p class="verdict '+(report.passed||test.approved?'pass':'fail')+'">'+esc(verdict)+'</p></div>'+ensemblePassConditionsHtml(test,report)+
     '<div class="source-summary metric-summary">'+ensembleMetrics(test,report).map(m=>{
-      const key=['lower','fnr','weighted'].includes(m.key)||m.key==='sensitivity'&&report.basis==='sensitivity';
+      const key=['lower','fnr','weighted'].includes(m.key)||m.key==='sensitivity'&&all.basis==='sensitivity';
       return '<div role="button" tabindex="0" data-ensemble-metric="'+m.key+'"'+(key?' class="key-metric"':'')+' title="How this is calculated"><div class="metric-main">'+
         '<strong>'+esc(m.value)+'</strong><span>'+esc(m.label)+'</span>'+(m.target?'<small class="metric-target">'+esc(m.target)+'</small>':'')+'</div>'+
-        (m.pooled!=null||m.pooledAll!=null?'<div class="metric-pools">':'')+(m.pooled!=null?'<div class="metric-pooled" title="Rounds with the same prompt, criteria and models; used for the pass decision"><strong>'+esc(m.pooled)+'</strong><span>Same prompt · '+report.pooled.rounds+' rounds</span></div>':'')+
-        (m.pooledAll!=null?'<div class="metric-pooled" title="All completed rounds, whatever prompt they used; for reference only"><strong>'+esc(m.pooledAll)+'</strong><span>All '+report.pooledAll.rounds+' rounds · reference</span></div>':'')+(m.pooled!=null||m.pooledAll!=null?'</div>':'')+'</div>';
+        (m.latest!=null||m.pooled!=null?'<div class="metric-pools">':'')+(m.latest!=null?'<div class="metric-pooled" title="The latest round alone"><strong>'+esc(m.latest)+'</strong><span>Latest round</span></div>':'')+
+        (m.pooled!=null?'<div class="metric-pooled" title="Rounds with the same prompt, criteria and models"><strong>'+esc(m.pooled)+'</strong><span>Same prompt · '+report.pooled.rounds+' rounds</span></div>':'')+
+        (m.latest!=null||m.pooled!=null?'</div>':'')+'</div>';
     }).join('')+'</div>';
   // Any round that missed an eligible record is analysed, whether it failed or cannot be judged yet (decision 2026-12-14).
   const failed=!report.passed&&!test.approved&&report.missed.length>0;
@@ -3142,9 +3153,10 @@ function ensemblePassConditions(test,report){
     {label:scope+': sensitivity ≥ 95%',value:pct(r.sensitivity),
       status:r.eligible>=min&&r.eligible<target?(r.sensitivity!=null&&r.sensitivity>=.95?'met':'not-met'):'na',
       note:r.eligible>=target?'Not used: '+r.eligible+' eligible records, so the lower bound applies':r.eligible>=min?r.eligible+' eligible records ('+min+' to '+(target-1)+')':'Applies from '+min+' eligible records; '+r.eligible+' so far'}];
-  const list=rows('This round',report);
-  if(report.pooled)list.push(...rows('Same prompt · '+report.pooled.rounds+' rounds pooled',report.pooled.report));
-  else list.push({label:'Same prompt · pooled rounds',value:'—',status:'na',note:'No other completed round used the same prompt, criteria and models'});
+  const n=report.pooledAll?.rounds||1,list=[];
+  if(n>1)list.push(...rows('All '+n+' rounds combined',report.pooledAll.report));
+  if(report.pooled&&report.pooled.rounds<n)list.push(...rows('Same prompt · '+report.pooled.rounds+' rounds pooled',report.pooled.report));
+  list.push(...rows(n>1?'Latest round':'This round',report));
   list.push({label:'Reviewer approval',value:test.approved?'Approved':'—',status:test.approved?'met':'na',note:test.approved?'Approved on '+String(test.approved.at||'').slice(0,10):'Optional: Approve at the top of Pilot screening'});
   return list;
 }
@@ -3203,20 +3215,23 @@ function ensembleMetrics(test,report,pooled=true){
       target:lowerBasis?'Target: 95% upper bound ≤ 5%'+met(report.lower>=.95):few?'Target ≤ 5% while eligible records < '+test.eligibleTarget+met(report.sensitivity>=.95):needs},
     {key:'weighted',value:mcc(report.weightedMcc),label:'Weighted MCC (false negatives × 10)',target:'No preset target · higher is better (max 1)'}
   ];
-  if(pooled&&report.pooled){
-    const same=new Map(ensembleMetrics(report.pooled.test,report.pooled.report,false).map(m=>[m.key,m.value]));
-    for(const item of items)item.pooled=same.get(item.key);
+  if(!pooled)return items;
+  if(!report.pooledAll){
+    if(report.pooled){const same=new Map(ensembleMetrics(report.pooled.test,report.pooled.report,false).map(m=>[m.key,m.value]));for(const item of items)item.pooled=same.get(item.key);}
+    return items;
   }
-  if(pooled&&report.pooledAll){
-    const all=new Map(ensembleMetrics(report.pooledAll.test,report.pooledAll.report,false).map(m=>[m.key,m.value]));
-    for(const item of items)item.pooledAll=all.get(item.key);
-  }
-  return items;
+  // Several rounds: the main value is all rounds combined; the latest round and any same-prompt pool sit beside it.
+  const all=ensembleMetrics(report.pooledAll.test,report.pooledAll.report,false),latest=new Map(items.map(m=>[m.key,m.value]));
+  const same=report.pooled&&report.pooled.rounds<report.pooledAll.rounds?new Map(ensembleMetrics(report.pooled.test,report.pooled.report,false).map(m=>[m.key,m.value])):null;
+  for(const item of all){item.latest=latest.get(item.key);if(same)item.pooled=same.get(item.key);}
+  return all;
 }
 function showEnsembleMetric(key){
-  const test=ensembleCurrent()?ensembleState().test:null,report=ensembleTestReport(test);
-  const metric=report&&ensembleMetrics(test,report).find(m=>m.key===key);
+  const current=ensembleCurrent()?ensembleState().test:null,full=ensembleTestReport(current);
+  const metric=full&&ensembleMetrics(current,full).find(m=>m.key===key);
   if(!metric)return;
+  // The calculation is shown for the combined rounds, as on the Test result.
+  const {test,report}=ensembleOverall(current,full);
   const pct=ensemblePercent,{tp,fn,fp,tn}=report.confusion,r=report.routes,n=test.ids.length,label=value=>ensembleLabels[value]||value||'—';
   const table=rows=>'<table><tbody>'+rows.map(([a,b])=>'<tr><th>'+esc(a)+'</th><td>'+b+'</td></tr>').join('')+'</tbody></table>';
   const p=text=>'<p>'+text+'</p>';
@@ -3266,10 +3281,10 @@ function showEnsembleMetric(key){
     ['95% CI','1 − the exact sensitivity interval: '+(report.lossCI?pct(report.lossCI[0])+' to '+pct(report.lossCI[1]):'—')],
     ['Meaning','The share of eligible evidence the models would lose without human review.'],
     ['Target','The one-sided 95% upper bound (1 − lower bound for sensitivity = '+pct(report.lower==null?null:1-report.lower)+') must be at most 5%; this is the same requirement as a lower bound for sensitivity of at least 95% (protocol 4.4).']]);
-  if(report.pooledAll)body+='<p class="hint"><strong>All '+report.pooledAll.rounds+' rounds pooled, for reference</strong> (any prompt, criteria or models; '+
-    report.pooledAll.test.ids.length.toLocaleString()+' records, '+report.pooledAll.report.eligible+' eligible): '+esc(metric.pooledAll)+'. Not used for the pass decision, because earlier prompts do not show how the current one performs.</p>';
-  if(report.pooled)body+='<p class="hint"><strong>'+report.pooled.rounds+' rounds with the same prompt pooled</strong> (same prompt, criteria and models; '+
-    report.pooled.test.ids.length.toLocaleString()+' records, '+report.pooled.report.eligible+' eligible): '+esc(metric.pooled)+'. The pooled value is calculated the same way over all their records.</p>';
+  if(full.pooledAll)body+='<p class="hint"><strong>All '+full.pooledAll.rounds+' rounds combined</strong> ('+test.ids.length.toLocaleString()+' records, '+report.eligible+
+    ' eligible; any prompt, criteria or models). <strong>Latest round alone</strong> ('+current.ids.length.toLocaleString()+' records, '+full.eligible+' eligible): '+esc(metric.latest)+'.</p>';
+  if(metric.pooled!=null)body+='<p class="hint"><strong>'+full.pooled.rounds+' rounds with the same prompt pooled</strong> (same prompt, criteria and models; '+
+    full.pooled.test.ids.length.toLocaleString()+' records, '+full.pooled.report.eligible+' eligible): '+esc(metric.pooled)+'.</p>';
   $('ensemble-metric-title').textContent=metric.label+(key==='missed'?' ('+fn+')':'');
   $('ensemble-metric-body').innerHTML='<p class="metric-value">'+esc(metric.value)+'</p>'+body;
   $('ensemble-metric-dialog').showModal();
@@ -3768,7 +3783,7 @@ function ensembleReportSheets(test,report){
   const pct=value=>value==null?'':ensemblePercent(value);
   const range=values=>values?pct(values[0])+' – '+pct(values[1]):'';
   const ratio=(a,b)=>b?a/b:null;
-  const verdict=test.approved?'Approved by the reviewer on '+String(test.approved.at||'').slice(0,10)+' (pass criterion not met)':report.passedOnPooled?'Passed on '+report.pooled.rounds+' pooled rounds':report.passed?(report.basis==='sensitivity'?'Passed on sensitivity (eligible records below the requirement)':'Passed'):report.basis==='insufficient'?'Not yet assessable (fewer than '+ENSEMBLE_MIN_ELIGIBLE+' eligible records)':'Not passed';
+  const verdict=test.approved?'Approved by the reviewer on '+String(test.approved.at||'').slice(0,10)+' (pass criterion not met)':report.passedOnAll?'Passed on all '+report.pooledAll.rounds+' rounds combined':report.passedOnPooled?'Passed on '+report.pooled.rounds+' pooled rounds':report.passed?(report.basis==='sensitivity'?'Passed on sensitivity (eligible records below the requirement)':'Passed'):report.basis==='insufficient'?'Not yet assessable (fewer than '+ENSEMBLE_MIN_ELIGIBLE+' eligible records)':'Not passed';
   const {tp,fn,fp,tn}=report.confusion;
   const summary=[['Item','Value','Meaning'],
     ['Result',verdict,'Passed when the one-sided 95% lower bound for sensitivity is at least 95% and the reference set holds enough eligible records.'],
@@ -3781,7 +3796,7 @@ function ensembleReportSheets(test,report){
     ...(report.pooled?[['Pooled rounds',report.pooled.rounds,'Rounds with the same prompt, criteria and models (Screening notes may differ).'],
       ['Pooled sensitivity',pct(report.pooled.report.sensitivity),report.pooled.report.eligible+' eligible records across the pooled rounds.'],
       ['Pooled lower bound',pct(report.pooled.report.lower),''],['Pooled eligible records missed',report.pooled.report.missed.length,'']]:[]),
-    ...(report.pooledAll?[['All rounds (reference)',report.pooledAll.rounds,'All completed rounds, whatever prompt, criteria or models they used. Not used for the pass decision.'],
+    ...(report.pooledAll?[['All rounds combined',report.pooledAll.rounds,'All completed rounds, whatever prompt, criteria or models they used. The Test result is based on them; the rows below the pass conditions describe the latest round.'],
       ['All rounds sensitivity',pct(report.pooledAll.report.sensitivity),report.pooledAll.report.eligible+' eligible records across all rounds.'],
       ['All rounds lower bound',pct(report.pooledAll.report.lower),''],['All rounds eligible records missed',report.pooledAll.report.missed.length,'']]:[]),
     ['Sensitivity',pct(report.sensitivity),'Share of eligible records the models did not exclude.'],

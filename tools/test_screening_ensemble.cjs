@@ -538,22 +538,25 @@ el('ensemble-size-prevalence').value='100';
     r=w.ensembleTestReport(later);
     assert.equal(r.basis,'lower');assert(r.pooled&&r.pooled.rounds===2);assert(r.passedOnPooled&&r.passed,'Fails alone, passes on 2 identical pooled rounds');
     assert.equal(r.pooled.report.eligible,150);assert.equal(r.pooled.report.missed.length,1);
-    assert.equal(w.ensembleMetrics(later,r).find(m=>m.key==='sensitivity').pooled,'99.33%','Pooled values sit beside each result');
+    const laterSensitivity=w.ensembleMetrics(later,r).find(m=>m.key==='sensitivity');
+    assert.equal(laterSensitivity.value,'99.33%','The Test result shows all rounds combined');
+    assert.equal(laterSensitivity.latest,'98.00%','The latest round sits beside it');
+    assert.equal(laterSensitivity.pooled,undefined,'No separate same-prompt column when every round used the same prompt');
     const status=(t,rep)=>JSON.stringify(w.ensemblePassConditions(t,rep).map(c=>c.status));
-    assert.equal(status(later,r),'["not-met","na","met","na","na"]','This round misses the lower bound; the pooled lower bound is met');
+    assert.equal(status(later,r),'["met","na","not-met","na","na"]','All rounds combined meet the lower bound; the latest round alone does not');
     st.archives=[];st.test=tiny;
-    assert.equal(status(tiny,w.ensembleTestReport(tiny)),'["na","na","na","na"]','Too few eligible records: no condition applies');
-    st.test=fewMiss;assert.equal(status(fewMiss,w.ensembleTestReport(fewMiss)),'["na","not-met","na","na"]','29-38 eligible: sensitivity is the condition');
+    assert.equal(status(tiny,w.ensembleTestReport(tiny)),'["na","na","na"]','Too few eligible records: no condition applies');
+    st.test=fewMiss;assert.equal(status(fewMiss,w.ensembleTestReport(fewMiss)),'["na","not-met","na"]','29-38 eligible: sensitivity is the condition');
     st.archives=[{test:earlier}];st.test=later;
     const notesChanged=mk('c',150,50,1,'Different notes');st.test=notesChanged;
     assert.equal(w.ensembleTestReport(notesChanged).pooled?.rounds,2,'Rounds that differ only in Screening notes are pooled');
     const promptChanged=mk('d',150,50,1);promptChanged.protocol={...promptChanged.protocol,prompt:'Revised prompt'};st.test=promptChanged;
     const changedReport=w.ensembleTestReport(promptChanged);
     assert.equal(changedReport.pooled,undefined,'Rounds with a different prompt are not pooled');
-    assert.equal(changedReport.pooledAll.rounds,2,'All rounds are pooled for reference');assert(!changedReport.passed,'The reference pool never decides a pass');
-    assert.equal(w.ensembleMetrics(promptChanged,changedReport).find(m=>m.key==='sensitivity').pooledAll,'99.33%');
-    st.test=promptChanged;w.renderEnsemble();
-    assert.equal(r.pooledAll,undefined,'No reference column when every round has the same prompt');
+    assert.equal(changedReport.pooledAll.rounds,2,'All rounds are combined whatever their prompt');
+    assert(changedReport.passed&&changedReport.passedOnAll,'The combined result of all rounds can pass the pilot');
+    assert.equal(w.ensembleMetrics(promptChanged,changedReport).find(m=>m.key==='sensitivity').value,'99.33%');
+    w.renderEnsemble();
   }
   // A round with too few eligible records to judge is still analysed when it missed an eligible record.
   {
