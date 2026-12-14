@@ -184,3 +184,10 @@ cd tools && python3 -B -m unittest test_typesafe_model.py
 - Automatic exclusions (all three models exclude with verified abstract evidence) are now final Exclude without waiting for the audit.
 - Audit decisions already made are kept. A record the audit found eligible stays Include.
 - The Excel Summary records how far the audit got. For example: "Stopped: the audit found an eligible record among the automatic exclusions; the remaining exclusions were not reviewed and stand as Exclude".
+
+## 2026-12-14 · Free translation in the Unclear review
+
+- Translation no longer uses GPT, which cost about US$0.02 per record on the user's OpenAI account.
+- It now uses Chrome's built-in on-device translator (`Translator` API, en→zh). This is free, and no text leaves the device.
+- If the browser lacks the API, or it does not answer within 4 s, the title and abstract open in Google Translate in a new tab. The dialog also shows the link.
+- The server action `screening-translate` was removed.

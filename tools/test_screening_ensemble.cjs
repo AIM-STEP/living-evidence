@@ -708,7 +708,6 @@ el('ensemble-size-prevalence').value='100';
     const translateRequests=[];
     w.setup(records.slice(0,10),protocol,async (_base,request)=>{
       if(request.action==='screening-ensemble-config')return {version:method.version,models};
-      if(request.action==='screening-translate'){translateRequests.push(request.texts);return {model:'gpt-6.2-astra',translations:Object.fromEntries(Object.entries(request.texts).map(([k,v])=>[k,'中文：'+v]))};}
       return Number(request.record.title.split(' ').at(-1))<5?readings('maybe','maybe','maybe'):readings('yes','yes','yes');
     });
     w.renderEnsemble();await w.ensembleAction('skip-pilot');await w.ensembleAction('main');w.renderEnsemble();
@@ -757,15 +756,25 @@ el('ensemble-size-prevalence').value='100';
     assert.equal(byName('Summary').find(r=>r[0]==='Unclear records reviewed by a human')[1],'2 of 4');
     await w.ensembleAction('unclear-prev',unclearIds[2]);await w.ensembleAction('unclear-reset',unclearIds[1]);
     assert.equal(legacy.human[unclearIds[1]],undefined,'A decision can be returned to Unclear');
-    // Translate: the title, abstract and model reasons are shown in Chinese; the next record is translated too.
+    // Translate with Chrome's built-in translator (free, on the device): title, abstract and model reasons are
+    // shown in Chinese; the next record is translated too. No request goes to the server.
+    const serverActions=[];
+    context.Translator={availability:async options=>{assert.equal(JSON.stringify(options),'{"sourceLanguage":"en","targetLanguage":"zh"}');return 'available';},
+      create:async()=>({translate:async text=>{translateRequests.push(text);return '中文：'+text;}})};
     await w.ensembleAction('unclear-translate',unclearIds[1]);
-    assert.equal(translateRequests.length,1);assert(translateRequests[0].title&&translateRequests[0].gpt,'Title and model reasons are sent for translation');
+    assert.equal(translateRequests.length,4,'Title, abstract and the GPT and DeepSeek reasons are translated');
     assert.match(el('unclear-review-body').innerHTML,/<h3>中文：Synthetic[^<]*<\/h3><p class="abstract">中文：[\s\S]*<strong>GPT<\/strong> · Uncertain · 中文：/,'Title, abstract and model reasons are shown in Chinese');
     assert.match(el('unclear-review-body').innerHTML,/Show original \(English\)/);
     await w.ensembleAction('unclear-next',unclearIds[1]);await new Promise(resolve=>setTimeout(resolve,10));
-    assert.equal(translateRequests.length,2,'The next record is translated in Chinese mode');
+    assert(translateRequests.length>4,'The next record is translated in Chinese mode');
     await w.ensembleAction('unclear-translate',unclearIds[2]);
     assert.doesNotMatch(el('unclear-review-body').innerHTML,/<h3>中文：/,'Show original returns to English');
+    // Without a built-in translator the record opens in Google Translate in a new tab.
+    delete context.Translator;const opened=[];context.window.open=(url,target)=>{opened.push(url);return null;};
+    await w.ensembleAction('unclear-next',unclearIds[2]);
+    await w.ensembleAction('unclear-translate',unclearIds[3]);
+    assert.equal(opened.length,2);assert.match(opened[1],/^https:\/\/translate\.google\.com\/\?sl=en&tl=zh-CN&op=translate&text=Synthetic/,'Google Translate opens with the title and abstract');
+    assert.doesNotMatch(el('unclear-review-body').innerHTML,/Show original/,'The dialog stays in English');
     await w.ensembleAction('unclear-close');assert(!dialog.open);
   }
   console.log('PASS sample calculator, three-model routing, quotes, exact thresholds, offline test-set draw, export and gold-standard import, round history for existing projects, sensitivity gate, optional repeats, and Main audit failover/export');
