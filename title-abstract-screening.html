@@ -3077,9 +3077,10 @@ function ensemblePilotNotice(message){
 function renderEnsemblePilot(test){
   const skipped=!!test?.skipped,mainStarted=!!ensembleState()?.main;
   for(const el of document.querySelectorAll('#ensemble-size-form .pilot-size-options,#ensemble-size-actions,#ensemble-pilot-content'))el.hidden=skipped;
-  $('ensemble-skip-status').hidden=!skipped;
-  $('ensemble-skip-status').innerHTML=skipped?'<p class="hint">Pilot screening skipped on '+esc(String(test.at||'').slice(0,10))+'. Main screening is open without a pilot test; automatic exclusions are checked by the exclusion audit.</p>'+
-    (mainStarted?'':ensembleButton('unskip-pilot','Undo skip',!!busy)):'';
+  // The skip itself is recorded in the Main screening report, not described here; only Undo skip is offered
+  // until Main screening starts (user decision, 2026-12-14).
+  $('ensemble-skip-status').hidden=!skipped||mainStarted;
+  $('ensemble-skip-status').innerHTML=skipped&&!mainStarted?ensembleButton('unskip-pilot','Undo skip',!!busy):'';
   $('ensemble-skip-pilot').hidden=skipped||ensembleMainOpen(test);$('ensemble-skip-pilot').disabled=!!busy||!ensembleCanDraw();
   const pilotReport=!skipped&&ensembleCurrent()?ensembleTestReport(test):null;
   $('ensemble-approve-pilot').hidden=!pilotReport||pilotReport.passed||!!test.approved;$('ensemble-approve-pilot').disabled=!!busy;

@@ -599,7 +599,7 @@ el('ensemble-size-prevalence').value='100';
     await w.ensembleAction('skip-pilot');
     assert(w.ensembleState().test.skipped);w.renderEnsemble();
     assert.match(el('ensemble-main').innerHTML,/Start main screening/,'Main screening opens after skipping');
-    assert.match(el('ensemble-skip-status').innerHTML,/Pilot screening skipped on/);assert.match(el('ensemble-skip-status').innerHTML,/Undo skip/);
+    assert.doesNotMatch(el('ensemble-skip-status').innerHTML,/Pilot screening skipped on/,'The skip note is not shown');assert.match(el('ensemble-skip-status').innerHTML,/Undo skip/);
     await w.ensembleAction('unskip-pilot');
     assert.equal(w.ensembleState().test,null,'Undo returns to the pilot');w.renderEnsemble();
     assert.doesNotMatch(el('ensemble-main').innerHTML,/Start main screening/);
