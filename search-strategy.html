@@ -202,7 +202,7 @@ main.wrap .btn:disabled{opacity:.5;cursor:default}
 <div id="page-message" class="notice" hidden role="status"></div>
 <div class="sv2">
 
-<section class="panel" id="step-input" aria-labelledby="step-input-title"><div class="panel-head"><h2 id="step-input-title"><span class="sv2-step">1–2</span><span data-ui-localize>Criteria, search elements, vocabulary and trial searches</span></h2>
+<section class="panel" id="step-input" aria-labelledby="step-input-title"><div class="panel-head"><h2 id="step-input-title"><span class="sv2-step">1</span><span data-ui-localize>Criteria and search elements</span></h2>
  <div class="head-actions"><button class="btn small" id="clear-all" type="button" data-ui-localize>Clear</button></div></div>
  <div class="panel-body">
   <div class="sv2-grid">
@@ -231,6 +231,9 @@ main.wrap .btn:disabled{opacity:.5;cursor:default}
   <div id="relations"></div>
   <details id="dropped" hidden><summary class="hint" data-ui-localize>Proposals dropped because their quotation was found nowhere</summary><ul class="sv2-notes" id="dropped-list"></ul></details>
  </div></section>
+
+<section class="panel" id="step-words" aria-labelledby="step-words-title"><div class="panel-head"><h2 id="step-words-title"><span class="sv2-step">2</span><span data-ui-localize>Vocabulary and trial searches</span></h2></div>
+ <div class="panel-body"><p class="hint" data-ui-localize>Each term keeps its source, language and vocabulary check. Accept, discard or choose a reading; a trial search compares the frozen strategy with and without the term in PubMed.</p><div id="terms"></div></div></section>
 
 <section class="panel" id="step-strategy" aria-labelledby="step-strategy-title"><div class="panel-head"><h2 id="step-strategy-title"><span class="sv2-step">3</span><span data-ui-localize>Boolean plan and database strategies</span></h2>
  <div class="head-actions"><button class="btn small primary" id="compile" type="button" data-ui-localize>Compile strategies</button><button class="btn small" id="export-strategies" type="button" disabled data-ui-localize>Export</button></div></div>
@@ -459,11 +462,27 @@ function vocabText(v){
  if(v.status==='not_found')return 'Not found in MeSH';if(v.status==='unavailable')return 'MeSH service unavailable';if(v.status==='unchecked')return 'Claimed '+v.claimed.replace(/_/g,' ')+', not checked';
  return v.lookup==='verified'?'Also a MeSH heading':'';
 }
+const USE_ORDER={main:0,filter:1,not:2,trial:3,screening:4};
+const sortedElements=()=>[...project.elements].sort((a,b)=>(USE_ORDER[a.use]-USE_ORDER[b.use])||Number(a.id.slice(1))-Number(b.id.slice(1)));
+// Step 1: the elements, where each comes from and how it is used.
 function renderElements(){
  const list=$('elements');
- if(!project.elements.length){list.innerHTML=project.input?'<p class="hint">Generate to see the search elements and their terms.</p>':'';return;}
- const order={main:0,filter:1,not:2,trial:3,screening:4};
- const elements=[...project.elements].sort((a,b)=>(order[a.use]-order[b.use])||Number(a.id.slice(1))-Number(b.id.slice(1)));
+ if(!project.elements.length){list.innerHTML=project.input?'<p class="hint">Generate to see the search elements.</p>':'';return;}
+ list.innerHTML=sortedElements().map(e=>{
+  const terms=project.terms.filter(t=>t.element_id===e.id),count=s=>terms.filter(t=>t.status===s).length;
+  const summary=terms.length+' terms · '+count('usable')+' usable'+(count('needs_author')?' · '+count('needs_author')+' need your decision':'')+(count('pending_source')?' · '+count('pending_source')+' without source':'');
+  return '<div class="sv2-element'+(e.removed?' removed':'')+'"><div class="sv2-element-head"><strong>'+esc(e.label)+'</strong><span class="sv2-tag">'+esc(P.FIELD_LABEL[e.field]||e.field)+'</span>'+
+   (e.direction==='exclude'?'<span class="sv2-tag needs_author">Exclusion</span>':'')+'<span class="hint">'+esc(e.criterion_ids.join(', '))+(e.quote?' · “'+esc(e.quote)+'”':'')+'</span><span class="grow"></span>'+
+   '<label class="hint">Use <select data-use="'+e.id+'">'+P.USES.map(u=>'<option value="'+u+'"'+(e.use===u?' selected':'')+'>'+USE_LABEL[u]+'</option>').join('')+'</select></label>'+
+   (e.removed?'<button class="btn small" data-act="restore-el" data-id="'+e.id+'">Restore</button>':'<button class="btn small" data-act="remove-el" data-id="'+e.id+'">Remove</button>')+'</div>'+
+   '<p class="hint" style="padding:6px 12px;margin:0">'+esc(summary)+'</p></div>';
+ }).join('');
+}
+// Step 2: the terms of each element, their sources, vocabulary checks, decisions and trial searches.
+function renderTerms(){
+ const list=$('terms');
+ const elements=sortedElements().filter(e=>!e.removed);
+ if(!elements.length){list.innerHTML='<p class="hint">The terms appear here after step 1.</p>';return;}
  list.innerHTML=elements.map(e=>{
   const terms=project.terms.filter(t=>t.element_id===e.id);
   const rows=terms.map(t=>{
@@ -479,11 +498,8 @@ function renderElements(){
      (t.status!=='usable'?'<button class="btn small" data-act="accept" data-id="'+t.id+'">Accept</button> ':'')+'<button class="btn small" data-act="discard" data-id="'+t.id+'">Discard</button> '+
      (e.use==='main'?'<button class="btn small" data-act="trial" data-id="'+t.id+'" title="Compare the strategy with and without this term in PubMed">Trial search</button>':''))+'</td></tr>';
   }).join('');
-  return '<div class="sv2-element'+(e.removed?' removed':'')+'"><div class="sv2-element-head"><strong>'+esc(e.label)+'</strong><span class="sv2-tag">'+esc(P.FIELD_LABEL[e.field]||e.field)+'</span>'+
-   (e.direction==='exclude'?'<span class="sv2-tag needs_author">Exclusion</span>':'')+'<span class="hint">'+esc(e.criterion_ids.join(', '))+(e.quote?' · “'+esc(e.quote)+'”':'')+'</span><span class="grow"></span>'+
-   '<label class="hint">Use <select data-use="'+e.id+'">'+P.USES.map(u=>'<option value="'+u+'"'+(e.use===u?' selected':'')+'>'+USE_LABEL[u]+'</option>').join('')+'</select></label>'+
-   (e.removed?'<button class="btn small" data-act="restore-el" data-id="'+e.id+'">Restore</button>':'<button class="btn small" data-act="remove-el" data-id="'+e.id+'">Remove</button>')+'</div>'+
-   '<table class="sv2-terms"><tbody>'+rows+'</tbody></table><div class="sv2-inline" style="padding:8px 12px"><input class="text-input" placeholder="Add a term" data-new-term="'+e.id+'"><button class="btn small" data-act="add-term" data-id="'+e.id+'">Add</button></div></div>';
+  return '<div class="sv2-element'+(e.removed?' removed':'')+'"><div class="sv2-element-head"><strong>'+esc(e.label)+'</strong><span class="sv2-tag">'+esc(P.FIELD_LABEL[e.field]||e.field)+'</span><span class="sv2-tag">'+esc(USE_LABEL[e.use])+'</span><span class="grow"></span></div>'+
+   (rows?'<table class="sv2-terms"><tbody>'+rows+'</tbody></table>':'')+'<div class="sv2-inline" style="padding:8px 12px"><input class="text-input" placeholder="Add a term" data-new-term="'+e.id+'"><button class="btn small" data-act="add-term" data-id="'+e.id+'">Add</button></div></div>';
  }).join('');
 }
 function trialHtml(t,trial){
@@ -648,7 +664,7 @@ function exportRecords(){
 
 // ---------------------------------------------------------------- render and events
 function render(){
- renderCriteria();renderScope();renderElements();renderRelations();renderStrategy();renderRuns();
+ renderCriteria();renderScope();renderElements();renderTerms();renderRelations();renderStrategy();renderRuns();
  const m=project.run?.model;
  $('model-line').textContent=m?'Extraction: '+m.provider.toUpperCase()+' '+m.id+(m.fallback_reason?' (fallback: '+m.fallback_reason.replace(/_/g,' ')+')':'')+' · '+(project.run.calls||[]).length+' call(s) · run '+project.run.id:'';
  $('generate').disabled=!!busy||!project.input;$('stop').hidden=busy!=='generate';$('compile').disabled=!!busy||!project.elements.length;
