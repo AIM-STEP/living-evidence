@@ -263,3 +263,9 @@ cd tools && python3 -B -m unittest test_typesafe_model.py
 - Below the list of records still awaiting a human decision, each record (up to 20) shows its title, year, DOI, AIM-STEP ID and abstract. It has three buttons for the agreed human decision: Include, Exclude and Uncertain. Beyond 20 records, upload a file.
 - The decision is the reviewers' own. It is saved in the gold standard and recorded in `test.goldEntered` with its time. The validation report's Records sheet has a column "Human decision source": "Uploaded file" or "Entered in AIM-STEP <date>". The JSON report lists the entries as `reference.enteredInAimstep`.
 - Once every record has a decision, the result is calculated as before.
+
+## 2026-12-15 · Uploading human results again
+
+- The upload button stays available after the human results are complete; it reads "Upload human screening results again".
+- A new file replaces the saved decisions (reviewer 1, reviewer 2, gold standard) for the records it contains. Records not in the file keep their saved decisions. A decision from the file replaces one entered on the page.
+- If any saved decision changes, the result is recalculated and an approval given to the earlier result is withdrawn. The page states how many decisions changed.

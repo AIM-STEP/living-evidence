@@ -3125,10 +3125,11 @@ function renderEnsemble(){
   upload.hidden=!shown||!test||!ensemblePilotAssessed(test);
   // The AI's decisions download from beside Download test set once the models have screened it.
   $('ensemble-ai-results').hidden=upload.hidden;$('ensemble-ai-results').disabled=!!busy;
-  upload.disabled=!test||!!busy||uploaded;
+  // Human results can be uploaded again at any time; a new file replaces the saved decisions for its records (user request, 2026-12-15).
+  upload.disabled=!test||!!busy;
   if(missing)upload.title=missing;
   else upload.title='Excel, CSV, TSV, RIS, BibTeX, EndNote (XML or .enw) or JSON exported from Rayyan, Covidence, ASReview, DistillerSR, EPPI-Reviewer, EndNote, Zotero or this test set';
-  upload.textContent=uploaded?'Human screening results uploaded':ensembleAwaitingGold(test).length?'Upload remaining human screening results':'Upload human screening results';
+  upload.textContent=uploaded?'Upload human screening results again':ensembleAwaitingGold(test).length?'Upload remaining human screening results':'Upload human screening results';
   $('ensemble-full-content').hidden=false;
   $('legacy-full').hidden=mainActive;
   $('legacy-full-heading').hidden=mainActive;
@@ -3420,8 +3421,7 @@ function ensembleTableEntries(table,{decisions=true}={}){
 async function importEnsembleReference(contents){
   await ensembleAfterRefresh();
   if(!ensembleCurrent())return;
-  const test=ensembleState().test,pending=new Set(test.ids.filter(id=>!test.gold[id]));
-  if(!pending.size)return;
+  const test=ensembleState().test;
   const entries=ensembleReferenceEntries(contents);
   const sampleIds=new Set(test.ids),seen=new Set();
   const normal=value=>String(value||'').toLowerCase().replace(/^https?:\/\/(dx\.)?doi\.org\//,'').replace(/[^a-z0-9]/g,'');
@@ -3434,12 +3434,12 @@ async function importEnsembleReference(contents){
     return map;
   };
   const byDoi=index('doi'),byTitle=index('title');
-  const votes={a:{...test.votes.a},b:{...test.votes.b}},gold={...test.gold};
+  const votes={a:{...test.votes.a},b:{...test.votes.b}},gold={...test.gold},goldEntered={...test.goldEntered};
   // Each record's ID from the first column of the uploaded human results, kept for the downloads.
   const original={label:test.referenceOriginal?.label||'',ids:{...test.referenceOriginal?.ids}};
   // The file may hold more records than the test set (for example a larger human screening sheet):
   // records outside the test set are ignored, and only test-set records are checked.
-  let unmatched=0;
+  let unmatched=0,changed=0;
   for(const entry of entries){
     const id=entry.keys.find(key=>sampleIds.has(key))||byDoi.get(normal(entry.doi))||byTitle.get(normal(entry.title));
     if(!id){unmatched++;continue;}
@@ -3452,20 +3452,22 @@ async function importEnsembleReference(contents){
       if(first===second?(agreed&&agreed!==first):!agreed)throw new Error('Enter the agreed gold-standard decision for '+id+'.');
     }else if(!agreed)throw new Error('No screening decision was found for '+id+'.');
     const decision=agreed||first;
-    if(!pending.has(id)&&(decision!==gold[id]||first&&(first!==votes.a[id]||second!==votes.b[id]))){
-      throw new Error('The file would change an already saved reference decision for '+id+'.');
-    }
-    if(first){votes.a[id]=first;votes.b[id]=second;}
-    gold[id]=decision;
+    // Uploading again replaces the saved decision for each record in the file; records not in the file keep theirs.
+    if(gold[id]&&(decision!==gold[id]||(first||'')!==(votes.a[id]||'')||(second||'')!==(votes.b[id]||'')))changed++;
+    if(first){votes.a[id]=first;votes.b[id]=second;}else{delete votes.a[id];delete votes.b[id];}
+    gold[id]=decision;delete goldEntered[id];
     if(entry.original){original.ids[id]=entry.original.value;original.label||=entry.original.label;}
   }
   if(!seen.size)throw new Error('None of the records in the file match the current test set.');
   // A file without every record is saved as far as it goes; the records still awaiting a decision are
   // named below the test set, and another upload completes them (user decision, 2026-12-15).
-  const previous={votes:test.votes,gold:test.gold,referenceImportedAt:test.referenceImportedAt,referenceCriteriaSig:test.referenceCriteriaSig,referenceOriginal:test.referenceOriginal};
+  // A changed decision also withdraws an approval given to the earlier result, since that result no longer stands.
+  const previous={votes:test.votes,gold:test.gold,goldEntered:test.goldEntered,approved:test.approved,referenceImportedAt:test.referenceImportedAt,referenceCriteriaSig:test.referenceCriteriaSig,referenceOriginal:test.referenceOriginal};
   const criteria=ensembleCriteria(),referenceCriteriaSig=test.referenceCriteriaSig||(criteria?fingerprint(criteria):null);
-  await ensembleCommit(()=>Object.assign(test,{votes,gold,referenceImportedAt:now(),referenceCriteriaSig,referenceOriginal:original}),()=>Object.assign(test,previous));
-  ensembleStatus.pilot='';
+  const approved=changed?null:test.approved;
+  await ensembleCommit(()=>Object.assign(test,{votes,gold,goldEntered,approved,referenceImportedAt:now(),referenceCriteriaSig,referenceOriginal:original}),()=>Object.assign(test,previous));
+  ensembleFastReport.delete(test);
+  ensembleStatus.pilot=changed&&ensembleReferenceComplete(test)?'Human screening results updated: '+changed.toLocaleString()+' saved '+(changed===1?'decision':'decisions')+' changed; the result was recalculated.'+(previous.approved?' The earlier approval was withdrawn.':''):'';
   render();
 }
 // Pilot test set chosen by the reviewer instead of drawn at random (user request, 2026-12-15). The file's
