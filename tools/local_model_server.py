@@ -50,6 +50,7 @@ import screening_ensemble
 import typesafe_model
 import eligibility_extract
 import search_extract
+import cochrane_reference
 import eligibility_notebook
 import translation_policy
 from model_service_errors import public_error
@@ -383,7 +384,7 @@ class Handler(SimpleHTTPRequestHandler):
                 "embedModel": self.embed_model if embed_ok else "",
                 "typesafe": {"available": True, "configured": typesafe_model.configured(), "version": typesafe_model.VERSION,
                              "eligibilityExtraction": eligibility_extract.VERSION,
-                             "searchExtraction": search_extract.VERSION},
+                             "searchExtraction": search_extract.VERSION, "cochraneReference": cochrane_reference.VERSION},
                 "api": {"acceptsKey": api_model.status("configuration-check")[0],
                         "ready": api_model.status()[0], "status": api_model.status()[1],
                         "model": api_model.config()["model"]}})
@@ -528,6 +529,13 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._eligibility_extract(payload)
             if action == 'search-extract':
                 return self._eligibility_extract(payload, search_extract, 'search_extract')
+            if action == 'cochrane-strategies':
+                # Search strategies of related open-access Cochrane reviews (PubMed, PMC Open Access dataset).
+                try:
+                    return self._send_json(200, cochrane_reference.find(payload))
+                except (urllib.error.URLError, OSError, ValueError, KeyError) as e:
+                    return self._send_json(502 if not isinstance(e, ValueError) else 400,
+                                           {'error': 'Cochrane search strategies are unavailable: ' + (str(getattr(e, 'reason', e)) or type(e).__name__)})
             if action == 'screening-translate':
                 # Free Chinese translation for the Unclear review, by the local model this server runs.
                 return self._send_json(200, screening_ensemble.translate(payload, self.ollama, self.model))

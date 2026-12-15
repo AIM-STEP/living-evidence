@@ -56,6 +56,15 @@ function locate(quote,texts){
  }
  return null;
 }
+// A strategy line names a term when each of its words matches a word of the line, a truncated stem (psoria*,
+// arthrit$) or a wildcard (randomi?ed); adjacency operators and field tags are ignored.
+function strategyNames(line,term){
+ const tokens=fold(line).text.match(/[a-z0-9][a-z0-9'-]*[*$?#]?[a-z0-9'-]*[*$]?/g)||[];
+ const patterns=tokens.map(t=>new RegExp('^'+t.replace(/[.+^{}()|[\]\\]/g,'\\$&').replace(/[*$]$/,'[a-z0-9-]*').replace(/[?#]/g,'[a-z]?')+'$'));
+ const words=fold(term).text.replace(/[*$?]/g,'').split(/[\s,/]+/).filter(Boolean);
+ return words.length>0&&words.every(w=>patterns.some(p=>p.test(w))||tokens.includes(w));
+}
+const ADJACENCY=/\b(?:adj\d*|near\/?\d*|next\/?\d*|w\/\d+|pre\/\d+)\b|~\d/i;
 const contains=(text,term)=>{const t=fold(term).text.replace(/[*$?]/g,'').trim();return !!t&&fold(text).text.replace(/-/g,' ').includes(t.replace(/-/g,' '));};
 
 // The confirmed Eligibility criteria (v2 record) as search input: stable criterion IDs, field, direction, the
@@ -105,12 +114,14 @@ function guessField(text){
  if(/patients?|adults?|children|participants|人群|患者/.test(t))return 'population';
  return 'other';
 }
-// The texts a term may quote: criteria (English and original wording), author term lists and seed records.
-function sourceTexts(input,authorTerms=[],seeds=[]){
+// The texts a term may quote: criteria (English and original wording), author term lists, seed records and the
+// search strategies of related Cochrane reviews.
+function sourceTexts(input,authorTerms=[],seeds=[],references=[]){
  const out=[];
  for(const c of input.criteria||[]){out.push({id:c.id,kind:'criterion',text:c.text});if(c.original&&c.original!==c.text)out.push({id:c.id,kind:'criterion',text:c.original});}
  for(const t of authorTerms)out.push({id:t.id,kind:'author',text:t.term});
  for(const s of seeds)out.push({id:s.id,kind:'seed',text:[s.title,s.abstract,...(s.index_terms||[])].filter(Boolean).join('\n')});
+ for(const r of references)out.push({id:r.id,kind:'reference',text:String(r.text||'')});
  return out;
 }
 const NEGATION=/(?:\bnot\b|\bwithout\b|\bno\b|\bnon[- ]?|\bexcept\b|\bexcluding\b|\bother than\b|无|非|不|除外)\s*\S*\s*$/i;
@@ -127,8 +138,8 @@ function defaultUse(element){
 }
 
 // Check the model's answer. Returns {elements, terms, relations, dropped}.
-function checkAnswer(answer,input,{authorTerms=[],seeds=[],origin='extract',startElement=0,startTerm=0}={}){
- const texts=sourceTexts(input,authorTerms,seeds),criteria=new Map((input.criteria||[]).map(c=>[c.id,c])),dropped=[];
+function checkAnswer(answer,input,{authorTerms=[],seeds=[],references=[],origin='extract',startElement=0,startTerm=0}={}){
+ const texts=sourceTexts(input,authorTerms,seeds,references),criteria=new Map((input.criteria||[]).map(c=>[c.id,c])),dropped=[];
  const elementIds=new Map(),elements=[];
  for(const raw of answer?.elements||[]){
   const criterion_ids=(raw.criterion_ids||[]).filter(id=>criteria.has(id));
@@ -155,7 +166,10 @@ function checkAnswer(answer,input,{authorTerms=[],seeds=[],origin='extract',star
   else if(!span)reasons.push('quote_not_located');
   // A synonym the quote does not contain is the model's own suggestion: its source is still to be found
   // (a seed record, the author's list or a vocabulary entry can supply it).
-  else if(!contains(span.text,term))reasons.push('term_not_in_quote');
+  else if(!contains(span.text,term)&&!(kind==='reference'&&strategyNames(span.text,term)))reasons.push('term_not_in_quote');
+  // One word taken from a proximity phrase (psoria* adj5 arthr*) would search that word alone: psoriatic alone
+  // retrieves psoriasis. The phrase is the term; a lone word goes to the author.
+  else if(kind==='reference'&&ADJACENCY.test(span.text)&&fold(term).text.trim().split(/\s+/).length<2)reasons.push('part_of_proximity');
   const element=elements.find(e=>e.id===element_id);
   if(span&&element?.direction==='include'){
    const f=fold(span.text).text,at=f.indexOf(fold(term).text.replace(/[*$?]/g,'').trim());
@@ -280,7 +294,7 @@ function route(term){
  if(term.ambiguity&&!term.ambiguity.chosen)reasons.includes('ambiguous')||reasons.push('ambiguous');
  // An author decision settles the term: accepting it, or choosing one reading of an ambiguous term.
  if(term.decision?.action==='accept'||term.ambiguity?.chosen)return {status:'usable',reasons};
- if(['ambiguous','negated_in_source','short_abbreviation','scope_change'].some(r=>reasons.includes(r)))return {status:'needs_author',reasons};
+ if(['ambiguous','negated_in_source','short_abbreviation','scope_change','part_of_proximity'].some(r=>reasons.includes(r)))return {status:'needs_author',reasons};
  const vocabularySource=v.status==='verified';
  const sourceOk=!['missing_source','quote_not_located','term_not_in_quote'].some(r=>reasons.includes(r));
  if(!sourceOk&&!vocabularySource)return {status:reasons.includes('vocabulary_unavailable')?'unassessed':'pending_source',reasons};
@@ -562,7 +576,7 @@ function prismaS(project,runs=[],{dedup=null,now=new Date().toISOString()}={}){
  if(project.validation_result)for(const [id,v] of Object.entries(project.validation_result))lines.push('Validation ('+(PLATFORMS[id]?.label||id)+'): '+v.label);
  return lines.join('\n');
 }
-return {VERSION,CORE_FIELDS,FIELD_LABEL,USES,PLATFORMS,RCT_FILTER,RUN_STATES,hash,fold,locate,inputFromEligibility,inputFromAuthor,normalField,
+return {VERSION,CORE_FIELDS,strategyNames,defaultUse,FIELD_LABEL,USES,PLATFORMS,RCT_FILTER,RUN_STATES,hash,fold,locate,inputFromEligibility,inputFromAuthor,normalField,
  checkAnswer,uncovered,missingCore,defaultUse,applyVocabulary,groundOnEntryTerms,groundOnVariants,truncatable,truncationGroups,route,routeAll,searchForm,buildTree,termSyntax,compile,compileAll,trialQueries,trialDiff,
  leakage,recall,splitRange,reconcile,dedupe,acceptReply,prismaS};
 });

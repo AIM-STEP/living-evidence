@@ -97,6 +97,16 @@ class SearchExtractTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             sx.request_body({**PAYLOAD, 'criteria': []})
 
+    def test_reference_mode_reads_cochrane_strategies_for_the_listed_elements(self):
+        refs = [{'id': 'CR1', 'title': 'Synthetic review', 'text': '1 exp Arthritis, Psoriatic/\n2 (psoria* adj5 arthr*).tw.', 'pmcid': 'PMC1'}]
+        elements = [{'element_id': 'E1', 'field': 'population', 'label': 'Psoriatic arthritis', 'terms': ['psoriatic arthritis']}]
+        system, content, _schema = sx.request_body({**PAYLOAD, 'mode': 'reference', 'elements': elements, 'reference_strategies': refs})
+        self.assertIn('Cochrane reviews', system)
+        self.assertEqual(content['reference_strategies'], [{'id': 'CR1', 'title': 'Synthetic review', 'text': refs[0]['text']}])
+        self.assertEqual(content['elements'][0]['terms'], ['psoriatic arthritis'])
+        with self.assertRaises(ValueError):
+            sx.request_body({**PAYLOAD, 'mode': 'reference', 'elements': elements})
+
 
 if __name__ == '__main__':
     unittest.main()

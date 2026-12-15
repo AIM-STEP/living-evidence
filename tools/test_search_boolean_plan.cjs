@@ -35,6 +35,5 @@ ctx.SP=require('../app/search/pipeline.js');vm.createContext(ctx);vm.runInContex
  assert(result.ovid.text.split('\n').every((r,i)=>r.startsWith(i+1+' ')),result.ovid.text);
  assert(result.scopus.notes.some(n=>/Single query: .*TITLE-ABS-KEY/.test(n)&&!/#\d/.test(n)));
  const ac=new AbortController();ac.abort();await assert.rejects(()=>ctx.machineStrategies(ac.signal),/Stopped/);
- assert(html.includes("${field==='terms'?'':`<div class=\"term-label\">"));
  console.log('PASS: Boolean plan from the criteria (OR within elements, AND between, OR for alternatives named in the criteria), 13 database compilers, one limits clause, audits, rejection of missing/invented/duplicate/cyclic/NOT plans, stale input and abort guards');
 })().catch(e=>{console.error(e);process.exitCode=1});

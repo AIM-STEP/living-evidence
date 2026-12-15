@@ -2,7 +2,7 @@
 // elements, the author's keywords kept as terms, unsourced suggestions held back and named, author edits kept.
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const html=fs.readFileSync('search-strategy.html','utf8');
-const fill=html.slice(html.indexOf('/* Search strategy v2 (technical plan of 2026-12-15), steps 1 and 2.'),html.indexOf('function draftEmptyConcepts('));
+const fill=html.slice(html.indexOf('/* Search strategy v2 (technical plan of 2026-12-15), steps 1 and 2.'),html.indexOf('// Deletes one search.'));
 const P=require('../app/search/pipeline.js');global.AIMSTEPSearchPipeline=P;const B=require('../app/search/background.js');
 const concept={id:'p',criterionId:'p',label:'Population',keywords:'user edited keyword',sourceRule:'Adults with psoriatic arthritis',sourceExclusion:'excluded condition',terms:'previous output',mesh:''};
 const second={id:'i',criterionId:'i',label:'Intervention',keywords:'secukinumab',sourceRule:'Secukinumab or ixekizumab',terms:'',mesh:''};
@@ -22,7 +22,7 @@ const answer={source_language:'en',relations:[{type:'alternatives',element_ids:[
 const counts={'"secukinumab"[tiab]':1000,'"secukinumab*"[tiab]':1010,'"psoriatic arthritis"[tiab]':1000,'"psoriatic arthritis*"[tiab]':5000,'"ixekizumab"[tiab]':300,'"ixekizumab*"[tiab]':300,'"user edited keyword"[tiab]':5,'"user edited keyword*"[tiab]':5};
 const esearch=async term=>({count:counts[term]??0,ids:[]});
 const ctx=vm.createContext({window:{AIMSTEPSearchPipeline:P,AIMSTEPSearchSources:{esearch,meshLookup:async term=>/arthritis, psoriatic|psoriatic arthritis/i.test(term)?{status:'verified',type:'mesh_descriptor',id:'D015535',label:'Arthritis, Psoriatic',entry_terms:['Psoriatic Arthritis']}:{status:'not_found'}},AIMSTEPSearchBackground:B},
- lines:v=>String(v||'').split('\n').filter(Boolean),state:{concepts:[concept,second],criteriaSnapshot:{question:'Synthetic'}},machineWordKey:()=> 'test',now:()=>'',currentFramework:()=> 'PICO',lastModel:null,DOMException,mwStatus(){},
+ lines:v=>String(v||'').split('\n').filter(Boolean),state:{concepts:[concept,second],criteriaSnapshot:{question:'Synthetic'}},machineWordKey:()=> 'test',fingerprint:v=>JSON.stringify(v),now:()=>'',currentFramework:()=> 'PICO',lastModel:null,DOMException,mwStatus(){},
  requestModelJSON:async()=>{throw Error('no translation for English input')}});
 vm.runInContext(fill,ctx);
 ctx.extractSearchWords=async payload=>{payloads.push(payload);return {provider:'gpt',model:'gpt-6-luna',answer};};
@@ -51,5 +51,25 @@ ctx.extractSearchWords=async payload=>{payloads.push(payload);return {provider:'
  ctx.extractSearchWords=async()=>{concept.terms='edited during request';return {provider:'gpt',model:'gpt-6-luna',answer};};
  await ctx.fillConceptWords(new AbortController().signal);
  assert.equal(concept.terms,'edited during request');assert.equal(concept.keywords,'user edited keyword');
+ // Cochrane reference: the strategies of related reviews go to a second pass for the core elements only; a word
+ // quoting a strategy line is usable, a word without one is held back; the reviews are kept in the audit.
+ let found=null;ctx.cochraneStrategies=async concepts=>{found=concepts;return {query:'synthetic',reviews:[{id:'CR1',pmcid:'PMC1',title:'Synthetic Cochrane review',year:'2025',text:'MEDLINE\n1 exp Arthritis, Psoriatic/\n2 (psoria* adj5 arthropath*).tw.'}]};};
+ payloads=[];concept.terms='';second.terms='';
+ ctx.extractSearchWords=async payload=>{payloads.push(payload);return payload.mode==='reference'?{provider:'gpt',model:'gpt-6-luna',answer:{source_language:'en',elements:[],relations:[],terms:[
+   {element_id:'e1',term:'psoriatic arthropathy',language:'en',relation:'synonym',vocabulary:'free_text',source_id:'CR1',quote:'2 (psoria* adj5 arthropath*).tw.',ambiguity:null},
+   {element_id:'e1',term:'psoriasis arthritica',language:'en',relation:'synonym',vocabulary:'free_text',source_id:'CR1',quote:'',ambiguity:null},
+   {element_id:'e0',term:'grown-ups',language:'en',relation:'synonym',vocabulary:'free_text',source_id:'CR1',quote:'MEDLINE',ambiguity:null}]}}:{provider:'gpt',model:'gpt-6-luna',answer};};
+ const withRef=await ctx.fillConceptWords(new AbortController().signal);
+ assert.deepEqual(payloads.map(p=>p.mode),['full','reference']);
+ assert.deepEqual(payloads[1].elements.map(e=>e.element_id),['e1','e2','e3'],'a demographic group is not looked up');
+ assert.deepEqual(JSON.parse(JSON.stringify(found)),[['Psoriatic arthritis','psoriatic arthritis'],['Secukinumab','Secukinumab'],['Ixekizumab','ixekizumab']]);
+ assert.equal(payloads[1].reference_strategies[0].id,'CR1');
+ assert.deepEqual(JSON.parse(JSON.stringify(concept.wordAudit.cochrane.terms)),[{term:'psoriatic arthropathy',review:'CR1',line:'2 (psoria* adj5 arthropath*).tw.'}]);
+ assert.equal(concept.wordAudit.cochrane.reviews[0].pmcid,'PMC1');assert(!('text' in concept.wordAudit.cochrane.reviews[0]));
+ assert(/psoriatic arthr/.test(concept.terms));assert.match(withRef.notes.get('p'),/psoriasis arthritica \(no source/);
+ assert.equal(withRef.cochrane.reviews.length,1);
+ ctx.cochraneStrategies=async()=>{throw new Error('PubMed did not answer')};payloads=[];concept.terms='';
+ const without=await ctx.fillConceptWords(new AbortController().signal);
+ assert.equal(without.cochrane.error,'PubMed did not answer');assert.deepEqual(payloads.map(p=>p.mode),['full'],'words are still generated without the reference');
  console.log('PASS: one extraction for the selected elements, keywords kept, MeSH headings verified, held-back terms named, edits during a request kept');
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -146,4 +146,17 @@ const eli=P.inputFromEligibility({revision:3,framework:'pico',input:{question:'Q
 assert.deepEqual([eli.criteria[0].id,eli.criteria[0].quote,eli.criteria[0].source.id],['R-K1','Adults with PsA','D001']);
 assert.ok(eli.version);
 assert(P.prismaS({...project,strategy},[{platform:'pubmed',db:'pubmed',startedAt:'2026-12-15T00:00:00Z',status:'complete',total:10,downloaded:10}]).includes('Database: PubMed'));
+// Cochrane reference strategies: a term quoting a strategy line is sourced (truncation, proximity and MeSH lines
+// are read as words); one word of a proximity phrase goes to the author; a term the line does not name has no source.
+{
+ const refInput={criteria:[{id:'R1',text:'adults with psoriatic arthritis'}]};
+ const refs=[{id:'CR1',text:'1 exp Arthritis, Psoriatic/\n2 (psoria* adj5 (arthr* or oligoarthr*)).tw.\n3 (randomi?ed adj3 trial$).tw.'}];
+ const line2='2 (psoria* adj5 (arthr* or oligoarthr*)).tw.';
+ const ref={elements:[{element_id:'e',field:'condition',label:'PsA',direction:'include',criterion_ids:['R1'],quote:'psoriatic arthritis'}],
+  terms:[['psoriatic',line2],['psoriatic oligoarthritis',line2],['Arthritis, Psoriatic','1 exp Arthritis, Psoriatic/'],['rheumatoid arthritis',line2]]
+   .map(([t,q])=>({element_id:'e',term:t,relation:'synonym',vocabulary:'free_text',source_id:'CR1',quote:q}))};
+ const checkedRef=P.routeAll(P.checkAnswer(ref,refInput,{references:refs}));
+ assert.deepEqual(checkedRef.terms.map(t=>[t.term,t.status,t.source.kind]),[['psoriatic','needs_author','reference'],['psoriatic oligoarthritis','usable','reference'],['Arthritis, Psoriatic','usable','reference'],['rheumatoid arthritis','pending_source','reference']]);
+ assert(P.strategyNames('3 (randomi?ed adj3 trial$).tw.','randomised trials')&&!P.strategyNames(line2,'psoriasis vulgaris'));
+}
 console.log('PASS search v2 pipeline: elements, routing, vocabulary, Boolean plan, platforms, limits, filters, trial search, leakage, recall, reconciliation, late replies, de-duplication');

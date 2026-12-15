@@ -1,0 +1,46 @@
+// Search words are chosen like databases (synthetic): tick the elements to search; their words are generated
+// by Generate in Search strategies, and words of an unchanged element are reused.
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const html=fs.readFileSync('search-strategy.html','utf8');
+const between=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i);assert(i>=0&&j>i,a);return html.slice(i,j);};
+const code=between('const frameworkElements={','function currentFramework(){')+between('function wordElementChoices(){','function renderFrameworkOptions(){')
+ +between('// Search words are chosen like databases','function safeState(')+between('function searchWordsReady(){','function renderStrategies(){')
+ +between("const wordRuleKey=",'async function fillConceptWords(')+between('async function generate(){','function normalizedDoi(');
+const el={};const $=id=>el[id]||={innerHTML:'',textContent:''};const notices=[];let fills=0;
+const ctx=vm.createContext({$,state:{concepts:[],dismissedCriteria:['INC-02'],queries:{pubmed:{text:'#1 old'}},databases:['pubmed'],
+  criteriaSnapshot:{rows:[{id:'INC-01',title:'Population',condition:'Adults with psoriatic arthritis'},{id:'INC-02',title:'Intervention',condition:'Exercise therapy'},{id:'INC-05',title:'Study design',condition:'Randomised controlled trials'}]}},
+ norm:v=>String(v||'').trim().toLowerCase(),esc:v=>String(v).replace(/</g,'&lt;'),uid:()=> 'c'+Math.random().toString(36).slice(2),roleFor:t=>/design/i.test(t)?'design':'other',
+ currentFramework:()=> 'PICO',renderFrameworkOptions(){},renderStrategies(){},saveDraft(){},toast(){},fingerprint:v=>JSON.stringify(v),lines:v=>String(v||'').split('\n').filter(Boolean),
+ globalThis:{},localStorage:{},scope:'synthetic',busy:false,generating:false,strategyStartedAt:null,modelController:null,AbortController,Date,
+ notice:(id,text,kind)=>notices.push([id,text,kind]),checkUpstream(){},validateLimits(){},setGenerating(){},renderStrategyTiming(){},strategyProgress(){},checkRecall:async()=>{},
+ isUnreachable:()=>false,explainUnreachable:async()=>'',now:()=> 'synthetic',SP:{VERSION:'v2'},countQueries:async()=>[],machineStrategies:async()=>({pubmed:{text:'#1 new'}}),
+ showConceptNotes(notes){for(const [,n] of notes)notices.push(['notes',n])},
+ fillConceptWords:async()=>{fills++;for(const c of ctx.state.concepts){c.terms=c.label==='Study design'?'':'word';c.expansionStale=false;c.wordAudit={ruleKey:ctx.wordRuleKey(c)};}return {notes:new Map([['x','Adults is left to screening.']])};}});
+vm.runInContext(code.replace(/^const frameworkElements=/,'var frameworkElements=').replace('const wordRuleKey=','var wordRuleKey='),ctx);
+(async()=>{
+ ctx.renderConcepts();
+ const boxes=el['word-elements'].innerHTML;
+ assert.equal((boxes.match(/type="checkbox"/g)||[]).length,5,'every PICO element is listed');
+ assert(!/checked/.test(boxes)&&boxes.includes('Adults with psoriatic arthritis'),'the eligibility rule is shown under the element');
+ assert.match(boxes,/value="Comparison"  disabled/,'an element without an eligibility rule cannot be ticked');
+ assert(!ctx.searchWordsReady(),'nothing ticked: Generate is off');
+ ctx.selectWordElement('Study design',true);ctx.selectWordElement('Population',true);ctx.selectWordElement('Intervention',true);
+ assert.deepEqual(ctx.state.concepts.map(c=>c.label),['Population','Intervention','Study design'],'elements keep the framework order');
+ assert.equal(ctx.state.concepts[1].sourceRule,'Exercise therapy');assert.deepEqual([...ctx.state.dismissedCriteria],[]);
+ assert(ctx.state.queries.pubmed.wordsChanged,'a changed selection marks the strategy for regeneration');
+ assert.equal((el['word-elements'].innerHTML.match(/checked/g)||[]).length,3);
+ assert(ctx.searchWordsReady());
+ // Generate: words first, then the strategies. An element without words stops with its name.
+ await ctx.generate();assert.equal(fills,1);
+ assert(notices.some(n=>n[2]==='error'&&/No search words could be generated for Study design/.test(n[1])),JSON.stringify(notices));
+ assert.equal(ctx.state.queries.pubmed.text,'#1 old','strategies are kept when words fail');
+ ctx.selectWordElement('Study design',false);assert.deepEqual([...ctx.state.dismissedCriteria],['INC-05']);
+ notices.length=0;await ctx.generate();assert.equal(fills,1,'the remaining elements already have words');assert.equal(ctx.state.queries.pubmed.text,'#1 new');
+ // Unchanged elements reuse their words; a changed eligibility rule generates them again.
+ await ctx.generate();assert.equal(fills,1,'no new word generation for unchanged elements');
+ ctx.state.concepts[0].sourceRule='Adults with active psoriatic arthritis';notices.length=0;await ctx.generate();assert.equal(fills,2,'a changed rule generates the words again');assert(notices.some(n=>n[0]==='notes'),'held-back notes are shown');
+ for(const id of ['add-concept','mw-start','mw-stop','word-element-picker','selected-words','expanded-words-panel'])assert(!html.includes('id="'+id+'"'),id+' is removed');
+ for(const fn of ['extractElementKeywords','startMachineWords','renderWordTerms','uploadWords'])assert(!html.includes('function '+fn+'('),fn+' is removed');
+ const renderer=html.slice(html.indexOf('function renderStrategies(){'),html.indexOf('function setBusy('));assert(renderer.includes("qn.textContent='';qn.hidden=true"));
+ console.log('PASS: elements ticked like databases, rules shown, framework order, words generated by Generate and reused when unchanged, failed elements named, old word controls removed');
+})().catch(e=>{console.error(e);process.exitCode=1});
