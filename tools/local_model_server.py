@@ -49,6 +49,7 @@ import api_model
 import screening_ensemble
 import typesafe_model
 import eligibility_extract
+import search_extract
 import eligibility_notebook
 import translation_policy
 from model_service_errors import public_error
@@ -381,7 +382,8 @@ class Handler(SimpleHTTPRequestHandler):
                 "eligibilityStepTimeoutSeconds": CRITERIA_STEP_TIMEOUT,
                 "embedModel": self.embed_model if embed_ok else "",
                 "typesafe": {"available": True, "configured": typesafe_model.configured(), "version": typesafe_model.VERSION,
-                             "eligibilityExtraction": eligibility_extract.VERSION},
+                             "eligibilityExtraction": eligibility_extract.VERSION,
+                             "searchExtraction": search_extract.VERSION},
                 "api": {"acceptsKey": api_model.status("configuration-check")[0],
                         "ready": api_model.status()[0], "status": api_model.status()[1],
                         "model": api_model.config()["model"]}})
@@ -497,23 +499,23 @@ class Handler(SimpleHTTPRequestHandler):
         self.log_message('model failure code=%s', code)
         return self._send_json(*public_error(code))
 
-    def _eligibility_extract(self, payload):
-        """Eligibility criteria v2, step 3: GPT extraction, or the local model when GPT is unavailable."""
+    def _eligibility_extract(self, payload, module=eligibility_extract, stage='eligibility_extract'):
+        """Eligibility criteria v2 step 3 and Search strategy v2 step 1: GPT extraction, or the local model when GPT is unavailable."""
         def local_chat(messages, schema):
             return chat(self.ollama, self.model, messages, post=deadline_post(CRITERIA_STEP_TIMEOUT),
                         fmt=schema, seed=42, criteria=True)
         try:
-            return self._send_json(200, eligibility_extract.extract(payload, local_chat, self.model))
+            return self._send_json(200, module.extract(payload, local_chat, self.model))
         except eligibility_extract.ExtractionError:
-            return self._model_error('MODEL_SCHEMA_ERROR', 'eligibility_extract')
+            return self._model_error('MODEL_SCHEMA_ERROR', stage)
         except typesafe_model.ConfigurationError as e:
-            eligibility_notebook.record_error(self.notebook_dir, 'eligibility_extract', 'MODEL_UNAVAILABLE')
+            eligibility_notebook.record_error(self.notebook_dir, stage, 'MODEL_UNAVAILABLE')
             return self._send_json(503, {'error': str(e), 'code': 'MODEL_UNAVAILABLE'})
         except urllib.error.HTTPError as e:
             code = {408: 'MODEL_TIMEOUT', 429: 'MODEL_BUSY', 503: 'MODEL_UNAVAILABLE', 504: 'MODEL_TIMEOUT'}.get(e.code, 'MODEL_UPSTREAM_ERROR')
-            return self._model_error(code, 'eligibility_extract')
+            return self._model_error(code, stage)
         except (urllib.error.URLError, OSError) as e:
-            return self._model_error('MODEL_TIMEOUT' if isinstance(getattr(e, 'reason', e), TimeoutError) else 'MODEL_UNAVAILABLE', 'eligibility_extract')
+            return self._model_error('MODEL_TIMEOUT' if isinstance(getattr(e, 'reason', e), TimeoutError) else 'MODEL_UNAVAILABLE', stage)
         except (ValueError, TypeError, KeyError, AttributeError) as e:
             return self._send_json(400, {'error': str(e) or 'Invalid extraction request.', 'code': 'MODEL_REQUEST_INVALID'})
 
@@ -524,6 +526,8 @@ class Handler(SimpleHTTPRequestHandler):
                 self.log_message('typesafe action=%s', action)
             if action == 'eligibility-extract':
                 return self._eligibility_extract(payload)
+            if action == 'search-extract':
+                return self._eligibility_extract(payload, search_extract, 'search_extract')
             if action == 'screening-translate':
                 # Free Chinese translation for the Unclear review, by the local model this server runs.
                 return self._send_json(200, screening_ensemble.translate(payload, self.ollama, self.model))

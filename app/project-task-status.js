@@ -27,8 +27,10 @@
     const found = search ? count(search.records) : num(s?.unique);
     const runs = search ? count(search.runs) : count(s?.runs);
     const searchDraft = data.searchDraft;
-    const strategyPresent = Object.values(searchDraft?.queries || {}).some(q => text(q.text));
-    const strategyReady = Object.values(searchDraft?.queries || {}).some(q => text(q.text) && !q.wordsChanged);
+    // Search strategy v2 (2026-12-15) keeps its project in aimstep-search-v2; the old draft key is read for older projects.
+    const searchV2 = data.searchV2;
+    const strategyPresent = !!searchV2?.elements?.length || Object.values(searchDraft?.queries || {}).some(q => text(q.text));
+    const strategyReady = Object.values(searchV2?.strategy?.platforms || {}).some(p => p.runnable) || Object.values(searchDraft?.queries || {}).some(q => text(q.text) && !q.wordsChanged);
     const searchReady = found > 0 || strategyReady || (search?.runs || s?.runs || []).some(run => run.status === 'Complete' && text(run.query));
     put(files[1], found || runs || strategyPresent || count(searchDraft?.concepts), found + words(' records · ', ' 条文献 · ') + runs + words(' search runs', ' 次检索'), searchReady);
     const a = data.screen;
@@ -77,7 +79,7 @@
   async function collect(id, storage, indexedDB) {
     if (!id || id === 'default') throw Error('A registered project is required.');
     const data = {}, errors = [];
-    for (const [key,prefix] of Object.entries({eligibility:'eligibility',eligibilityProject:'eligibility-v3',search:'search-summary',searchDraft:'search-strategy',screen:'screen-summary',full:'fulltext-summary',coe:'coe-summary',coeState:'coe',protocol:'protocol'})) {
+    for (const [key,prefix] of Object.entries({eligibility:'eligibility',eligibilityProject:'eligibility-v3',search:'search-summary',searchDraft:'search-strategy',searchV2:'search-v2',screen:'screen-summary',full:'fulltext-summary',coe:'coe-summary',coeState:'coe',protocol:'protocol'})) {
       try { data[key] = JSON.parse(storage.getItem('aimstep-'+prefix+':'+id) || 'null'); }
       catch (_) { errors.push(key); }
     }

@@ -475,7 +475,7 @@ function recordKeys(r){
   const title=r.title.toLowerCase().replace(/\s+/g,' ').trim();
   return [doi&&'doi:'+doi,pmid&&'pmid:'+pmid,title&&'title:'+title+'|'+r.year].filter(Boolean);
 }
-const databaseNames={pubmed:'PubMed',europepmc:'Europe PMC',embase:'Embase.com',scopus:'Scopus',wos:'Web of Science Core Collection',ovid:'MEDLINE (Ovid)'};
+const databaseNames={pubmed:'PubMed',europepmc:'Europe PMC',embase:'Embase.com',scopus:'Scopus',wos:'Web of Science Core Collection',ovid:'MEDLINE (Ovid)',ovid_embase:'Embase (Ovid)',cochrane:'Cochrane CENTRAL'};
 
 /* Report-level deduplication is implemented in app/screening-dedup.js. */
 
@@ -1716,7 +1716,7 @@ const sourceDialog=$('source-dialog');let sourceChoice=new Set();
 function renderSourceChoices(){
   const rows=searchRuns.slice().sort((a,b)=>String(b.startedAt).localeCompare(String(a.startedAt)));
   $('source-choice-rows').innerHTML=rows.length?rows.map(r=>{
-    const d=new Date(r.startedAt),when=Number.isNaN(d.getTime())?'—':d.toLocaleString(undefined,{dateStyle:'short',timeStyle:'short'}),dbn=databaseNames[r.db]||r.db||'Unknown';
+    const d=new Date(r.startedAt),when=Number.isNaN(d.getTime())?'—':d.toLocaleString(undefined,{dateStyle:'short',timeStyle:'short'}),dbn=databaseNames[r.db]||r.label||r.db||'Unknown';
     return '<tr><td class="select-col"><input type="checkbox" data-run="'+esc(r.id)+'" '+(sourceChoice.has(r.id)?'checked':'')+' aria-label="Use the '+esc(dbn)+' search of '+esc(when)+'"></td><td title="'+esc(when)+'">'+esc(when)+'</td><td title="'+esc(dbn)+'">'+esc(dbn)+'</td><td class="num-col">'+Math.max(0,Number(r.downloaded)||0).toLocaleString()+'</td></tr>';
   }).join(''):'<tr><td colspan="4" class="empty" data-ui-localize>No search results in Search strategy for this project yet.</td></tr>';
   const n=rows.filter(r=>sourceChoice.has(r.id)).length,all=$('source-select-all');
