@@ -209,6 +209,8 @@
   function decorate(node) {
     if (node.nodeType !== 3) return;
     const parent = node.parentElement, text = node.nodeValue;
+    // Most text does not end in an ellipsis: skip it before any lookup, so large tables render without extra work.
+    if (!/(…|\.{3})\s*$/.test(text) && !parent?.classList.contains('generating-dots')) return;
     if (!parent || parent.closest(excluded) || !parent.closest(selector)) return;
     const match = text.match(/^(?:Generating\b|正在生成)[^\n]*?(…|\.{3})\s*$/);
     let label = parent.closest('.generating-dots');

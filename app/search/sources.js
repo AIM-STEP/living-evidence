@@ -5,25 +5,35 @@
 (function(root,factory){const api=factory(root);if(typeof module==='object'&&module.exports)module.exports=api;else root.AIMSTEPSearchSources=api;})(typeof window==='object'?window:globalThis,function(root){
 'use strict';
 const EUTILS='https://eutils.ncbi.nlm.nih.gov/entrez/eutils/',EPMC='https://www.ebi.ac.uk/europepmc/webservices/rest/search';
-const TOOL='aimstep_search_strategy',BATCH=200,ESEARCH_MAX=9999,NCBI_GAP=360;
+const TOOL='aimstep_search_strategy',BATCH=200,ESEARCH_MAX=9999,NCBI_GAP=400;
 const wait=(ms,signal)=>new Promise((resolve,reject)=>{const t=setTimeout(resolve,ms);signal?.addEventListener('abort',()=>{clearTimeout(t);reject(new DOMException('Stopped','AbortError'));},{once:true});});
 let lastNcbi=0;
+// One NCBI request slot for the whole page: the retrieval, counts, MeSH checks and the recall check all take turns,
+// so together they stay under NCBI's 3 requests per second. (Each used to keep its own pace; together they went
+// over, and NCBI's refusals carry no CORS header, so the browser reported them as an unreachable service.)
+async function ncbiSlot(signal,gap=NCBI_GAP){
+ const at=Math.max(Date.now(),lastNcbi+gap);lastNcbi=at;
+ if(at>Date.now())await wait(at-Date.now(),signal);
+}
 // One request with retries for rate limits and server errors; NCBI requests are spaced to stay under 3 per second.
-async function request(url,{fetch=root.fetch.bind(root),signal,method='GET',body,ncbi=false,timeout=60000,gap=NCBI_GAP,retryDelay=1500}={}){
+async function request(url,{fetch=root.fetch.bind(root),signal,method='GET',body,ncbi=false,timeout=60000,gap=NCBI_GAP,retryDelay=1500,retries=Infinity}={}){
  for(let attempt=0;;attempt++){
   if(signal?.aborted)throw new DOMException('Stopped','AbortError');
-  if(ncbi){const left=gap-(Date.now()-lastNcbi);if(left>0)await wait(left,signal);lastNcbi=Date.now();}
+  if(ncbi)await ncbiSlot(signal,gap);
   const controller=new AbortController(),stop=()=>controller.abort();signal?.addEventListener('abort',stop,{once:true});
   const timer=setTimeout(stop,timeout);
   let response;
   try{response=await fetch(url,{method,body,headers:body?{'Content-Type':'application/x-www-form-urlencoded'}:undefined,signal:controller.signal,credentials:'omit',cache:'no-store'});}
   catch(error){
    if(signal?.aborted)throw new DOMException('Stopped','AbortError');
-   // A request that timed out is sent again without limit; a service that cannot be reached at all (lost network)
-   // is tried three more times. A running retrieval ends only on Stop, a lost network or an unavailable service
-   // (user rule, 2026-12-15).
-   if(controller.signal.aborted||attempt<3){await wait(Math.min(30000,retryDelay*(attempt+1)),signal);continue;}
-   throw Object.assign(new Error('The database service could not be reached.'),{code:'SERVICE_UNAVAILABLE'});
+   // A request that timed out or failed is sent again: a running retrieval ends only on Stop, a lost network or an
+   // unavailable service (user rule, 2026-12-15).
+   // A refusal without CORS headers (NCBI's rate limit) looks like a network failure to the browser, so while the
+   // computer is online the request is sent again; only a lost connection ends the retrieval.
+   if(root.navigator?.onLine===false)throw Object.assign(new Error('The network connection was lost. Retrieved records are kept; continue when the connection is back.'),{code:'OFFLINE'});
+   // A lookup that can do without the service (MeSH checks are marked unavailable) tries a few times only.
+   if(attempt>=retries)throw Object.assign(new Error('The database service could not be reached.'),{code:'SERVICE_UNAVAILABLE'});
+   await wait(Math.min(30000,retryDelay*(attempt+1)),signal);continue;
   }finally{clearTimeout(timer);signal?.removeEventListener('abort',stop);}
   if(response.ok)return response;
   // A busy service (429, 5xx) is asked again until it answers.
@@ -45,10 +55,10 @@ const key=t=>String(t||'').toLowerCase().normalize('NFKC').replace(/[^a-z0-9]+/g
 // supplementary concept name (or one of its entry terms), {status:'not_found'}, or {status:'unavailable', error}.
 async function meshLookup(term,options={}){
  try{
-  const found=await (await request(eutilsURL('esearch.fcgi',{db:'mesh',term:'"'+term+'"',retmax:'8',retmode:'json'}),{...options,ncbi:true})).json();
+  const found=await (await request(eutilsURL('esearch.fcgi',{db:'mesh',term:'"'+term+'"',retmax:'8',retmode:'json'}),{retries:3,...options,ncbi:true})).json();
   const ids=found.esearchresult?.idlist||[];
   if(!ids.length)return {status:'not_found',checked_at:new Date().toISOString()};
-  const sum=await (await request(eutilsURL('esummary.fcgi',{db:'mesh',id:ids.join(','),retmode:'json'}),{...options,ncbi:true})).json();
+  const sum=await (await request(eutilsURL('esummary.fcgi',{db:'mesh',id:ids.join(','),retmode:'json'}),{retries:3,...options,ncbi:true})).json();
   for(const id of sum.result?.uids||[]){
    const r=sum.result[id],terms=Array.isArray(r?.ds_meshterms)?r.ds_meshterms:[],ui=String(r?.ds_meshui||'');
    if(!terms.some(t=>key(t)===key(term)))continue;
@@ -276,6 +286,6 @@ function importFile(name,source){
  if(['csv','tsv'].includes(ext))return csvRecords(source);
  throw new Error('Use a RIS, PubMed (.nbib), CSV or TSV export.');
 }
-return {EUTILS,EPMC,BATCH,ESEARCH_MAX,request,esearch,meshLookup,pubmedRecords,efetch,pubmedSlices,runPubmed,epmcRecord,runEuropePmc,
+return {EUTILS,EPMC,BATCH,ESEARCH_MAX,request,ncbiSlot,esearch,meshLookup,pubmedRecords,efetch,pubmedSlices,runPubmed,epmcRecord,runEuropePmc,
  resolvePmids,validatePubmed,trialSide,summaries,risRecords,csvRecords,importFile};
 });
