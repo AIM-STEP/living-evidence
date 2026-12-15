@@ -249,3 +249,11 @@ cd tools && python3 -B -m unittest test_typesafe_model.py
 - The upload button then reads "Upload remaining human screening results". Download test set lists only the records still awaiting a decision. Another upload completes the gold standard.
 - Validation results, pooling, the pass rule and Main screening still require the human results for every test-set record.
 - A file that would change an already saved decision is still refused, as is a file with an invalid row. An invalid file saves nothing.
+
+## 2026-12-15 · Model screening time
+
+- Pilot screening and Main screening show the models' screening time, as on the Eligibility criteria page. While a run is going the line reads "Working · m:ss" and updates every second. Afterwards it reads "Elapsed time · m:ss" (h:mm:ss beyond an hour).
+- Each run counts from its start to its end (finished, stopped or failed). Runs are summed, so Resume continues the count. The totals are saved with the round (`test.runMs`) and with Main screening (`main.runMs`), so a reload keeps them. The 10% stability check is timed separately (`test.repeatMs`) and is not shown.
+- Human review time is not included.
+- The pilot timing sits beside the run button. Main screening timing sits under the progress bar, or under the result chips once screening is complete.
+- The reports record the time: "Model screening time" in the AI results and validation reports (per round, plus "Stability check time"), and in the Main screening report Summary.

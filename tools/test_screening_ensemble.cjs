@@ -67,7 +67,7 @@ function el(id){
 const context={console,URL,URLSearchParams,TextEncoder,Blob,AbortController,DOMException,structuredClone,performance,
   crypto:{getRandomValues(array){array[0]=77;return array}},document:{getElementById:el,addEventListener(){},querySelectorAll(){return []}},
   window:{addEventListener(){},AIMSTEPProjectAccess:{run:fn=>fn()}},location:{href:'http://localhost/title-abstract-screening.html',search:'',hostname:'localhost'},
-  localStorage:{getItem(){return null}},sessionStorage:{getItem(){return null}},setInterval(){},setTimeout,
+  localStorage:{getItem(){return null}},sessionStorage:{getItem(){return null}},setInterval(){},clearInterval(){},setTimeout,
   AIMScreeningCriteriaDialog:()=>({}),AimstepScreeningEnsemble:method,AimstepScreeningPrompt:prompt,
   AimstepScreeningStages:stages,AimstepCalibration:calibration,confirm:()=>true};
 const code=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(m=>m[1]).find(script=>script.includes('function defaults()'));
@@ -135,7 +135,7 @@ el('ensemble-size-prevalence').value='100';
   assert.match(form,/data-test-export="ris"[\s\S]*data-test-export="rayyan"/,'The download offers screening-tool formats');
   assert.match(form,/accept="[^"]*\.ris/,'The upload accepts RIS');
   assert.doesNotMatch(belowTestSet,/<input|<details|<label/,'Nothing but the status line sits below the Test set row');
-  assert.match(html,/id="ensemble-run-pilot"[^>]*>Run pilot screening<\/button><span[^>]+id="ensemble-ai-summary"[^>]*><\/span><\/div>\s*<div id="ensemble-pilot-results"/,'Test results sit below the run button');
+  assert.match(html,/id="ensemble-run-pilot"[^>]*>Run pilot screening<\/button><span[^>]+id="ensemble-ai-summary"[^>]*><\/span><span[^>]+id="ensemble-pilot-timing"[^>]*><\/span><\/div>\s*<div id="ensemble-pilot-results"/,'Test results sit below the run button');
   const results=el('ensemble-pilot-results');
   assert.equal(calculator.hidden,false);
   assert.equal(link.hidden,true);
