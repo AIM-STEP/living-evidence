@@ -1,12 +1,12 @@
-/* Search strategy on the project server (Firestore projects/{pid}/search/current): the input and strategy
- * snapshots, author decisions, run identifiers, execution batches and cursors, so the same search appears on any
+/* Search strategy on the project server (Firestore projects/{pid}/search/current): the page's saved draft
+ * (criteria snapshot, search words with their checks, strategies, limits and author decisions), so the same search appears on any
  * device signed in to the project. Retrieved records stay in this browser (IndexedDB), where Screening reads them;
  * they can run to tens of thousands and exceed a Firestore document. Saved after each change; on opening, the
  * server copy is taken when it is newer than this browser's last change. */
 (function(root,factory){const api=factory(root);if(typeof module==='object'&&module.exports)module.exports=api;else root.AIMSTEPSearchCloud=api;})(typeof window==='object'?window:globalThis,function(root){
 'use strict';
 const MAX_BYTES=900000,DELAY=2000;
-const stateKey=projectId=>'aimstep-search-v2:'+projectId,metaKey=projectId=>'aimstep-search-v2-cloud:'+projectId;
+const stateKey=projectId=>'aimstep-search-strategy:'+projectId,metaKey=projectId=>'aimstep-search-cloud:'+projectId;
 function hash(text){let h=2166136261;for(let i=0;i<text.length;i++){h^=text.charCodeAt(i);h=Math.imul(h,16777619);}return text.length+':'+(h>>>0).toString(16);}
 function host(){let owner=root;try{while(owner.parent&&owner.parent!==owner&&owner.parent.location.origin===root.location.origin)owner=owner.parent;}catch(_){}return owner;}
 async function connection(options){

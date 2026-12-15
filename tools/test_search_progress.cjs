@@ -1,0 +1,24 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const html=fs.readFileSync('search-strategy.html','utf8');
+const calls=new Map();
+const state={concepts:[{}],queries:{pubmed:{text:'exercise'}},wordElapsedMs:42000,strategyElapsedMs:18000};
+const runs=[{elapsedMs:19000,endedAt:'2026-01-03'},{elapsedMs:5000,endedAt:'2026-01-02'}];
+const ctx=vm.createContext({state,runs,$:id=>id,machineWordPending:null,
+ AimstepWorkflowTiming:{render:(id,startedAt,elapsedMs)=>calls.set(id,{startedAt,elapsedMs})}});
+vm.runInContext(html.slice(html.indexOf('let wordStartedAt='),html.indexOf('function renderWordTerms(')),ctx);
+vm.runInContext('wordStartedAt=1000; strategyStartedAt=2000; searchStartedAt=3000; activeSearchRun=runs[1];',ctx);
+ctx.renderWordProgress();ctx.renderStrategyTiming();ctx.renderSearchTiming();
+assert.equal(calls.get('word-progress').startedAt,1000);
+assert.equal(calls.get('strategy-progress').startedAt,2000);
+assert.equal(calls.get('search-timing').startedAt,3000);
+vm.runInContext('wordStartedAt=null; strategyStartedAt=null; searchStartedAt=null; activeSearchRun=null;',ctx);
+ctx.renderWordProgress();ctx.renderStrategyTiming();ctx.renderSearchTiming();
+assert.equal(calls.get('word-progress').elapsedMs,42000);
+assert.equal(calls.get('strategy-progress').elapsedMs,18000);
+assert.equal(calls.get('search-timing').elapsedMs,19000);
+state.concepts=[];state.queries={};runs.length=0;
+ctx.renderWordProgress();ctx.renderStrategyTiming();ctx.renderSearchTiming();
+assert(!Number.isFinite(calls.get('word-progress').elapsedMs));
+assert(!Number.isFinite(calls.get('strategy-progress').elapsedMs));
+assert(!Number.isFinite(calls.get('search-timing').elapsedMs));
+console.log('PASS: Search timers use the active run, restore saved durations and clear with the associated results.');

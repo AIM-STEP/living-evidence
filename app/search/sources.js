@@ -105,7 +105,7 @@ async function pubmedSlices(query,total,options={}){
 }
 // Run, or resume, a PubMed retrieval. state = {query, total, slices, saved:[pmid], status}. saveRecords(list) stores
 // records; saveState(state) checkpoints after every batch so a stopped run continues from where it stopped.
-async function runPubmed(state,{saveRecords,saveState,...options}){
+async function runPubmed(state,{saveRecords,saveState,limit=Infinity,...options}){
  const P=root.AIMSTEPSearchPipeline||require('./pipeline.js');
  if(state.total==null){
   const first=await esearch(state.query,options);
@@ -127,8 +127,9 @@ async function runPubmed(state,{saveRecords,saveState,...options}){
  }
  const saved=new Set(state.saved||[]);
  const wanted=[...new Set(state.slices.flatMap(s=>s.ids||[]))].filter(id=>!saved.has(id));
- for(let i=0;i<wanted.length;i+=BATCH){
-  const ids=wanted.slice(i,i+BATCH),records=await efetch(ids,options);
+ // An optional retrieval limit (the page's "records per run" setting) stops early; Continue fetches the rest.
+ for(let i=0;i<wanted.length&&saved.size<limit;i+=BATCH){
+  const ids=wanted.slice(i,Math.min(i+BATCH,i+Math.max(1,limit-saved.size))),records=await efetch(ids,options);
   const got=records.filter(r=>ids.includes(r.pmid));
   await saveRecords?.(got);
   for(const r of got)saved.add(r.pmid);
@@ -136,8 +137,9 @@ async function runPubmed(state,{saveRecords,saveState,...options}){
   await saveState?.(state);
   options.onProgress?.({stage:'fetching',saved:saved.size,total:state.total});
  }
- state.reconciliation=P.reconcile({total:state.total,slices:state.slices,saved:state.saved});
+ state.reconciliation=P.reconcile({total:state.total,slices:state.slices,saved:state.saved||[]});
  state.status=state.reconciliation.complete?'complete':'partial';
+ state.limited=!state.reconciliation.complete&&(state.saved||[]).length>=limit;
  await saveState?.(state);
  return state;
 }
@@ -152,7 +154,7 @@ function epmcRecord(r){
   keywords:r.keywordList?.keyword||[],url:r.source&&r.id?'https://europepmc.org/article/'+encodeURIComponent(r.source)+'/'+encodeURIComponent(r.id):''};
 }
 // Run, or resume, a Europe PMC retrieval by cursor. state = {query, cursor, total, saved:[source:id], status}.
-async function runEuropePmc(state,{saveRecords,saveState,pageSize=500,...options}){
+async function runEuropePmc(state,{saveRecords,saveState,pageSize=500,limit=Infinity,...options}){
  const saved=new Set(state.saved||[]);state.cursor=state.cursor||'*';
  while(true){
   const u=new URL(EPMC);
@@ -170,6 +172,7 @@ async function runEuropePmc(state,{saveRecords,saveState,pageSize=500,...options
   await saveState?.(state);
   options.onProgress?.({stage:'fetching',saved:saved.size,total:state.total});
   if(saved.size>=state.total){state.status='complete';break;}
+  if(saved.size>=limit){state.status='partial';state.limited=true;break;}
   if(stalled||!data.resultList.result.length){state.status='partial';state.stalled=true;break;}
  }
  state.reconciliation={total:state.total,unique:saved.size,complete:state.status==='complete'};

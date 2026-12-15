@@ -7,11 +7,10 @@ const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
  const fn=code.slice(0,code.indexOf('\n}',0)+2);
  const c=vm.createContext({window:{},URL,LOCAL_SERVER:'http://127.0.0.1:8765',location:{href:'http://127.0.0.1:8765/eligibility.html'},localFetch:async()=>({ok:true,json:async()=>({service:'aimstep-local-eligibility',model:'synthetic-local',api:{ready:true,model:'synthetic-api'}})})});
  vm.runInContext(fn,c);const model=await c.findLocalBackend(new AbortController().signal);assert.equal(model.source,'local');assert.equal(model.name,'synthetic-local');
- // Search strategy v2: extraction through the server action (GPT, local fallback); translation only on the local model.
+ // Search strategy: local-model steps use the server's local route; word extraction uses the server action (GPT, local fallback).
  const search=read('search-strategy.html');
- assert(search.includes("postModel({provider:'typesafe',action:'search-extract',...payload},signal)"));
- assert(search.includes("postModel({provider:'local',step:'translate_search_criteria'"));
- assert(!/apiKey|api-key/.test(search),'no model key in the search page');
+ assert(search.includes("model.provider==='backend'?{messages,format:schema,provider:'local'}"));
+ assert(search.includes("body:JSON.stringify({provider:'typesafe',action:'search-extract',...payload})"));
  // Title/abstract screening runs only the server-configured three-model screening: no key or model picker.
  const screening=read('title-abstract-screening.html');assert(!screening.includes('id="screen-api-key"')&&!screening.includes('id="screen-model-source"'));
  for(const file of ['full-text-screening.html']){

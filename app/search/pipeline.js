@@ -215,6 +215,22 @@ function groundOnEntryTerms(terms){
  }
  return terms;
 }
+// A spelling variant of a sourced term of the same element (British or American spelling, hyphen or space,
+// singular or plural) has that term's source.
+function variantKey(term){
+ return fold(term).text.split(/[-\s]+/).filter(Boolean).map(w=>w.replace(/isation/g,'ization').replace(/is(e|es|ed|ing)$/,'iz$1').replace(/our/g,'or').replace(/ae/g,'e').replace(/oe/g,'e').replace(/ies$/,'y').replace(/(?:es|s)$/,'')).join('');
+}
+function groundOnVariants(terms){
+ const sourced=terms.filter(t=>!(t.reasons||[]).some(r=>['missing_source','quote_not_located','term_not_in_quote'].includes(r)));
+ for(const t of terms){
+  if(!(t.reasons||[]).some(r=>['missing_source','term_not_in_quote'].includes(r)))continue;
+  const base=sourced.find(s=>s!==t&&s.element_id===t.element_id&&variantKey(s.term)===variantKey(t.term));
+  if(!base)continue;
+  t.reasons=t.reasons.filter(r=>!['missing_source','term_not_in_quote','quote_not_located'].includes(r));
+  t.source={id:base.source?.id||'',kind:'variant',quote:base.term,of:base.id};
+ }
+ return terms;
+}
 // Route a term. Returns {status, reasons}. Statuses: usable, needs_author, pending_source, unassessed, discarded.
 function route(term){
  const reasons=[...(term.reasons||[])],v=term.vocabulary||{};
@@ -508,6 +524,6 @@ function prismaS(project,runs=[],{dedup=null,now=new Date().toISOString()}={}){
  return lines.join('\n');
 }
 return {VERSION,CORE_FIELDS,FIELD_LABEL,USES,PLATFORMS,RCT_FILTER,RUN_STATES,hash,fold,locate,inputFromEligibility,inputFromAuthor,normalField,
- checkAnswer,uncovered,missingCore,defaultUse,applyVocabulary,groundOnEntryTerms,route,routeAll,searchForm,buildTree,termSyntax,compile,compileAll,trialQueries,trialDiff,
+ checkAnswer,uncovered,missingCore,defaultUse,applyVocabulary,groundOnEntryTerms,groundOnVariants,route,routeAll,searchForm,buildTree,termSyntax,compile,compileAll,trialQueries,trialDiff,
  leakage,recall,splitRange,reconcile,dedupe,acceptReply,prismaS};
 });

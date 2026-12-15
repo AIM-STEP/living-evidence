@@ -122,6 +122,10 @@ assert.equal(P.acceptReply(state,{runId:'run-1',strategyVersion:'v1'}),false);
 assert.equal(P.acceptReply(state,{runId:'run-2',strategyVersion:'v1'}),false);
 assert.equal(P.acceptReply(state,{runId:'run-2',strategyVersion:'v2'}),true);
 
+// Spelling variants of a sourced term share its source.
+const vs=[{id:'a',element_id:'E1',term:'randomised controlled trial',reasons:[],source:{id:'R1'}},{id:'b',element_id:'E1',term:'Randomized controlled trials',reasons:['term_not_in_quote']},{id:'c',element_id:'E1',term:'placebo',reasons:['missing_source']}];
+P.groundOnVariants(vs);assert.deepEqual([vs[1].reasons,vs[1].source.kind,vs[2].reasons],[[],'variant',['missing_source']]);
+
 // De-duplication by report; reports of one study linked, not merged.
 const d=P.dedupe([{uid:'a',pmid:'1',title:'Trial A main report NCT01234567',year:'2020',provenance:[{db:'pubmed',runId:'r1'}]},
  {uid:'b',doi:'10.1/x',pmid:'1',title:'Trial A main report',year:'2020',provenance:[{db:'europepmc',runId:'r2'}]},
