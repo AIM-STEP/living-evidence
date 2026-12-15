@@ -105,9 +105,9 @@
     const style = document.createElement('style');
     style.id = 'tool-flow-project-style';
     // A soft brand-coloured chip: the project name stands out without competing with the Next button.
-    style.textContent = '.tool-flow-project{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:48ch;height:28px;padding:0 11px 0 9px;' +
+    style.textContent = '.tool-flow-project{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:48ch;height:28px;padding:0 11px;' +
       'border:1px solid #d3dbff;border-radius:6px;background:var(--brand-soft,#eef2ff);color:var(--brand-text,#3b55db);font:600 13px/1 var(--tool-font,inherit);white-space:nowrap}' +
-      '.tool-flow-project[hidden]{display:none}.tool-flow-project svg{flex:0 0 auto;width:14px;height:14px;opacity:.85}' +
+      '.tool-flow-project[hidden]{display:none}' +
       '.tool-flow-project span{min-width:0;overflow:hidden;text-overflow:ellipsis}@media(max-width:760px){.tool-flow-project{max-width:24ch}}';
     document.head.appendChild(style);
   }
@@ -118,8 +118,7 @@
     const chinese = window.AIMSTEP?.lang() === 'zh' || document.documentElement.lang === 'zh-CN';
     const value = document.createElement('span');
     value.textContent = name;
-    projectName.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" d="M1.75 4.25c0-.83.67-1.5 1.5-1.5h3l1.5 1.75h5c.83 0 1.5.67 1.5 1.5v6.25c0 .83-.67 1.5-1.5 1.5h-9.5c-.83 0-1.5-.67-1.5-1.5z"/></svg>';
-    projectName.append(value);
+    projectName.replaceChildren(value);
     projectName.setAttribute('aria-label', (chinese ? '当前项目：' : 'Current project: ') + name);
     projectName.title = (chinese ? '当前项目：' : 'Current project: ') + name;
   }
