@@ -19,5 +19,5 @@ assert.match(c.ensembleStaleReason(),/^Screening criteria changed\. Review and s
 c.source.sourceSig='records-2';
 assert.match(c.ensembleStaleReason(),/^The screening records changed/);
 c.test.skipped=true;assert.equal(c.ensembleStaleReason(),'','a skipped pilot has no test set to explain');
-assert(html.includes("ensemblePilotNotice(ensembleStatus.pilot||ensembleStaleReason());"),'the notice is shown in the pilot panel');
+assert(html.includes("ensemblePilotNotice(ensembleStatus.pilot||ensembleStaleReason()||"),'the notice is shown in the pilot panel');
 console.log('PASS stale pilot round: records, prompt, criteria and blocked-prompt changes are explained with the way forward');

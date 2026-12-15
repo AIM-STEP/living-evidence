@@ -200,9 +200,11 @@ el('ensemble-size-prevalence').value='100';
   assert(!csv.includes('model assessments'));
   const fill=(row,decision)=>row.replace(',"","","",',',"Include","Exclude","'+decision+'",');
   const completed=rows.map(row=>fill(row,'Include'));
-  await assert.rejects(w.importEnsembleReference([header,...completed.slice(1)].join('\r\n')),/missing/i);
   await assert.rejects(w.importEnsembleReference([header,fill(rows[0],''),...completed.slice(1)].join('\r\n')),/agreed gold-standard decision/);
-  assert.equal(Object.keys(test.gold).length,0);
+  assert.equal(Object.keys(test.gold).length,0,'an invalid file saves nothing');
+  // A file without one record saves the others; the full file then completes the gold standard.
+  await w.importEnsembleReference([header,...completed.slice(1)].join('\r\n'));
+  assert.equal(Object.keys(test.gold).length,49);
   assert.equal(run.textContent,'Run pilot screening');
   const referenceCsv=[header,...completed].join('\r\n');
   fileInput.files=[{text:async()=>referenceCsv}];

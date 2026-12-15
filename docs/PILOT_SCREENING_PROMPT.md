@@ -241,3 +241,11 @@ cd tools && python3 -B -m unittest test_typesafe_model.py
   - A screened round that still waits for human results must be finished first.
 - The page labels the test set "your own selection, not random". The selection (file, time, records left out) is kept as `test.selection`. It also appears in the validation report as "Test set selection" and in the JSON report registration.
 - A non-random test set can overestimate or underestimate sensitivity, so its result should be reported as coming from a selected sample.
+
+## 2026-12-15 · Human results that miss some test-set records
+
+- A human screening results file that lacks some test-set records is no longer refused as a whole. The decisions it does contain are saved.
+- The records still awaiting a decision are named below the test set (up to ten, then a count). Each shows its AIM-STEP record ID, its import file ID, its title and year, and its DOI. The message persists after a reload.
+- The upload button then reads "Upload remaining human screening results". Download test set lists only the records still awaiting a decision. Another upload completes the gold standard.
+- Validation results, pooling, the pass rule and Main screening still require the human results for every test-set record.
+- A file that would change an already saved decision is still refused, as is a file with an invalid row. An invalid file saves nothing.

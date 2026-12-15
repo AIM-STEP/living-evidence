@@ -2487,6 +2487,24 @@ function ensembleButton(action,label,disabled=false){
 function ensembleReferenceComplete(test){
   return !!test?.ids.length&&test.ids.every(id=>test.gold[id]);
 }
+// Records of the current test set that have no human decision yet, once some have one.
+function ensembleAwaitingGold(test){
+  if(!test||!ensemblePilotAssessed(test)||ensembleReferenceComplete(test)||!Object.keys(test.gold||{}).length)return [];
+  return test.ids.filter(id=>!test.gold[id]);
+}
+function ensembleAwaitingGoldNotice(test){
+  const waiting=ensembleAwaitingGold(test);
+  if(!waiting.length)return '';
+  const describe=id=>{
+    const r=recordById.get(id)||{},original=importFileId(r);
+    return ['AIM-STEP ID '+id,original?.value&&(original.label||'Import file ID')+' '+original.value,
+      (r.title||'Untitled')+(r.year?' ('+r.year+')':''),r.doi&&'DOI '+r.doi].filter(Boolean).join(' · ');
+  };
+  const shown=waiting.slice(0,10).map(describe).join('; ');
+  return 'Human screening results are saved for '+(test.ids.length-waiting.length).toLocaleString()+' of '+test.ids.length.toLocaleString()+
+    ' records. Still awaiting a human decision: '+shown+(waiting.length>10?'; and '+(waiting.length-10).toLocaleString()+' more':'')+
+    '. Upload a file with '+(waiting.length===1?'this record':'these records')+' to complete the gold standard; Download test set now lists only the records still awaiting a decision.';
+}
 function ensemblePilotNotice(message){
   const notice=$('ensemble-pilot-status');
   notice.textContent=message;
@@ -2528,7 +2546,7 @@ function renderEnsemblePilot(test){
   aiSummary.hidden=!done;
   if(done){const count=route=>test.ids.filter(id=>test.results[id].route===route).length;
     aiSummary.textContent=count('include').toLocaleString()+' included · '+count('exclude').toLocaleString()+' excluded · '+count('human').toLocaleString()+' unclear';}
-  ensemblePilotNotice(ensembleStatus.pilot||ensembleStaleReason());
+  ensemblePilotNotice(ensembleStatus.pilot||ensembleStaleReason()||ensembleAwaitingGoldNotice(ensembleCurrent()?test:null));
   renderEnsemblePilotResults(test);
 }
 // Below the run button: nothing until pilot screening starts, then its progress, then a wait for the
@@ -3048,7 +3066,7 @@ function renderEnsemble(){
   upload.disabled=!test||!!busy||uploaded;
   if(missing)upload.title=missing;
   else upload.title='Excel, CSV, TSV, RIS, BibTeX, EndNote (XML or .enw) or JSON exported from Rayyan, Covidence, ASReview, DistillerSR, EPPI-Reviewer, EndNote, Zotero or this test set';
-  upload.textContent=uploaded?'Human screening results uploaded':'Upload human screening results';
+  upload.textContent=uploaded?'Human screening results uploaded':ensembleAwaitingGold(test).length?'Upload remaining human screening results':'Upload human screening results';
   $('ensemble-full-content').hidden=false;
   $('legacy-full').hidden=mainActive;
   $('legacy-full-heading').hidden=mainActive;
@@ -3380,8 +3398,8 @@ async function importEnsembleReference(contents){
     if(entry.original){original.ids[id]=entry.original.value;original.label||=entry.original.label;}
   }
   if(!seen.size)throw new Error('None of the records in the file match the current test set.');
-  const missing=[...pending].filter(id=>!seen.has(id)).length;
-  if(missing)throw new Error('The file is missing '+missing.toLocaleString()+' record'+(missing===1?'':'s')+' awaiting gold-standard decisions.');
+  // A file without every record is saved as far as it goes; the records still awaiting a decision are
+  // named below the test set, and another upload completes them (user decision, 2026-12-15).
   const previous={votes:test.votes,gold:test.gold,referenceImportedAt:test.referenceImportedAt,referenceCriteriaSig:test.referenceCriteriaSig,referenceOriginal:test.referenceOriginal};
   const criteria=ensembleCriteria(),referenceCriteriaSig=test.referenceCriteriaSig||(criteria?fingerprint(criteria):null);
   await ensembleCommit(()=>Object.assign(test,{votes,gold,referenceImportedAt:now(),referenceCriteriaSig,referenceOriginal:original}),()=>Object.assign(test,previous));
