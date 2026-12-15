@@ -2,8 +2,8 @@
 <html lang="en">
   <head>
     <base href="/">
-<script src="app/eligibility-release.js?v=20261215-criteria-release-60"></script>
-<script src="app/secure-origin.js?v=20261215-criteria-release-60"></script>
+<script src="app/eligibility-release.js?v=20261215-criteria-release-61"></script>
+<script src="app/secure-origin.js?v=20261215-criteria-release-61"></script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="AIM-STEP workflow: start a project and work through the evidence-based research toolkit." />
@@ -1696,8 +1696,8 @@ body.project-page-mode .toolset-layout { display: none; }
 </style>
   <link rel="stylesheet" href="app/theme.css?v=20261022-3">
   <link rel="stylesheet" href="app/dashboard.css?v=20261117-header-unified-1">
-<script src="app/eligibility-library.js?v=20261215-criteria-release-60"></script>
-<script src="app/criteria-grounding.js?v=20261215-criteria-release-60"></script>
+<script src="app/eligibility-library.js?v=20261215-criteria-release-61"></script>
+<script src="app/criteria-grounding.js?v=20261215-criteria-release-61"></script>
 <script src="app/project-task-status.js?v=20261215-search-v2"></script>
 <script defer src="app/header-navigation.js?v=20261021-47"></script>
   <style>.project-task-status{font-size:12px;font-weight:400;color:#686970;margin-left:auto;text-align:right;overflow-wrap:anywhere;max-width:55%}</style>
@@ -3545,7 +3545,7 @@ body.project-page-mode .toolset-layout { display: none; }
             var release = window.AIMSTEPCriteriaRelease, tool = frameTarget.pathname.split("/").pop();
             if (release?.tool(tool)) frameTarget = release.editorURL(frameTarget.href,
               tool === "title-abstract-screening.html" ? "20261214-criteria-release-149" : undefined);
-            else if (tool.endsWith(".html")) frameTarget.searchParams.set("appVersion", "20261120-workflow-time-1");
+            else if (tool.endsWith(".html")) frameTarget.searchParams.set("appVersion", release?.latest || "20261120-workflow-time-1"); // every tool document follows the release, so a deploy reaches open workspaces
             // Keep proposal documents mounted so in-flight generation survives tool navigation.
             // Title/abstract screening keeps one document per project, so a running pilot or Main
             // screening continues while another project or tool is open (user request, 2026-12-14).
