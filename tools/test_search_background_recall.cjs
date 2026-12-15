@@ -8,8 +8,9 @@ const fetchFor=()=>async url=>{calls++;const term=new URL(url).searchParams.get(
 global.AIMSTEPSearchPipeline=SP;const SSreal=require('../app/search/sources.js');
 let fetchImpl=fetchFor();
 const SS={validatePubmed:(refs,q)=>SSreal.validatePubmed(refs,q,{fetch:(u,o)=>fetchImpl(u,o),gap:0,retryDelay:1})};
+const lineCode=html.slice(html.indexOf('function executableQuery('),html.indexOf('function compileBooleanPlan('));
 const ctx=vm.createContext({state:{knownPmids:'',queries:{pubmed:{text:'pain'}},concepts:[{label:'Pain',terms:'pain',mesh:''}]},now:()=> 'synthetic',saveDraft:()=>saves++,SP,SS,isRctDesign:()=>false,compileQuery:()=>({text:'"pain"[tiab]'})});
-vm.runInContext(code,ctx);
+vm.runInContext(lineCode+code,ctx);
 (async()=>{
  await ctx.checkRecall();assert.equal(ctx.state.recallCheck.status,'unavailable');assert.equal(calls,0);
  ctx.state.knownPmids='123, 456, 789, 123';await ctx.checkRecall();assert.equal(ctx.state.recallCheck.percent,50);assert.equal(ctx.state.recallCheck.missing.join(','),'456');assert.equal(ctx.state.recallCheck.unknown.join(','),'789');

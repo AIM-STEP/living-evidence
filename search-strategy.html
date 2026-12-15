@@ -793,6 +793,26 @@ function validateBooleanPlan(plan,atoms){
   visit(plan.root);if(used.size!==atoms.length||seen.size!==nodes.size)throw new Error('The Boolean plan omitted selected terms or contains unused groups. Generate again.');
   return plan;
 }
+// Search lines are numbered #1, #2 … (Ovid 1, 2 …; EBSCOhost S1, S2 …), as in published search strategies.
+function lineLabel(id,n){return id==='ovid'?String(n):DB[id]?.syntax==='ebsco'?'S'+n:'#'+n}
+function unwrapGroup(t){t=t.trim();if(!t.startsWith('(')||!t.endsWith(')'))return t;let depth=0,quote=null;for(let i=0;i<t.length;i++){const c=t[i];if(quote){if(c===quote)quote=null;continue}if(c==='"'||c==="'")quote=c;else if(c==='(')depth++;else if(c===')'&&--depth===0&&i<t.length-1)return t}return unwrapGroup(t.slice(1,-1))}
+// The executable query of numbered lines: each #k is replaced by line k, and the last line is the query. Text
+// without numbered lines is returned unchanged. References inside quoted phrases are left alone.
+function executableQuery(text){
+  const rows=String(text||'').split('\n').map(r=>r.trim()).filter(Boolean);
+  if(!rows.length||!rows.every(r=>/^#\d+\s/.test(r)))return String(text||'').trim();
+  const lineText=new Map();
+  for(const r of rows){
+    const [,num,body]=r.match(/^#(\d+)\s+(.*)$/),n=Number(num);
+    if(lineText.has(n))throw new Error('Search line #'+n+' appears twice.');
+    const whole=body.trim().match(/^#(\d+)$/);
+    const expanded=body.split(/("(?:[^"\\]|\\.)*"|'(?:[^']|'')*')/).map((part,i)=>i%2?part:part.replace(/#(\d+)\b/g,(_,k)=>{
+      if(!lineText.has(Number(k)))throw new Error('Search line #'+n+' refers to #'+k+', which is not an earlier line.');
+      return whole?lineText.get(Number(k)):'('+lineText.get(Number(k))+')';})).join('');
+    lineText.set(n,expanded);
+  }
+  return lineText.get(Number(rows.at(-1).match(/^#(\d+)/)[1]));
+}
 function compileBooleanPlan(id,concepts,atoms,plan){
   // Retain database availability checks and validated-filter notes.
   const baseline=compileQuery(id,concepts),leaf=new Map(),nodes=new Map(plan.nodes.map(n=>[n.id,n]));
@@ -801,10 +821,17 @@ function compileBooleanPlan(id,concepts,atoms,plan){
     const c=a.kind==='filter'?a.concept:{...a.concept,role:'other',terms:a.kind==='terms'?a.text:'',mesh:a.kind==='mesh'?a.text:'',searchWordsEdited:true};
     leaf.set(a.id,compileQuery(id,[c],true).text);
   }
-  function emit(key){if(leaf.has(key))return leaf.get(key);const n=nodes.get(key),parts=n.args.map(emit).filter(Boolean);return parts.length?'('+parts.join(' '+(id==='ovid'?n.op.toLowerCase():n.op)+' ')+')':''}
-  const filters=compileQuery(id,[]).text,core=emit(plan.root);
+  // Numbered search lines: one line per word or heading, one per OR/AND group, one per limit or filter, and a
+  // last line that combines them. A group of a single line reuses that line.
+  const out=[],label=n=>lineLabel(id,n),add=t=>{out.push(label(out.length+1)+' '+t);return out.length};
+  function emit(key){if(leaf.has(key)){const t=leaf.get(key);return t?add(unwrapGroup(t)):0}const n=nodes.get(key),refs=n.args.map(emit).filter(Boolean);return refs.length<2?refs[0]||0:add(refs.map(label).join(' '+(id==='ovid'?n.op.toLowerCase():n.op)+' '))}
+  const core=emit(plan.root);
   if(!core)throw new Error(DB[id].label+': no supported search terms in this Boolean plan.');
-  return {...baseline,text:core+(filters?'\nAND '+filters:''),source:'Boolean plan from the criteria · database-specific compiler',booleanAudit:{plan,inventory:atoms.map(({concept,...a})=>a),criteria:clone(state.criteriaSnapshot),method:SP.VERSION,date:now()}};
+  const filters=compileQuery(id,[]).text,extra=filters?filters.split(/\n(?:AND|and) /).map(add):[];
+  if(extra.length)add([core,...extra].map(label).join(id==='ovid'?' and ':' AND '));
+  const text=out.join('\n'),notes=[...baseline.notes];
+  if(['scopus','europepmc'].includes(id)||DB[id].syntax==='advanced-rows')notes.push(DB[id].label+' does not combine numbered search lines. Single query: '+(id==='europepmc'?'built automatically from the last line when searching.':executableQuery(text)));
+  return {...baseline,text,notes,source:'Boolean plan from the criteria · database-specific compiler',booleanAudit:{plan,inventory:atoms.map(({concept,...a})=>a),criteria:clone(state.criteriaSnapshot),method:SP.VERSION,date:now()}};
 }
 // Search strategy v2, step 3: the Boolean plan follows the criteria, not a model's choice. Terms of one element
 // are alternatives (OR); elements are required together (AND); elements the criteria name as alternatives
@@ -840,8 +867,9 @@ async function countQueries(ids,signal,onProgress=()=>{}){
     const q=state.queries[id];if(!q?.text?.trim())continue;
     try{
       let n;
-      if(id==='pubmed')n=await pubmedCount(q.text,signal);
-      else{const u=new URL('https://www.ebi.ac.uk/europepmc/webservices/rest/search');u.searchParams.set('query',q.text);u.searchParams.set('format','json');u.searchParams.set('pageSize','1');u.searchParams.set('resultType','idlist');n=Number((await (await remote(u.href,{},signal)).json()).hitCount)||0}
+      const query=executableQuery(q.text);
+      if(id==='pubmed')n=await pubmedCount(query,signal);
+      else{const u=new URL('https://www.ebi.ac.uk/europepmc/webservices/rest/search');u.searchParams.set('query',query);u.searchParams.set('format','json');u.searchParams.set('pageSize','1');u.searchParams.set('resultType','idlist');n=Number((await (await remote(u.href,{},signal)).json()).hitCount)||0}
       q.count=n;q.countedAt=now();
       q.notes=[...q.notes.filter(x=>!/^Record count/.test(x)),'Record count when generated: '+n.toLocaleString()+(n===0?' - the query retrieves nothing; check each concept block.':n>1000000?' - very broad; check the concept blocks.':'')+' ('+new Date().toLocaleDateString()+').'];
       out.push(DB[id].label+': '+n.toLocaleString()+' record'+(n===1?'':'s')+(n===0?' (no records - check the query)':''));
@@ -923,7 +951,7 @@ async function executeRun(run,signal){const increment=state.recordLimit==='all'?
 async function runSearch(ids){if(busy||generating)return;
  const blocked=globalThis.AimstepEligibilityLibrary?.savedCriteriaHandoffBlock(localStorage,scope,state.source);
  if(blocked){notice('source-message',blocked,'error');return;}
- ids=ids.filter(id=>DB[id]?.direct&&state.queries[id]?.text.trim()&&!state.queries[id]?.wordsChanged);if(!ids.length)return;for(const id of ids){let issues=syntaxIssues(state.queries[id].text);if(issues.length){notice('search-progress',DB[id].label+': '+issues.join(' '),'error');return}}controller=new AbortController();setBusy(true);try{for(const id of ids){if(controller.signal.aborted)break;const r=newRun(id,state.queries[id].text);runs.push(r);await executeRun(r,controller.signal)}}finally{controller=null;setBusy(false)}}
+ ids=ids.filter(id=>DB[id]?.direct&&state.queries[id]?.text.trim()&&!state.queries[id]?.wordsChanged);if(!ids.length)return;const queries={};for(const id of ids){let issues;try{queries[id]=executableQuery(state.queries[id].text);issues=syntaxIssues(queries[id])}catch(e){issues=[e.message]}if(issues.length){notice('search-progress',DB[id].label+': '+issues.join(' '),'error');return}}controller=new AbortController();setBusy(true);try{for(const id of ids){if(controller.signal.aborted)break;const r=newRun(id,queries[id]);runs.push(r);await executeRun(r,controller.signal)}}finally{controller=null;setBusy(false)}}
 async function continueRun(id){if(busy||generating)return;const r=runs.find(r=>r.id===id);if(!r||!canContinue(r))return;controller=new AbortController();r.continuations.push({date:now(),previousDownloaded:r.downloaded,limit:state.recordLimit});setBusy(true);try{await executeRun(r,controller.signal)}finally{controller=null;setBusy(false)}}
 
 function risRecords(text,nbib=false){let out=[],tags={},last='';const add=(k,v)=>{(tags[k]||=[]).push(v);last=k};const flush=()=>{if(!Object.keys(tags).length)return;let t=key=>tags[key]?.[0]||'',many=(...keys)=>keys.flatMap(k=>tags[k]||[]);let doi=nbib?(many('AID','LID').find(t=>/\[doi\]/i.test(t))||'').replace(/\s*\[doi\].*$/i,''):t('DO');let pmid=nbib?t('PMID'):many('N1').map(x=>x.match(/PMID\s*[:=]\s*(\d+)/i)?.[1]).find(Boolean)||'';out.push({title:t(nbib?'TI':'TI')||t('T1'),abstract:many(nbib?'AB':'AB',...(nbib?[]:['N2'])).join('\n'),authors:many(...(nbib&&tags.FAU?['FAU']:nbib?['AU']:tags.AU?['AU']:['A1'])),doi,pmid,pmcid:t('PMC'),journal:t(nbib?'JT':'JO')||t('JF')||t('T2')||t('TA'),date:t(nbib?'DP':'PY')||t('Y1'),year:(t(nbib?'DP':'PY')||t('Y1')).match(/\d{4}/)?.[0]||'',volume:t(nbib?'VI':'VL'),issue:t(nbib?'IP':'IS'),pages:t(nbib?'PG':'SP')+(t('EP')?'-'+t('EP'):''),language:t('LA'),keywords:many('KW'),url:t('UR'),nativeId:t('ID')||t('UT')});tags={};last=''};
@@ -1155,7 +1183,7 @@ async function enrichFilled(result){
 function recallInputs(){
   // Previously supplied reference PMIDs remain the reference set; arbitrary search hits are never treated as eligible.
   const pmids=[...new Set((state.knownPmids.match(/\b[1-9]\d{0,8}\b/g)||[]))].slice(0,200);
-  const query=state.queries.pubmed?.text?.trim()||'';
+  let query='';try{query=executableQuery(state.queries.pubmed?.text)}catch(_){}
   return {pmids,query,key:JSON.stringify([query,pmids])};
 }
 let recallInFlight='';

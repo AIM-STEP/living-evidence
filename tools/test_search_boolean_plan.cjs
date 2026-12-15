@@ -6,7 +6,7 @@ const db=html.slice(html.indexOf('const DB={'),html.indexOf('\nconst params='));
 const concepts=[{id:'a',label:'Population',terms:'asthma\nwheeze\nchildren',mesh:'Asthma',sourceRule:'Children with asthma'},{id:'b',label:'Intervention',terms:'drug A',mesh:''},{id:'c',label:'Intervention alternative',terms:'drug B',mesh:''}];
 const plan={root:'root',nodes:[{id:'same',op:'OR',args:['c0t0','c0t1','c0m0'],reason:'Alternative disease terms'},{id:'population',op:'AND',args:['same','c0t2'],reason:'Both disease and age required'},{id:'treatment',op:'OR',args:['c1t0','c2t0'],reason:'Either eligible treatment'},{id:'root',op:'AND',args:['population','treatment'],reason:'Population with eligible treatment'}]};
 let revision='v1';
-const ctx={state:{concepts,criteriaSnapshot:{rows:[{condition:'Children with asthma receiving either drug A or drug B',uncertain:'Adults only'}]},limits:{apply:true,start:'2020-01-01',end:'',language:'',other:''},databases:['pubmed','scopus']},lines:v=>String(v||'').split('\n').filter(Boolean),dq:v=>'"'+v.replace(/"/g,'')+'"',isRctDesign:()=>false,now:()=>'',draftHash:()=>revision,clone:structuredClone,lastModel:{name:'synthetic'},validateConcepts:()=>concepts,searchWordsReady:()=>true,DOMException,requestModelJSON:async(prompt)=>{assert(prompt.includes('Adults only'));return structuredClone(plan)}};
+const ctx={state:{concepts,criteriaSnapshot:{rows:[{condition:'Children with asthma receiving either drug A or drug B',uncertain:'Adults only'}]},limits:{apply:true,start:'2020-01-01',end:'',language:'',other:''},databases:['pubmed','scopus','ovid']},lines:v=>String(v||'').split('\n').filter(Boolean),dq:v=>'"'+v.replace(/"/g,'')+'"',isRctDesign:()=>false,now:()=>'',draftHash:()=>revision,clone:structuredClone,lastModel:{name:'synthetic'},validateConcepts:()=>concepts,searchWordsReady:()=>true,DOMException,requestModelJSON:async(prompt)=>{assert(prompt.includes('Adults only'));return structuredClone(plan)}};
 ctx.SP=require('../app/search/pipeline.js');vm.createContext(ctx);vm.runInContext(db+compiler+planner+'\nglobalThis.databases=DB;',ctx);
 (async()=>{
  const atoms=ctx.booleanInventory(concepts);ctx.validateBooleanPlan(plan,atoms);
@@ -22,7 +22,18 @@ ctx.SP=require('../app/search/pipeline.js');vm.createContext(ctx);vm.runInContex
  ctx.state.wordRelations=[{type:'alternatives',quote:'either drug A or drug B',concepts:['b','c']}];
  result=await ctx.machineStrategies(new AbortController().signal);
  const root=result.pubmed.booleanAudit.plan.nodes.find(n=>n.id==='root');assert.equal(JSON.stringify(root.args),'["e0","g0"]');
- assert(result.pubmed.text.includes('((("drug A"[tiab])) OR (("drug B"[tiab])))'),result.pubmed.text);
+ // Numbered search lines: one per word or heading, one per group, the limit on its own line, the last line combining.
+ const rows=result.pubmed.text.split('\n');
+ assert.deepEqual(rows.map(r=>r.match(/^#(\d+) /)?.[1]),rows.map((_,i)=>String(i+1)),result.pubmed.text);
+ assert(rows.includes('#6 "drug A"[tiab]')&&rows.includes('#8 #6 OR #7')&&rows.at(-1)==='#11 #9 AND #10',result.pubmed.text);
+ const exec=ctx.executableQuery(result.pubmed.text);
+ assert(exec.includes('(("drug A"[tiab]) OR ("drug B"[tiab]))')&&!/#\d/.test(exec)&&exec.includes('[Date - Publication]'),exec);
+ assert.equal(ctx.executableQuery('"pain"[tiab]'),'"pain"[tiab]','text without numbered lines is the query itself');
+ assert.equal(ctx.executableQuery('#1 "#2 trial"[tiab]\n#2 #1'),'"#2 trial"[tiab]','a reference inside a quoted phrase is text');
+ assert.throws(()=>ctx.executableQuery('#1 "a"[tiab]\n#2 #1 OR #3'),/not an earlier line/);
+ assert.throws(()=>ctx.executableQuery('#1 "a"[tiab]\n#1 "b"[tiab]'),/appears twice/);
+ assert(result.ovid.text.split('\n').every((r,i)=>r.startsWith(i+1+' ')),result.ovid.text);
+ assert(result.scopus.notes.some(n=>/Single query: .*TITLE-ABS-KEY/.test(n)&&!/#\d/.test(n)));
  const ac=new AbortController();ac.abort();await assert.rejects(()=>ctx.machineStrategies(ac.signal),/Stopped/);
  assert(html.includes("${field==='terms'?'':`<div class=\"term-label\">"));
  console.log('PASS: Boolean plan from the criteria (OR within elements, AND between, OR for alternatives named in the criteria), 13 database compilers, one limits clause, audits, rejection of missing/invented/duplicate/cyclic/NOT plans, stale input and abort guards');
