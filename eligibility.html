@@ -51,14 +51,29 @@
 .embedded-preview .preview-body{padding:0}
 .criteria-heading{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.criteria-heading .criteria-file-actions{flex:none;flex-wrap:nowrap}.criteria-heading .criteria-file-actions .btn{min-width:0;padding:0 6px;white-space:nowrap}.criteria-heading h2{flex:none;margin:0}.criteria-heading .head-actions{flex:0 0 auto;min-width:0;align-items:center;flex-wrap:nowrap}
 #machine-generate-panel:not(.is-collapsed){padding-bottom:10px}#machine-generate-panel .machine-actions{margin-top:8px}
-#criteria-timing{margin:3px 17px 0;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+#criteria-timing{margin:2px 17px 0;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+/* Criteria heading: title, framework chip, file actions; the collapse control stays at the end. */
+.criteria-framework{display:inline-flex;align-items:center;height:22px;padding:0 8px;border:1px solid #d7dcf3;border-radius:999px;background:var(--pale);color:var(--plum);font-size:11px;font-weight:700;letter-spacing:.04em}
+.criteria-framework[hidden]{display:none}
+/* English / original-language switch. */
+.criteria-lang-switch{display:inline-flex;gap:2px;padding:2px;margin:0 0 14px;border:1px solid var(--line);border-radius:8px;background:#f6f7f9}
+.criteria-lang{border:0;background:transparent;border-radius:6px;padding:4px 12px;font-size:12px;color:var(--muted);cursor:pointer}
+.criteria-lang[aria-pressed="true"]{background:#fff;color:var(--ink);font-weight:600;box-shadow:0 1px 2px #171a2014}
+.criteria-copy[hidden]{display:none}
+.criteria-copy .criteria-localization{border-top:0;padding-top:0}
+.criteria-copy .criteria-localization>h3{display:none}
+.criteria-summary .summary-block:first-child{margin-top:0}
+.criteria-summary .summary-paragraph{max-width:78ch}
 
 /* Editor and criteria preview. */
 .wrap{max-width:1440px}
-.eligibility-workspace{grid-template-columns:minmax(0,1.4fr) minmax(0,1.2fr);gap:18px}
+.eligibility-workspace{grid-template-columns:minmax(0,.9fr) minmax(0,1.3fr);gap:20px}
+/* The question stays in view beside long criteria; the manual editor scrolls with the page. */
+.eligibility-workspace>.editor:has(#machine-generate-panel:not([hidden])){position:sticky;top:16px}
+#question{min-height:220px;height:38vh;max-height:560px}
 .eligibility-workspace>.right-column{min-width:0;grid-template-columns:minmax(0,1fr)}
-@media(max-width:1100px){.eligibility-workspace{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}}
-@media(max-width:760px){.eligibility-workspace{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:1100px){.eligibility-workspace{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)}}
+@media(max-width:760px){.eligibility-workspace{grid-template-columns:minmax(0,1fr)}.eligibility-workspace>.editor{position:static!important}#question{height:auto;min-height:180px}}
 .generation-method-label{display:block;margin:0 0 14px}
 .scope-target{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:7px}.scope-target select{width:auto;max-width:min(100%,32em);min-width:0;padding:3px 7px}
 .criteria-localization{border-top:1px solid var(--line);padding-top:16px}
@@ -94,10 +109,10 @@
 <nav class="tool-flow" aria-label="Research workflow" data-ui-preserve><a class="btn tool-flow-home" href="index.html?view=toolset" data-flow-home>Projects</a><div class="tool-flow-current"><label class="tool-flow-label" for="tool-flow-picker" data-flow-label>Choose a research step</label><select class="tool-flow-picker" id="tool-flow-picker" data-flow-picker><optgroup label="Tools"><option value="build-protocol.html">Proposal</option><option value="eligibility.html">Eligibility criteria</option><option value="search-strategy.html">Search strategy</option><option value="title-abstract-screening.html">Title and abstract screening</option><option value="full-text-screening.html">Full-text assess</option><option value="extraction.html">Extraction</option><option value="risk-of-bias.html">Risk of bias assessment</option><option value="analysis.html">Analysis</option><option value="certainty-of-evidence.html">Certainty of evidence</option><option value="drafting-manuscript.html">Report</option></optgroup></select></div><div class="tool-flow-actions"><a class="btn tool-flow-previous" href="build-protocol.html" data-flow-previous>Previous</a><a class="btn btn-primary tool-flow-next" href="search-strategy.html" id="next-search-strategy" data-flow-next>Next</a></div></nav>
 <div class="layout eligibility-workspace"><section class="panel editor" aria-label="Criteria editor">
 <div class="section"><label class="generation-method-label" for="generation-method" data-ui-localize>Generation Method</label><select class="select" id="generation-method"><option value="" hidden></option><option value="machine" data-ui-localize>Machine generate</option><option value="manual" data-ui-localize>Manual generate</option></select></div>
-<div class="section" id="machine-generate-panel" hidden><div class="section-head" data-collapse-name="Machine generate"><button class="btn btn-primary" id="start-machine" type="button" data-ui-localize>Generate</button><button class="btn" id="stop-machine" type="button" hidden data-ui-localize>Stop</button><button class="btn criteria-action" id="clear-question" type="button" data-ui-localize><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V4h6v2M5 6l1 14h12l1-14M10 10v6M14 10v6"/></svg>Clear</button></div><div class="machine-input"><textarea id="question" class="textarea" rows="20" aria-label="Review question for automatic criteria generation" placeholder="What population, intervention or phenomenon are you studying?"></textarea><div class="machine-input-tools"><button class="machine-tool" id="add-source" type="button" aria-label="Upload Word, PDF, text or image" title="Upload a document or image">＋</button><button class="machine-tool" id="voice-toggle" type="button" aria-label="Start voice input" aria-pressed="false" title="Start voice input"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v7a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V22h2v-3.08A7 7 0 0 0 19 12h-2Z"/></svg></button><input id="source-files" type="file" accept=".docx,.pdf,.txt,.md,.csv,image/png,image/jpeg,image/webp" multiple hidden></div></div><div id="machine-attachments" class="machine-attachments" aria-live="polite" hidden></div><div id="generation-status" class="hint machine-status" role="status" aria-live="polite" hidden></div></div>
+<div class="section" id="machine-generate-panel" hidden><div class="section-head" data-collapse-name="Machine generate"><button class="btn btn-primary" id="start-machine" type="button" data-ui-localize>Generate</button><button class="btn" id="stop-machine" type="button" hidden data-ui-localize>Stop</button><button class="btn criteria-action" id="clear-question" type="button" data-ui-localize><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V4h6v2M5 6l1 14h12l1-14M10 10v6M14 10v6"/></svg>Clear</button></div><div class="machine-input"><textarea id="question" class="textarea" rows="12" aria-label="Review question for automatic criteria generation" placeholder="What population, intervention or phenomenon are you studying?"></textarea><div class="machine-input-tools"><button class="machine-tool" id="add-source" type="button" aria-label="Upload Word, PDF, text or image" title="Upload a document or image">＋</button><button class="machine-tool" id="voice-toggle" type="button" aria-label="Start voice input" aria-pressed="false" title="Start voice input"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v7a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V22h2v-3.08A7 7 0 0 0 19 12h-2Z"/></svg></button><input id="source-files" type="file" accept=".docx,.pdf,.txt,.md,.csv,image/png,image/jpeg,image/webp" multiple hidden></div></div><div id="machine-attachments" class="machine-attachments" aria-live="polite" hidden></div><div id="generation-status" class="hint machine-status" role="status" aria-live="polite" hidden></div></div>
 <div class="section" id="manual-generate-panel" hidden><div class="section-head" data-collapse-name="Manual generate"><div class="manual-actions"><button class="btn btn-primary" id="refine-manual" type="button" data-ui-localize>Generate</button><button class="btn" id="stop-manual" type="button" hidden data-ui-localize>Stop</button><button class="btn criteria-action" id="manual-generate" type="button" aria-label="Clear all entered eligibility content" data-ui-localize><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V4h6v2M5 6l1 14h12l1-14M10 10v6M14 10v6"/></svg>Clear</button><button class="btn" id="add-criterion" type="button" aria-expanded="false" aria-controls="criterion-picker" data-ui-localize>＋ Add criterion</button></div></div><label class="field-label" data-ui-localize>Question framework <span class="framework-help"><button class="framework-help-button" id="framework-help-button" type="button" aria-label="Framework guide" aria-expanded="false" aria-controls="framework-help-popup">ⓘ</button><span class="framework-help-popup" id="framework-help-popup" role="dialog" aria-label="Framework guide" hidden data-ui-localize><strong data-ui-localize>Framework guide</strong>PICO is a starting point for intervention effects; PECO for exposure questions; PCC for scoping reviews; PICo for qualitative experiences. Select the framework that fits your objective.</span></span></label><div class="frameworks" role="group" aria-label="Question framework"><button class="framework selected" data-framework="PICO">PICO</button><button class="framework" data-framework="PICOS">PICOS</button><button class="framework" data-framework="PECO">PECO</button><button class="framework" data-framework="PECOS">PECOS</button><button class="framework" data-framework="PCC">PCC</button><button class="framework" data-framework="PICo">PICo</button><button class="framework" data-framework="Other" data-ui-localize>Other</button></div><div class="criterion-picker" id="criterion-picker" role="group" aria-label="Choose a criterion" hidden></div><div class="criteria-list" id="criteria-list"></div><div class="subheading manual-limits-heading" style="margin-top:18px" data-ui-localize>Limits</div><div class="limits-grid"><div class="limit-range"><div class="field-label" data-ui-localize>Custom range</div><div class="range-date-fields"><div><label class="field-label" for="start-date" data-ui-localize>Start date</label><input id="start-date" class="text-input" type="date"></div><div><label class="field-label" for="end-date" data-ui-localize>End date</label><input id="end-date" class="text-input" type="date"></div></div></div><div><label class="field-label" for="language" data-ui-localize>Language</label><select id="language" class="select"><option value="" data-ui-localize>Select language</option><option value="Chinese" data-ui-localize>Chinese</option><option value="English" data-ui-localize>English</option></select></div><div><label class="field-label" for="limits-other" data-ui-localize>Other</label><input id="limits-other" class="text-input" placeholder="Describe any additional limit"></div></div><div id="description-criteria-list" hidden></div><div class="hint machine-status" id="manual-refine-status" role="status" aria-live="polite" hidden></div></div>
 </section>
-<aside class="right-column"><section class="panel"><div class="criteria-heading"><h2 data-ui-localize>Criteria</h2><div class="criteria-file-actions"><button class="btn criteria-action" id="save-criteria" type="button" hidden data-ui-localize><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12l4 4v12a2 2 0 0 1-2 2Z"/><path d="M7 3v6h10V3M7 21v-8h10v8"/></svg>Save</button><button class="btn criteria-action" id="download" type="button" data-ui-localize><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 15v5h14v-5"/></svg>Export</button><button class="btn criteria-action" id="clear-criteria" type="button" hidden title="Clear current criteria" data-ui-localize><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V4h6v2M5 6l1 14h12l1-14M10 10v6M14 10v6"/></svg>Clear</button></div></div><p id="criteria-timing" hidden><span id="criteria-working-label" data-ui-localize>Working</span><span id="criteria-finished-label" data-ui-localize hidden>Elapsed time</span> · <span id="criteria-elapsed" role="timer" aria-label="Elapsed generation time">0:00</span></p><div class="preview-body" id="preview"></div></section></aside></div></main><div class="toast" id="toast" role="status" aria-live="polite"></div>
+<aside class="right-column"><section class="panel"><div class="criteria-heading"><h2 data-ui-localize>Criteria</h2><span class="criteria-framework" id="criteria-framework" hidden></span><div class="criteria-file-actions"><button class="btn criteria-action" id="save-criteria" type="button" hidden data-ui-localize><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12l4 4v12a2 2 0 0 1-2 2Z"/><path d="M7 3v6h10V3M7 21v-8h10v8"/></svg>Save</button><button class="btn criteria-action" id="download" type="button" data-ui-localize><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 15v5h14v-5"/></svg>Export</button><button class="btn criteria-action" id="clear-criteria" type="button" hidden title="Clear current criteria" data-ui-localize><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V4h6v2M5 6l1 14h12l1-14M10 10v6M14 10v6"/></svg>Clear</button></div></div><p id="criteria-timing" hidden><span id="criteria-working-label" data-ui-localize>Working</span><span id="criteria-finished-label" data-ui-localize hidden>Elapsed time</span> · <span id="criteria-elapsed" role="timer" aria-label="Elapsed generation time">0:00</span></p><div class="preview-body" id="preview"></div></section></aside></div></main><div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="app/eligibility-library.js?v=20261215-eligibility-v2"></script>
 <script src="app/eligibility/document.js?v=20261215-eligibility-v2"></script>
 <script src="app/eligibility/sparse-input.js?v=20261215-eligibility-v2"></script>
@@ -1678,13 +1693,12 @@ function renderCriteriaSide(display,side,locale){
  const empty=emptyCriteria(display,side);
  return '<p class="summary-muted"'+(localized?'':' data-ui-localize')+'>'+escapeHtml(text(empty))+'</p>';
 }
+// The review topic is not shown (user decision, 2026-12-15); it stays in the saved criteria for other tools.
+// The framework is shown beside the Criteria heading. Only author checks about either remain here.
 function criteriaIntro(display,framework,locale){
- const {text,check,colon,localized}=locale;
- const caption=label=>'<strong'+(localized?'':' data-ui-localize')+'>'+escapeHtml(text(label)+colon)+'</strong> ';
- const topic='<p>'+caption('Review topic')+'<span>'+escapeHtml(text(display.reviewTopic))+'</span></p>';
- const focus=display.focus.map(item=>check({...item,context:translatedCheckContext(item,text)})).join('');
- const frame='<p>'+caption('Framework')+escapeHtml(criteriaFramework(framework,text))+'</p>';
- return '<div class="summary-intro">'+topic+display.topic.map(check).join('')+focus+frame+display.framework.map(check).join('')+'</div>';
+ const {text,check}=locale;
+ const checks=display.topic.map(check).join('')+display.focus.map(item=>check({...item,context:translatedCheckContext(item,text)})).join('')+display.framework.map(check).join('');
+ return checks?'<div class="summary-intro">'+checks+'</div>':'';
 }
 function criteriaBody(display,paragraph,locale){
  const {text,check,localized}=locale;
@@ -1774,8 +1788,32 @@ function renderLocalizedCriteria(plan,display,page){
    escapeHtml(locale.text('Eligibility criteria'))+'</h3>'+criteriaCoverageNotice(display,locale)+criteriaIntro(display,page.framework,locale)+editor+
    criteriaBody(display,page.paragraph,locale)+'</div></section>';
 }
+// One copy of the criteria at a time when an original-language copy exists (user decision, 2026-12-15).
+const criteriaViewKey='aimstep-eligibility-view:'+projectId;
+function criteriaLanguageName(language){
+  try{return new Intl.DisplayNames([language],{type:'language'}).of(language.split('-')[0])||language;}catch(e){return language;}
+}
+function criteriaLanguageSwitch(language){
+  const button=(copy,label)=>'<button type="button" class="criteria-lang" data-criteria-view="'+copy+'" aria-pressed="false">'+escapeHtml(label)+'</button>';
+  return '<div class="criteria-lang-switch" role="group" aria-label="Criteria language">'+button('en','English')+button('local',criteriaLanguageName(language))+'</div>';
+}
+function showCriteriaCopy(choice){
+  const area=$('preview');
+  if(!area?.querySelector?.('[data-criteria-copy="local"]'))return;
+  let view=choice;
+  if(!view)try{view=localStorage.getItem(criteriaViewKey)}catch(e){}
+  view=view==='local'?'local':'en';
+  if(choice)try{localStorage.setItem(criteriaViewKey,view)}catch(e){}
+  for(const copy of area.querySelectorAll('[data-criteria-copy]'))copy.hidden=copy.dataset.criteriaCopy!==view;
+  for(const button of area.querySelectorAll('[data-criteria-view]'))button.setAttribute('aria-pressed',String(button.dataset.criteriaView===view));
+}
+function setCriteriaFramework(name){
+  const chip=$('criteria-framework');if(!chip)return;
+  chip.textContent=name||'';chip.hidden=!name;chip.title=name?'Framework: '+name:'';
+}
 function renderPreview(){
   const area=$('preview');
+  setCriteriaFramework('');
   renderCriteriaTiming();
   if(previewDirty)return;
   $('save-criteria').hidden=true;$('clear-criteria').hidden=embeddedManual||embeddedPreview||!projectId;
@@ -1816,9 +1854,13 @@ function renderPreview(){
   const locale=criteriaLocale();
   const translation=criteriaTranslationPlan(page,display,refinement);
   previewBase={signature:criteriaSignature(state),data:structuredClone(page),fields:documentFields(page,display),localized:savedTranslation(translation)};
-  area.innerHTML='<div class="criteria-summary">'+legacyNote+criteriaCoverageNotice(display,locale)+criteriaIntro(display,framework,locale)+
+  setCriteriaFramework(criteriaFramework(framework,originalCriteriaText));
+  const localized=renderLocalizedCriteria(translation,display,page);
+  const english='<div class="criteria-copy" data-criteria-copy="en">'+criteriaCoverageNotice(display,locale)+criteriaIntro(display,framework,locale)+
    '<div class="criteria-editable criteria-document" data-criteria-document contenteditable="plaintext-only" role="textbox" aria-multiline="true" aria-label="Eligibility criteria text">'+
-   criteriaBody(display,paragraph,locale)+'</div>'+renderLocalizedCriteria(translation,display,page)+'</div>';
+   criteriaBody(display,paragraph,locale)+'</div></div>';
+  area.innerHTML='<div class="criteria-summary">'+legacyNote+(localized?criteriaLanguageSwitch(translation.language)+english+'<div class="criteria-copy" data-criteria-copy="local">'+localized+'</div>':english)+'</div>';
+  showCriteriaCopy();
   if(translation){
    const pending=translatePreview(translation);
    if(criteriaTranslation?.key===translation.key)criteriaTranslation.completion??=pending;
@@ -1864,7 +1906,7 @@ function criteriaWordSection(page,display,locale){
  const contextualCheck=check=>wordParagraph(checkText(check)+' ('+translatedCheckContext(check,text)+')',false);
  const focusChecks=display.focus.map(contextualCheck).join(''),descriptionChecks=display.description.map(contextualCheck).join('');
  const border='<w:top w:val="single" w:sz="6" w:color="000000"/><w:left w:val="single" w:sz="6" w:color="000000"/><w:bottom w:val="single" w:sz="6" w:color="000000"/><w:right w:val="single" w:sz="6" w:color="000000"/><w:insideH w:val="single" w:sz="6" w:color="000000"/><w:insideV w:val="single" w:sz="6" w:color="000000"/>';
- const heading=wordParagraph(text('Eligibility criteria'),true)+wordParagraph(text('Review topic')+colon+' '+text(display.reviewTopic),false)+
+ const heading=wordParagraph(text('Eligibility criteria'),true)+
   topicChecks+focusChecks+wordParagraph(text('Framework')+colon+' '+criteriaFramework(page.framework,text),false)+frameworkChecks;
  const table='<w:tbl><w:tblPr><w:tblW w:w="9360" w:type="dxa"/><w:tblBorders>'+border+
   '</w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>'+widths.map(width=>'<w:gridCol w:w="'+width+'"/>').join('')+
@@ -2140,6 +2182,8 @@ function confirmSourceRule(index,choice,answerField,targetField){
   return true;
 }
 $('preview').addEventListener('click',event=>{
+  const view=event.target?.closest?.('[data-criteria-view]');
+  if(view){showCriteriaCopy(view.dataset.criteriaView);return;}
   if(event.target?.closest?.('[data-retry-criteria-translation]')?.dataset?.retryCriteriaTranslation!==undefined){
     stopCriteriaTranslation();renderPreview();return;
   }
@@ -2215,7 +2259,7 @@ if(embeddedManual){
     if(!head||head.querySelector('.collapse-toggle'))return;
     const name=(head.querySelector('h2')?.textContent||head.dataset.collapseName||'section').replace(/\s+/g,' ').trim(),key='aimstep-collapsed:'+page+':'+pid+':'+name;
     const actions=document.createElement('div');actions.className='head-actions';
-    [...head.children].slice(head.dataset.collapseName?0:1).filter(el=>!el.classList.contains('criteria-file-actions')).forEach(el=>actions.appendChild(el));
+    [...head.children].slice(head.dataset.collapseName?0:1).filter(el=>!el.classList.contains('criteria-file-actions')&&!el.classList.contains('criteria-framework')).forEach(el=>actions.appendChild(el));
     const btn=document.createElement('button');btn.type='button';btn.className='collapse-toggle';btn.innerHTML=icon+'<span class="sr-only"></span>';
     actions.appendChild(btn);head.appendChild(actions);head.classList.add('has-collapse');
     const set=c=>{box.classList.toggle('is-collapsed',c);btn.setAttribute('aria-expanded',String(!c));const t=(c?'Expand ':'Collapse ')+name;btn.title=t;btn.querySelector('.sr-only').textContent=t};
