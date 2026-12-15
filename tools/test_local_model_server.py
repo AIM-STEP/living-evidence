@@ -104,44 +104,6 @@ class ServerTest(unittest.TestCase):
 
     MSG = {"messages": [{"role": "system", "content": "s"}, {"role": "user", "content": "u"}]}
 
-    def test_human_answer_routes_to_jev_and_exposes_trusted_provider_metadata(self):
-        flow = srv.eligibility_hybrid_answer
-        answer = {'answers': [{'issue_ids': ['i'], 'answer_text': 'Either group', 'option_id': 'any'}]}
-        reply = {'provider': 'typesafe', 'model': 'jev', 'message': {'content': json.dumps(answer)},
-                 'review': {'version': flow.TASK, 'route': 'stored_option'}}
-        with patch.object(flow, 'interpret', return_value=reply) as interpret, patch.object(srv, 'write_log') as write_log:
-            status, response = self.req('POST', srv.MODEL, {**self.MSG, 'task': flow.TASK, 'workflow': 'eligibility-criteria'})
-        self.assertEqual(status, 200)
-        self.assertEqual((response['provider'], response['model'], response['review']), ('typesafe', 'jev', reply['review']))
-        self.assertEqual(json.loads(response['message']['content']), answer)
-        self.assertEqual(FakeOllama.seen, [])
-        interpret.assert_called_once()
-        write_log.assert_not_called()
-
-    def test_legacy_duplicate_citation_retry_returns_upgrade_before_inference(self):
-        envelope = {'step': 'extract_elements', 'payload': {'validation_feedback': {
-            'code': 'QUOTE_OFFSET_MISMATCH', 'message': 'Candidate c5' + srv.eligibility_legacy_citations._OLD_ERROR_END}}}
-        payload = {'workflow': 'eligibility-criteria', 'messages': [{'role': 'user', 'content': json.dumps(envelope)}]}
-        with patch.object(srv, 'chat') as ollama:
-            self.assertEqual(self.req('POST', srv.MODEL, payload), srv.public_error('MODEL_CLIENT_UPDATE_REQUIRED'))
-            ollama.assert_not_called()
-
-    def test_criteria_reports_fixed_error_types_without_leaking_content(self):
-        payload = {**self.MSG, 'task': srv.eligibility_hybrid_review.TASK}
-        cases = [
-            (srv.eligibility_hybrid_review.ReviewInputError, 'MODEL_REQUEST_INVALID'),
-            (srv.eligibility_hybrid_review.ReviewOutputError, 'MODEL_REVIEW_INCOMPLETE'),
-            (srv.eligibility_transport.IdentityError, 'MODEL_SCHEMA_ERROR'),
-            (srv.eligibility_transport.OutputSyntaxError, 'MODEL_SCHEMA_ERROR'),
-            (TimeoutError, 'MODEL_TIMEOUT'), (ConnectionRefusedError, 'MODEL_UNAVAILABLE'),
-            (ValueError, 'MODEL_UPSTREAM_ERROR'),
-        ]
-        for error, code in cases:
-            with self.subTest(code=code), patch.object(srv.eligibility_hybrid_review, 'review',
-                                                       side_effect=error('sensitive-test-message')) as review:
-                self.assertEqual(self.req('POST', srv.MODEL, payload), srv.public_error(code))
-                review.assert_called_once()
-
     # ------------------------------------------------------------- health
 
     def test_download_health_independent_of_models(self):
@@ -292,11 +254,6 @@ class ServerTest(unittest.TestCase):
         FakeOllama.replies = ['{"text":"private transcription"}']
         marked = {**self.MSG, 'workflow': 'eligibility-criteria'}
         self.assertEqual(self.req('POST', '/api/eligibility/model', marked)[0], 200)
-        self.assertEqual(log_sizes(), before)
-        FakeOllama.replies = ['{"items":[]}']
-        old_client = {'messages': [{'role': 'user', 'content': json.dumps({
-            'step': 'review_normalization', 'project_id': 'project', 'payload': {'items': []}})}]}
-        self.assertEqual(self.req('POST', '/api/eligibility/model', old_client)[0], 200)
         self.assertEqual(log_sizes(), before)
 
     # ------------------------------------------------------------- guards

@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>纳排标准生成工具技术方案 v2</title>
+<meta name="claude:search" content="纳排标准生成工具（Eligibility criteria）的技术设计方案，采用单一 GPT 模型提取、程序核对和作者确认的路线。页面包含流程图、逐步执行规则、数据结构、分流规则、评估集设计和分阶段实施步骤，供开发者或 Claude 按此实施。排版为单栏阅读文档，类似方法学方案或技术规格说明。">
+<style>
+/* Layout: single reading column, like a printed methods protocol. */
+:root{--bg:#ffffff;--fg:#1f2023;--muted:#686a70;--line:#e2e3e6;--soft:#f3f4f6;--link:#1a5fb4;--node:#ffffff;--node-line:#c6c8cc;--model:#ece9f7;--model-line:#6a5fc0;--author:#e2f3ec;--author-line:#1f8a66;--arrow:#a9acb2;
+--serif:Georgia,"Songti SC","Noto Serif SC",serif;--sans:-apple-system,"PingFang SC","Helvetica Neue","Noto Sans SC",sans-serif;--mono:Menlo,"SF Mono",Consolas,monospace;color-scheme:light}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#17181b;--fg:#e6e7ea;--muted:#a0a3aa;--line:#33353b;--soft:#23252a;--link:#7fb0f0;--node:#1f2125;--node-line:#4a4d55;--model:#2a2745;--model-line:#9a90e6;--author:#17352b;--author-line:#56c39c;--arrow:#7b7f88;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#17181b;--fg:#e6e7ea;--muted:#a0a3aa;--line:#33353b;--soft:#23252a;--link:#7fb0f0;--node:#1f2125;--node-line:#4a4d55;--model:#2a2745;--model-line:#9a90e6;--author:#17352b;--author-line:#56c39c;--arrow:#7b7f88;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.8 var(--sans);padding:32px 16px 56px}
+.page{max-width:780px;margin:0 auto}
+h1{font:400 clamp(26px,5vw,34px)/1.3 var(--serif);margin:0 0 14px;text-wrap:balance}
+h2{font:600 21px/1.4 var(--sans);margin:40px 0 10px;text-wrap:balance}
+h3{font:600 16.5px/1.4 var(--sans);margin:24px 0 6px}
+p{margin:6px 0 12px}ul,ol{margin:6px 0 14px;padding-left:26px}li{margin:4px 0}
+a{color:var(--link)}a:focus-visible{outline:2px solid var(--link);outline-offset:2px}
+code{font:12.5px var(--mono);background:var(--soft);border-radius:3px;padding:0 4px;overflow-wrap:anywhere}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main class="page">
+
+<style>
+.tags{display:flex;flex-wrap:wrap;gap:6px;align-items:center;color:var(--muted);font-size:12.5px;margin-bottom:16px}
+.tags span{background:var(--soft);border-radius:4px;padding:1px 8px}
+.note{border-left:3px solid var(--node-line);padding:6px 14px;margin:12px 0;background:var(--soft)}
+</style>
+<h1>纳排标准生成工具技术方案 v2（Eligibility criteria）</h1>
+<div class="tags"><span>Dec 15, 2026</span><span>状态：待实施</span></div>
+<p>工具的任务：把作者给出的研究问题（文字、附件或语音）转换为可用于筛选的纳入与排除标准。</p>
+<p>核心思路：<b>每条标准都必须能回到原文。</b>一个 GPT 模型负责提取和改写，程序核对引文、数值与逻辑，其余交作者决定。未自动生效的条目一律显示给作者，不会被静默丢弃。</p>
+<div class="note">
+<p><b>给实施者的说明。</b>本文是设计方案，作者没有核对过仓库代码。文中的文件路径是仓库中的预期位置，字段名和配置项名是建议。动手前先读代码；代码与本文不一致时向负责人确认，不要猜测。第十一节列出的事项由负责人决定，不要自行选定。</p>
+</div>
+
+<style>
+.fig svg{display:block;width:100%;max-width:680px;height:auto;margin:8px auto 0}
+.fig text{font-family:var(--sans)}
+.fig .b{fill:var(--node);stroke:var(--node-line);stroke-width:1.2}
+.fig .m{fill:var(--model);stroke:var(--model-line);stroke-width:1.4}
+.fig .u{fill:var(--author);stroke:var(--author-line);stroke-width:1.4}
+.fig .d{fill:none;stroke:var(--node-line);stroke-width:1.2;stroke-dasharray:5 4}
+.fig .t{font-size:13.5px;font-weight:600;fill:var(--fg)}
+.fig .s{font-size:12px;fill:var(--muted)}
+.fig .l{stroke:var(--arrow);stroke-width:1.3;fill:none}
+.fig .ah{fill:var(--arrow)}
+.caption{color:var(--muted);font-size:13px;margin-top:6px}
+</style>
+<h2>技术路线</h2>
+<div class="fig">
+<svg viewBox="0 0 680 800" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="纳排标准生成流程图">
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" class="ah"/></marker></defs>
+<rect class="b" x="190" y="10" width="300" height="56" rx="6"/><text class="t" x="340" y="33" text-anchor="middle">1 输入与准备原文</text><text class="s" x="340" y="53" text-anchor="middle">转为文本，记录字符位置</text>
+<path class="l" marker-end="url(#a)" d="M340 66 V86 H210 V104"/><path class="l" marker-end="url(#a)" d="M340 86 H470 V104"/>
+<rect class="b" x="100" y="106" width="220" height="56" rx="6"/><text class="t" x="210" y="129" text-anchor="middle">2 程序登记条款</text><text class="s" x="210" y="149" text-anchor="middle">规则扫描，得出应有清单</text>
+<rect class="m" x="360" y="106" width="220" height="56" rx="6"/><text class="t" x="470" y="129" text-anchor="middle">3 GPT 提取</text><text class="s" x="470" y="149" text-anchor="middle">原文一次读完，不分批</text>
+<path class="l" marker-end="url(#a)" d="M470 162 V182 H400 V200"/>
+<path class="l" marker-end="url(#a)" d="M150 162 V326 H188"/>
+<rect class="b" x="190" y="202" width="300" height="56" rx="6"/><text class="t" x="340" y="225" text-anchor="middle">4 程序核对</text><text class="s" x="340" y="245" text-anchor="middle">引文、数值、否定须一致</text>
+<path class="l" marker-end="url(#a)" d="M340 258 V296"/>
+<rect class="b" x="190" y="298" width="300" height="56" rx="6"/><text class="t" x="340" y="321" text-anchor="middle">5 完整性核对</text><text class="s" x="340" y="341" text-anchor="middle">对照清单，缺项补提一次</text>
+<path class="l" marker-end="url(#a)" d="M340 354 V374 H210 V392"/><path class="l" marker-end="url(#a)" d="M340 374 H470 V392"/>
+<rect class="b" x="100" y="394" width="220" height="56" rx="6"/><text class="t" x="210" y="417" text-anchor="middle">6a 生效规则</text><text class="s" x="210" y="437" text-anchor="middle">核对通过且无歧义</text>
+<rect class="u" x="360" y="394" width="220" height="56" rx="6"/><text class="t" x="470" y="417" text-anchor="middle">6b 交作者确认</text><text class="s" x="470" y="437" text-anchor="middle">歧义、冲突、未通过、仍缺</text>
+<path class="l" marker-end="url(#a)" d="M210 450 V470 H280 V488"/><path class="l" marker-end="url(#a)" d="M470 450 V470 H400 V488"/>
+<rect class="b" x="190" y="490" width="300" height="56" rx="6"/><text class="t" x="340" y="513" text-anchor="middle">7 预览与保存</text><text class="s" x="340" y="533" text-anchor="middle">生成 Description，存服务器</text>
+<path class="l" marker-end="url(#a)" d="M340 546 V584"/>
+<rect class="b" x="190" y="586" width="300" height="56" rx="6"/><text class="t" x="340" y="609" text-anchor="middle">8 交接门槛</text><text class="s" x="340" y="629" text-anchor="middle">通过后交检索式与筛选工具</text>
+<rect class="d" x="100" y="676" width="480" height="56" rx="6"/><text class="t" x="340" y="699" text-anchor="middle">离线：冻结评估集</text><text class="s" x="340" y="719" text-anchor="middle">每次发布复跑，报告漏项、错放、改义</text>
+<rect class="b" x="100" y="762" width="14" height="14" rx="2"/><text class="s" x="122" y="774">程序</text>
+<rect class="m" x="180" y="762" width="14" height="14" rx="2"/><text class="s" x="202" y="774">模型</text>
+<rect class="u" x="260" y="762" width="14" height="14" rx="2"/><text class="s" x="282" y="774">作者</text>
+</svg>
+</div>
+<p class="caption">纳排标准生成流程 · 只有第 3 步调用模型；候选只有“生效”和“交作者”两个去向</p>
+
+<h2>一、设计原则</h2>
+<ol>
+<li><b>每条标准都能回到原文。</b>每条候选带一段原文引文，引文位置由程序在原文中定位，模型给出的位置不采信。</li>
+<li><b>字面一致由程序判定，模型不能推翻。</b>引文、数字、单位、比较符、否定、例外的一致性是硬规则。</li>
+<li><b>没有静默丢弃。</b>任何未自动生效的候选都附原文交作者，由作者接受、舍弃或改写。</li>
+<li><b>模型只用在一处。</b>提取与改写由一个 GPT 模型完成；流程中不设逐条的模型复核，也不默认使用第二个模型。</li>
+<li><b>用数据决定是否加复杂度。</b>只有评估集显示某类错误偏高时，才启用第八节列出的对应补充措施。</li>
+<li><b>不替作者做决定。</b>不自动添加 RCT、语言、日期或全文可得性等限制；框架字段不会自动变成必须满足的条件。</li>
+</ol>
+
+<h2>二、输入</h2>
+<ul>
+<li><b>两种入口</b>：Machine generate 一次性提交研究问题；Manual generate 由作者选定框架后逐项填写。两者进入同一个后台编排器（<code>app/eligibility/background.js</code>）。</li>
+<li><b>附件</b>：.docx、.pdf、.txt、.md、.csv 及 PNG/JPEG/WebP 图片。PDF 保留页码；图片先逐字转写，转写标记为不确定时停止生成。</li>
+<li><b>语音</b>：浏览器语音识别转为文字后进入问题框。</li>
+<li><b>长度</b>：原文合计上限 24,000 字符，超出时要求作者提供聚焦的节选。</li>
+<li><b>项目登记信息</b>：项目登记的研究类型用于选择框架。</li>
+<li><b>框架</b>：8 种，配置在 <code>config/eligibility-frameworks.json</code>：PICO、PECO、PEO、PCC、PICo（定性）、CoCoPop、PIRD、SPIDER。</li>
+</ul>
+
+<style>
+.tw{overflow-x:auto;margin:10px 0 16px}
+table{border-collapse:collapse;font-size:13.5px;line-height:1.6;min-width:100%}
+th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft);font-weight:500;color:var(--muted)}
+td:first-child,th:first-child{white-space:nowrap}
+</style>
+<h2>三、模型与运行环境</h2>
+<div class="tw"><table>
+<tr><th>角色</th><th>模型</th><th>设置</th></tr>
+<tr><td>提取、改写、补提、翻译、解读作者回答</td><td>GPT-6 Luna</td><td>使用带版本号的模型 ID 并固定，不用会自动更新的别名；JSON 结构化输出；最低可用温度；推理强度不设为最低档；模型 ID 写入每条记录</td></tr>
+<tr><td>图片转写</td><td>该 GPT 模型支持图片输入时用它，否则用本地模型</td><td>只转写，不总结、不翻译；不确定即停止</td></tr>
+<tr><td>备用通道</td><td>本地 Ollama <code>gemma4:31b-it-q8_0</code></td><td>默认关闭；仅在 GPT 不可用或项目要求数据不外发时启用</td></tr>
+</table></div>
+<ul>
+<li><b>连接</b>：页面经 api.aimsetp.com 网关（需登录）访问模型，复用筛选工具已接入的 GPT 通道与密钥管理方式。API 密钥不进入项目记录。</li>
+<li><b>配置</b>（名称为建议）：<code>extractionProvider</code> 取 <code>gpt</code> 或 <code>local</code>。</li>
+<li><b>时限</b>：单次提取的时限按实测设定；整次生成上限 10 分钟，可随时 Stop。Stop 或 Clear 之前发出的请求不能回写结果。</li>
+</ul>
+
+<h2>四、运行流程</h2>
+<p>编号与流程图一致。每步写明输入、处理和输出。</p>
+
+<h3>1 准备原文</h3>
+<ul>
+<li>把问题和附件转成纯文本，记录每段的来源、版本和 Unicode 字符位置。</li>
+<li>PDF 的合字、词内连字符和行尾折行在定位时归一，使引文能对回原文。</li>
+</ul>
+
+<h3>2 程序登记条款</h3>
+<ul>
+<li>程序按关键词和句式识别原文中明示的纳入、排除、允许的备选项与豁免（例如“不限跌倒史”）。这一步不调用模型。</li>
+<li>输出条款清单，每条含来源、位置、所属字段和方向。它是第 5 步查漏的基准。</li>
+</ul>
+
+<h3>3 GPT 提取</h3>
+<ul>
+<li>输入：完整原文（不分批）、项目研究类型、8 种框架的字段定义、错误记录本中匹配的提示（每次最多两条）。</li>
+<li>单次调用完成三件事：选择框架；写出 Review topic（用最简名称概括干预和人群，不写对照）；提取并改写全部候选，按第五节的结构返回 JSON。</li>
+<li>模型自报两类标记：<code>verbatim</code>（措辞照搬原文）与 <code>ambiguity</code>（原文本身有多种读法，附各读法）。</li>
+<li>失败处理：JSON 不合法时先让模型自修一次，再重生成一次；仍失败或超时则本次生成标记为失败并提示作者重试。启用了备用通道时改走本地模型。</li>
+</ul>
+
+<h3>4 程序核对</h3>
+<ul>
+<li>引文必须在原文中逐字找到，位置由程序恢复。</li>
+<li>比较符、范围两端、单位、时间参照、否定、并列与例外须与引文一致。</li>
+<li>只有机器记录的数值属性与原文不符时，按原文修正属性并记为通过。</li>
+<li>其余不一致：候选标记为 <code>check_failed</code>，附失败原因，进入 6b。</li>
+</ul>
+
+<h3>5 完整性核对与补提</h3>
+<ul>
+<li>对照第 2 步清单，逐条检查是否已有候选表达。</li>
+<li>有缺项时，仅针对缺项原文再调用模型补提一次，结果同样经过第 4 步。</li>
+<li>补提后仍缺的条款标记为 <code>missing</code>，带原文进入 6b，并使交接门槛不通过。</li>
+</ul>
+
+<h3>6 分流</h3>
+<p>规则见第六节。6a 生效并即时写入草稿；6b 在对应要素下显示原文与可选解释，由作者决定。</p>
+
+<h3>7 作者确认、Description 与双语</h3>
+<ul>
+<li><b>作者确认</b>：对 6b 中每条选择接受、舍弃或改写。决定立即生效并重建 Description，无需再调用模型推理。</li>
+<li><b>可选建议</b>：问题只给出单一框架要素时，最多提示两条缺失要素，并附 Cochrane Handbook 或 JBI Manual 的出处。作者采纳后才写入生效规则。</li>
+<li><b>Description</b>：由已生效的规则生成一段可直接用于方案或论文的方法学文字，可写明研究目的、主次结局与随访。关注的结局只写入 Description；只有原文明确要求研究“测量或报告”某结局时，它才成为筛选条件。</li>
+<li><b>双语</b>：标准以英文生成和保存。非英语问题在英文标准核对保存后逐项翻译出原语言版，程序核对条目数和数字；作者编辑原语言版时，系统翻译改动并同步英文规则。</li>
+</ul>
+
+<h3>8 交接门槛</h3>
+<p>检索式工具、标题/摘要筛选和全文筛选读取同一份验证状态。存在缺项、待作者确认、验证失败，或研究问题在生成后被修改时，下游显示原因并保留原有记录，不读取草稿。从未生成过标准的项目不阻止筛选。</p>
+
+<style>
+pre{background:var(--soft);border-radius:5px;padding:12px 14px;margin:8px 0 14px;font:12.5px/1.65 var(--mono);overflow-x:auto;white-space:pre}
+</style>
+<h2>五、候选的数据结构</h2>
+<p>模型返回的每条候选至少包含以下字段：</p>
+<pre>{
+  "field": "Population",              // 框架字段
+  "direction": "include",             // include | exclude
+  "wording": "Adults aged 65 years or older",
+  "quote": "65 岁及以上老年人",        // 原文逐字片段，位置由程序恢复
+  "verbatim": false,                  // 措辞是否照搬原文
+  "ambiguity": null                   // 或 { "readings": ["…", "…"] }
+}</pre>
+<p>程序在核对后追加，不由模型填写：</p>
+<pre>{
+  "span": { "source": "question", "version": 3, "start": 12, "end": 21 },
+  "check": "passed",                  // passed | repaired | check_failed
+  "check_reasons": [],                // 例如 ["quote_not_found", "comparator_changed"]
+  "route": "active",                  // active | author
+  "route_reason": null,               // ambiguity | conflict | check_failed | missing
+  "model": { "provider": "…", "id": "…固定版本…" }
+}</pre>
+
+<h2>六、分流规则</h2>
+<div class="tw"><table>
+<tr><th>情况</th><th>去向</th><th>向作者显示</th></tr>
+<tr><td>程序核对通过，无歧义标记，与其他候选无冲突</td><td>6a 生效</td><td>—</td></tr>
+<tr><td>数值属性按原文修正后通过</td><td>6a 生效</td><td>—</td></tr>
+<tr><td>模型标记 <code>ambiguity</code></td><td>6b</td><td>原文与各种读法</td></tr>
+<tr><td>原文明示的冲突或待定条件（程序识别）</td><td>6b</td><td>相互冲突的原文</td></tr>
+<tr><td>两条候选对同一字段给出不相容的条件</td><td>6b</td><td>两条候选与各自原文</td></tr>
+<tr><td>影响筛选范围的组合关系（并列、例外的归属）</td><td>6b</td><td>原文与可选的组合方式</td></tr>
+<tr><td><code>check_failed</code></td><td>6b，标为“未核对”</td><td>候选措辞、原文、未通过的原因</td></tr>
+<tr><td>补提后仍 <code>missing</code></td><td>6b，标为“缺项”</td><td>缺项原文，可由作者手写</td></tr>
+</table></div>
+<p>引文在原文中完全找不到、且不对应任何登记条款的候选，属于模型臆造，直接丢弃并记入日志。这是唯一不显示给作者的情况。</p>
+
+<h2>七、页面、导出与保存</h2>
+<ul>
+<li><b>预览三部分</b>：① Review topic 与 Framework（只显示框架名）；② 按框架顺序列出 Inclusion 与 Exclusion，待确认项及原文放在对应要素下，原文无排除时显示 “Not reporting.”；③ Description。</li>
+<li><b>不显示的内容</b>：自动核对说明、引文位置、模型版本等只保存在后台记录中。原文只在待确认项下显示。</li>
+<li><b>编辑</b>：作者可直接改写任一条目，记录为作者修订；旧的结构化记录保留，后台结果不会覆盖作者更新的版本。</li>
+<li><b>Clear</b>：保留问题框文字，清除生成结果、草稿和附件。</li>
+<li><b>Word 导出</b>：与预览结构和顺序相同；非英语问题另有原语言版。</li>
+</ul>
+<div class="tw"><table>
+<tr><th>内容</th><th>位置</th></tr>
+<tr><td>生效标准、作者决定、修订历史、结构化记录（原文、引文、模型 ID）</td><td>服务器端项目记录，与筛选工具的项目记录同一机制</td></tr>
+<tr><td>本次生成中尚未提交的草稿</td><td>浏览器本地，仅作临时缓存</td></tr>
+<tr><td>项目错误类别计数</td><td>服务器端项目记录；只存类别和次数，不存原文</td></tr>
+<tr><td>服务异常日志</td><td>服务器，按 UTC 日期，仅记时间、阶段、代码、数量</td></tr>
+</table></div>
+
+<h2>八、评估集</h2>
+<h3>构成</h3>
+<ul>
+<li>10–20 个真实综述问题，覆盖常用框架、中英文、带附件与不带附件、含豁免和例外的情况。</li>
+<li>每个问题由两人各自独立写出参考标准（条款、字段、方向），再裁定为一份。</li>
+<li>分为开发集（约 5 个，可用于调提示）和冻结测试集（其余，不得用于调提示）。</li>
+</ul>
+<h3>指标</h3>
+<div class="tw"><table>
+<tr><th>指标</th><th>定义</th></tr>
+<tr><td>漏项率</td><td>参考条款中，既未生效也未出现在待确认项里的条款数 ÷ 参考条款总数</td></tr>
+<tr><td>错放率</td><td>字段或纳排方向与参考不符的生效规则数 ÷ 生效规则总数</td></tr>
+<tr><td>改义率</td><td>措辞改变了范围或含义的生效规则数 ÷ 生效规则总数</td></tr>
+<tr><td>交作者比例</td><td>待确认条目数 ÷ 全部条目数</td></tr>
+<tr><td>运行情况</td><td>每个问题的耗时、失败与重试次数</td></tr>
+</table></div>
+<p>每次发布前在冻结测试集上复跑，结果连同模型 ID、提交号写入 <code>docs/eligibility-evaluation/</code>。通过标准由负责人在首轮结果出来后设定。</p>
+<h3>按结果启用的补充措施（默认关闭）</h3>
+<div class="tw"><table>
+<tr><th>评估显示</th><th>启用</th></tr>
+<tr><td>漏项率偏高</td><td>第二次独立提取（换一个模型或同模型独立调用），仅用于发现漏项；新发现的条款经第 4 步后进入 6b</td></tr>
+<tr><td>改义率偏高</td><td>独立复核调用：把每条候选与其引文交模型判断是否忠于原文，判为不符的进入 6b</td></tr>
+<tr><td>交作者比例过高</td><td>分析 6b 的原因分布，优先放宽误报最多的那类程序规则</td></tr>
+</table></div>
+
+<h2>九、错误记录本与测试</h2>
+<ul>
+<li>已复现的错误按固定代码登记（例如排除列举漏项、组别识别、年龄界值、并列与例外的范围），每个代码附一条回归测试。</li>
+<li>生成时按当前原文匹配提示，每次最多给模型两条；同一项目上次出现过的错误类别优先。</li>
+<li>程序测试放在 <code>tests/eligibility/</code>，用模拟的模型回复检查引文伪造、阈值反转、单位改变、逻辑合并、作者决定、保存回滚和交接门槛。发布检查：<code>sh tools/check_eligibility_release.sh</code>。</li>
+<li>提示与规则以通用为先。新增个案规则前，先在冻结测试集上确认它不让其他问题变差。</li>
+</ul>
+
+<h2>十、实施步骤</h2>
+<p>按顺序进行。每个阶段单独提交，通过发布检查后再进入下一阶段。</p>
+<h3>阶段 1：评估集与评估脚本</h3>
+<ul>
+<li>建立评估集目录与数据格式；写脚本对一份生成结果计算第八节的指标。</li>
+<li>验收：脚本能对开发集跑通并输出指标表。参考标准由人提供，实施者不得自行编写后当作专家基准。</li>
+</ul>
+<h3>阶段 2：原文准备与条款登记</h3>
+<ul>
+<li>实现第四节第 1、2 步：文本化、字符位置、PDF 归一、条款清单。</li>
+<li>验收：回归测试覆盖 PDF 合字、连字符、行尾折行的引文定位，以及纳入、排除、备选项、豁免四类条款的登记。</li>
+</ul>
+<h3>阶段 3：GPT 提取</h3>
+<ul>
+<li>实现第四节第 3 步：单次调用、第五节的结构、失败处理、模型 ID 固定并写入记录。</li>
+<li>验收：模拟回复的测试全部通过；开发集用 GPT-6 Luna 跑通。另用 GPT-6.2 Sol 在开发集上对照跑一次，把两者的指标差距写入评估记录。</li>
+</ul>
+<h3>阶段 4：程序核对、完整性核对与分流</h3>
+<ul>
+<li>实现第四节第 4、5 步和第六节的全部分流规则。</li>
+<li>验收：第六节每一行各有回归测试；除臆造引文外，没有任何候选在未显示的情况下消失，且臆造引文有日志。</li>
+</ul>
+<h3>阶段 5：作者确认、预览、导出、保存与交接</h3>
+<ul>
+<li>实现第四节第 7、8 步和第七节。服务器端保存先读筛选工具的项目记录机制并复用。</li>
+<li>验收：换浏览器登录同一项目能看到相同的标准与作者决定；作者修订不被后台结果覆盖；交接门槛在缺项、待确认、验证失败、问题被修改四种情况下都不通过。</li>
+</ul>
+<h3>阶段 6：冻结测试集评估与发布</h3>
+<ul>
+<li>在冻结测试集上跑完整流程，出具报告；按第八节决定是否启用补充措施。</li>
+<li>验收：报告写入 <code>docs/eligibility-evaluation/</code>，负责人确认指标达到通过标准。</li>
+</ul>
+
+<h2>十一、需要负责人决定的事项</h2>
+<ol>
+<li><b>数据外发政策。</b>研究问题和附件是否都允许发送到托管的 GPT 模型；是否有项目必须走本地备用通道。</li>
+<li><b>评估集。</b>选哪些综述问题，由哪两位制定参考标准。</li>
+<li><b>通过标准。</b>漏项率、错放率、改义率和交作者比例各自可接受的上限。</li>
+</ol>
+
+<h2>十二、已知风险</h2>
+<ul>
+<li><b>没有独立的语义复核。</b>“措辞是否改变原意”只靠模型自身和程序的字面规则。改义率是首要观察指标；偏高时启用第八节的独立复核调用。</li>
+<li><b>忠于原文不等于标准可用。</b>作者写得含糊，标准就同样含糊。研究显示，界定不足的标准是筛选阶段分歧的常见来源。本方案不解决这一点。</li>
+<li><b>所选模型是最低价档位。</b>小模型在要求含糊的任务上更容易出错，而判断原文歧义、并列与例外的归属正属于这类任务。程序核对和作者确认能拦住字面错误和已标出的歧义，拦不住模型没有察觉的歧义。改义率和漏项率是首要观察指标。</li>
+<li><b>上下游可能是同一个模型。</b>如果下游生成筛选提示词用的也是 GPT-6 Luna，它的系统性误读不会被下游发现。这类错误只能靠评估集和作者确认拦住。</li>
+<li><b>托管模型会更新。</b>必须固定版本，更换版本或型号时复跑冻结测试集。</li>
+<li><b>本路线没有直接的实证依据。</b>未检索到专门评估“由研究问题生成纳排标准”的研究；设计依据来自数据抽取和筛选等相邻任务。评估集是唯一的验证手段。</li>
+</ul>
+
+<h2>十三、方法来源</h2>
+<ol>
+<li>Cochrane、Campbell、JBI、CEE 关于在证据综合中使用 AI 的联合立场声明（2025）。<a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC12594113/">PMC12594113</a></li>
+<li>ISPOR Special Task Force（2026），生成式 AI 辅助系统综述的良好实践。<a href="https://doi.org/10.1016/j.jval.2026.08.007">doi:10.1016/j.jval.2026.08.007</a>（仅读到摘要）</li>
+<li>Google LangExtract：抽取片段对齐原文字符位置。<a href="https://github.com/google/langextract">github.com/google/langextract</a></li>
+<li>Khan 等，双模型协作数据抽取：一致的回答准确率高，不一致的低（第二次独立提取的依据）。<a href="https://pubmed.ncbi.nlm.nih.gov/39399004/">PubMed 39399004</a></li>
+<li>SAGE 研究预印本，GPT-5 Pro 在系统综述各步骤的表现。<a href="https://www.researchsquare.com/article/rs-10879359/v1">Research Square rs-10879359</a></li>
+<li>LLM 标题摘要筛选的分歧分析：标准界定不足是主要来源。<a href="https://arxiv.org/pdf/2606.17588v1">arXiv 2606.17588</a></li>
+<li>Higgins JPT, et al. Cochrane Handbook for Systematic Reviews of Interventions, chapter 3: Defining the criteria for including studies. <a href="https://www.cochrane.org/authors/handbooks-and-manuals/handbook/current/chapter-03">cochrane.org</a></li>
+<li>JBI Manual for Evidence Synthesis（PCC、定性、暴露等框架）。</li>
+</ol>
+
+</main>
+</body>
+</html>

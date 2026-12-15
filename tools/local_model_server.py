@@ -48,10 +48,7 @@ import argparse
 import api_model
 import screening_ensemble
 import typesafe_model
-import eligibility_hybrid_review
-import eligibility_hybrid_answer
-import eligibility_transport
-import eligibility_legacy_citations
+import eligibility_extract
 import eligibility_notebook
 import translation_policy
 from model_service_errors import public_error
@@ -384,9 +381,7 @@ class Handler(SimpleHTTPRequestHandler):
                 "eligibilityStepTimeoutSeconds": CRITERIA_STEP_TIMEOUT,
                 "embedModel": self.embed_model if embed_ok else "",
                 "typesafe": {"available": True, "configured": typesafe_model.configured(), "version": typesafe_model.VERSION,
-                             "eligibilityReview": eligibility_hybrid_review.VERSION,
-                             "eligibilityAnswers": eligibility_hybrid_answer.TASK,
-                             "eligibilityTransport": eligibility_transport.VERSION},
+                             "eligibilityExtraction": eligibility_extract.VERSION},
                 "api": {"acceptsKey": api_model.status("configuration-check")[0],
                         "ready": api_model.status()[0], "status": api_model.status()[1],
                         "model": api_model.config()["model"]}})
@@ -444,10 +439,8 @@ class Handler(SimpleHTTPRequestHandler):
                 raise BadRequest("Unknown model provider")
         except (ValueError, BadRequest) as e:
             return self._send_json(400, {"error": str(e)})
-        task = payload.get('task')
-        stages = {eligibility_hybrid_review.TASK: 'source_review', eligibility_hybrid_answer.TASK: 'author_answer'}
-        stage = stages.get(task) if isinstance(task, str) else None
-        if stage is None and payload.get('workflow') == 'eligibility-criteria':
+        stage = None
+        if payload.get('workflow') == 'eligibility-criteria':
             stage = 'transcription' if any(message.get('images') for message in messages) else 'local_model'
         criteria = stage is not None
         started = time.time()
@@ -459,27 +452,8 @@ class Handler(SimpleHTTPRequestHandler):
             return chat(self.ollama, self.model, wire, post=post, attempts=attempts,
                         fmt=wire_format, seed=seed, criteria=criteria)
 
-        def local_chat(subset, selected_format=fmt):
-            return eligibility_transport.chat(subset, self.model, selected_format,
-                lambda wire: infer(wire, selected_format), invoke_with_schema=infer,
-                criteria_workflow=payload.get('workflow') == 'eligibility-criteria')
         try:
-            if provider == "local" and payload.get("task") == eligibility_hybrid_review.TASK:
-                reply = eligibility_hybrid_review.review(messages,
-                    local_review=local_chat, local_model=self.model,
-                    partial_review=lambda subset, schema: local_chat(subset, schema))
-            elif provider == 'local' and payload.get('task') == eligibility_hybrid_answer.TASK:
-                reply = eligibility_hybrid_answer.interpret(messages, local_chat)
-            else:
-                reply = (api_model.chat(messages, key=api_key) if api_key is not None else api_model.chat(messages)) if provider == "api" else local_chat(messages)
-        except eligibility_legacy_citations.ClientUpdateRequired:
-            return self._model_error('MODEL_CLIENT_UPDATE_REQUIRED', stage)
-        except (eligibility_transport.IdentityError, eligibility_transport.OutputSyntaxError):
-            return self._model_error('MODEL_SCHEMA_ERROR', stage)
-        except eligibility_hybrid_review.ReviewInputError:
-            return self._model_error('MODEL_REQUEST_INVALID', stage)
-        except eligibility_hybrid_review.ReviewOutputError:
-            return self._model_error('MODEL_REVIEW_INCOMPLETE', stage)
+            reply = (api_model.chat(messages, key=api_key) if api_key is not None else api_model.chat(messages)) if provider == "api" else infer(messages, fmt)
         except (ValueError, KeyError, TypeError, AttributeError) as e:
             if criteria:
                 return self._model_error('MODEL_UPSTREAM_ERROR', stage)
@@ -505,13 +479,7 @@ class Handler(SimpleHTTPRequestHandler):
         used_model = api_model.config()["model"] if provider == "api" else reply.get("model", self.model)
         used_provider = reply.get("provider", provider)
         content = reply.get("message", {}).get("content", "")
-        if stage == 'source_review':
-            missing = reply.get('review', {}).get('typesafe_unavailable', 0)
-            if missing:
-                eligibility_notebook.record_error(self.notebook_dir, stage, 'MODEL_REVIEW_INCOMPLETE', missing)
-        # Structured Criteria calls from older clients already carry a transport
-        # or hybrid response. The workflow marker also covers image transcription.
-        if not criteria and 'transport' not in reply:
+        if not criteria:
             write_log(self.log_dir, {
                 "time": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "seconds": round(time.time() - started, 1),
                 "model": used_model, "provider": used_provider, "options": {} if provider == "api" else ollama_body(self.model, [])["options"], "attempts": attempts,
@@ -529,11 +497,33 @@ class Handler(SimpleHTTPRequestHandler):
         self.log_message('model failure code=%s', code)
         return self._send_json(*public_error(code))
 
+    def _eligibility_extract(self, payload):
+        """Eligibility criteria v2, step 3: GPT extraction, or the local model when GPT is unavailable."""
+        def local_chat(messages, schema):
+            return chat(self.ollama, self.model, messages, post=deadline_post(CRITERIA_STEP_TIMEOUT),
+                        fmt=schema, seed=42, criteria=True)
+        try:
+            return self._send_json(200, eligibility_extract.extract(payload, local_chat, self.model))
+        except eligibility_extract.ExtractionError:
+            return self._model_error('MODEL_SCHEMA_ERROR', 'eligibility_extract')
+        except typesafe_model.ConfigurationError as e:
+            eligibility_notebook.record_error(self.notebook_dir, 'eligibility_extract', 'MODEL_UNAVAILABLE')
+            return self._send_json(503, {'error': str(e), 'code': 'MODEL_UNAVAILABLE'})
+        except urllib.error.HTTPError as e:
+            code = {408: 'MODEL_TIMEOUT', 429: 'MODEL_BUSY', 503: 'MODEL_UNAVAILABLE', 504: 'MODEL_TIMEOUT'}.get(e.code, 'MODEL_UPSTREAM_ERROR')
+            return self._model_error(code, 'eligibility_extract')
+        except (urllib.error.URLError, OSError) as e:
+            return self._model_error('MODEL_TIMEOUT' if isinstance(getattr(e, 'reason', e), TimeoutError) else 'MODEL_UNAVAILABLE', 'eligibility_extract')
+        except (ValueError, TypeError, KeyError, AttributeError) as e:
+            return self._send_json(400, {'error': str(e) or 'Invalid extraction request.', 'code': 'MODEL_REQUEST_INVALID'})
+
     def _typesafe(self, payload):
         try:
             action = payload.get('action', 'screen')
             if action != 'screening-ensemble-run':
                 self.log_message('typesafe action=%s', action)
+            if action == 'eligibility-extract':
+                return self._eligibility_extract(payload)
             if action == 'screening-translate':
                 # Free Chinese translation for the Unclear review, by the local model this server runs.
                 return self._send_json(200, screening_ensemble.translate(payload, self.ollama, self.model))
