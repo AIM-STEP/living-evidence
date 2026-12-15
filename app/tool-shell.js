@@ -131,6 +131,48 @@
     renderLanguage();
     renderProject();
   });
+  // A newer release while this tool is open (user report, 2026-12-15: a deployed change did not show). The tool
+  // offers to reload instead of reloading itself, so a running search or screening is never cut off.
+  const loaded = url.searchParams.get('appVersion') || '';
+  const releasePattern = /^(\d{8})-criteria-release-(\d{1,6})$/;
+  function newer(a, b) {
+    const x = releasePattern.exec(a || ''), y = releasePattern.exec(b || '');
+    return !!x && (!y || x[1] > y[1] || (x[1] === y[1] && Number(x[2]) > Number(y[2])));
+  }
+  const update = document.createElement('div');
+  update.className = 'tool-update';
+  update.hidden = true;
+  update.setAttribute('role', 'status');
+  nav.after(update);
+  let checkedAt = 0;
+  async function checkRelease() {
+    if (document.visibilityState === 'hidden' || Date.now() - checkedAt < 60000) return;
+    checkedAt = Date.now();
+    try {
+      const response = await fetch(new URL('app/eligibility-release.json', url).href + '?check=' + Math.floor(Date.now() / 60000), {cache: 'no-store'});
+      const latest = response.ok ? (await response.json()).version : '';
+      if (!newer(latest, loaded)) return;
+      const chinese = window.AIMSTEP?.lang() === 'zh' || document.documentElement.lang === 'zh-CN';
+      const target = new URL(location.href);
+      target.searchParams.set('appVersion', latest);
+      update.innerHTML = '';
+      const text = document.createElement('span');
+      text.textContent = chinese ? '此工具有新版本。' : 'A new version of this tool is available.';
+      const reload = document.createElement('button');
+      reload.type = 'button';
+      reload.className = 'btn small';
+      reload.textContent = chinese ? '重新加载' : 'Reload';
+      reload.addEventListener('click', () => location.replace(target.href));
+      update.append(text, reload);
+      update.hidden = false;
+    } catch (_) {}
+  }
+  if (releasePattern.test(loaded)) {
+    window.addEventListener('focus', checkRelease);
+    document.addEventListener('visibilitychange', checkRelease);
+    setInterval(checkRelease, 120000);
+    checkRelease();
+  }
 })();
 
 /* Keep status text intact for localisation and accessibility; only its dots animate. */

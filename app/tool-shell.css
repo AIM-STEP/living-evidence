@@ -115,6 +115,8 @@ body.tool-page {
 .tool-page .tool-flow-actions { grid-area: actions; justify-self: end; display: flex; gap: 8px; }
 .tool-page .tool-flow-actions :is(a,button) { min-height: 32px; height: 32px; padding: 0 14px; display: inline-flex; align-items: center; font: 600 13px/1 var(--tool-font); }
 .tool-page .tool-flow [aria-disabled="true"] { pointer-events: none; }
+.tool-page .tool-update { display: flex; align-items: center; gap: 10px; margin: -12px 0 20px; padding: 8px 12px; border: 1px solid #d3dbff; border-radius: 8px; background: var(--brand-soft, #eef2ff); color: var(--brand-text, #3b55db); font: 500 13px/1.4 var(--tool-font); }
+.tool-page .tool-update[hidden] { display: none; }
 .tool-flow-label { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 @media (max-width: 1100px) {
   .tool-page.tool-eligibility .layout, .tool-page.tool-search-strategy .columns { grid-template-columns: minmax(0, 1fr); }
