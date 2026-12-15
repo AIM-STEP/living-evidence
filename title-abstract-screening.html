@@ -238,6 +238,7 @@ th{background:#f4f4f4}
     <input id="ensemble-size-prevalence" type="hidden" value="8">
     <div class="pilot-size-option" id="ensemble-size-row-calculated"><label><input type="radio" name="ensemble-size-mode" id="ensemble-size-mode-calculated" value="calculated" checked> Calculated size</label><label>Total available records <input class="input compact" id="ensemble-size-total" type="number" min="1" max="9007199254740991" step="1" placeholder="All"></label><button class="btn small primary" type="submit" id="ensemble-calculate">Calculate</button></div>
     <div class="pilot-size-option" id="ensemble-size-row-entered"><label><input type="radio" name="ensemble-size-mode" id="ensemble-size-mode-entered" value="entered"> Enter size</label><label>Records to screen <input class="input compact" id="ensemble-size-custom" type="number" min="1" max="9007199254740991" step="1" disabled></label></div>
+    <div class="pilot-size-option" id="ensemble-size-row-uploaded"><label><input type="radio" name="ensemble-size-mode" id="ensemble-size-mode-uploaded" value="uploaded"> Own selection</label><button class="btn small" type="button" id="ensemble-test-upload" title="Records you selected yourself. Excel, CSV, TSV, RIS, BibTeX, EndNote (XML or .enw) or JSON exported from Rayyan, Covidence, ASReview, DistillerSR, EPPI-Reviewer, EndNote, Zotero or a reference manager. Each record is matched to Screening source by record ID, DOI, PMID or title.">Upload records</button><input id="ensemble-test-file" type="file" accept=".csv,.tsv,.txt,.xlsx,.xls,.ris,.bib,.enw,.xml,.json,text/csv,text/tab-separated-values,text/plain,application/x-research-info-systems,application/x-bibtex,application/xml,text/xml,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></div>
   </div>
   <!-- Result, download and upload sit at the end of whichever size option is chosen. -->
   <div class="pilot-size-actions" id="ensemble-size-actions">
@@ -3020,18 +3021,19 @@ function renderEnsembleMain(){
 function renderEnsemble(){
   if(!workspace||!$('ensemble-run-pilot'))return;
   const mainActive=ensembleActive(),test=ensembleCurrent()?ensembleState().test:null;
-  $('ensemble-calculate').disabled=!!busy||$('ensemble-size-mode-entered').checked;
+  $('ensemble-calculate').disabled=!!busy||$('ensemble-size-mode-entered').checked||!!$('ensemble-size-mode-uploaded')?.checked;
+  if($('ensemble-test-upload'))$('ensemble-test-upload').disabled=!!busy;
   // On first showing a saved test set, restore its size option and result line once.
   if(test&&!test.skipped&&!ensembleSizeRestored.has(test)){
     ensembleSizeRestored.add(test);
-    $('ensemble-size-mode-'+(test.requested?'entered':'calculated')).checked=true;
+    $('ensemble-size-mode-'+(test.selection?'uploaded':test.requested?'entered':'calculated')).checked=true;
     if(test.requested)$('ensemble-size-custom').value=String(test.requested);
     syncEnsembleSizeMode();
-    $('ensemble-size-result').textContent=ensembleSampleSizeText(test.planned,test.pool?.length??null,test.requested);
+    $('ensemble-size-result').textContent=test.selection?ensembleUploadedText(test):ensembleSampleSizeText(test.planned,test.pool?.length??null,test.requested);
   }
   const drawn=$('ensemble-size-drawn');
   drawn.hidden=!test||!!$('ensemble-size-result').textContent;
-  drawn.textContent=test?test.ids.length.toLocaleString()+' randomly drawn':'';
+  drawn.textContent=test?test.ids.length.toLocaleString()+(test.selection?' uploaded':' randomly drawn'):'';
   const shown=!!test||ensembleSized,missing=test?'':'Import screening records to draw the test set.';
   const downloadButton=$('ensemble-test-download');
   downloadButton.hidden=!shown;
@@ -3261,10 +3263,10 @@ function ensembleJsonRows(text){
   const cell=v=>v==null?'':Array.isArray(v)?v.join('; '):typeof v==='object'?JSON.stringify(v):String(v);
   return [headers,...list.map(item=>headers.map(h=>cell(item[h])))];
 }
-function ensembleReferenceEntries(contents){
-  if(Array.isArray(contents))return ensembleTableEntries(contents);
+function ensembleReferenceEntries(contents,{decisions=true}={}){
+  if(Array.isArray(contents))return ensembleTableEntries(contents,{decisions});
   const text=contents.replace(/^\uFEFF/,'');
-  if(/^\s*[\[{]/.test(text))return ensembleTableEntries(ensembleJsonRows(text));
+  if(/^\s*[\[{]/.test(text))return ensembleTableEntries(ensembleJsonRows(text),{decisions});
   if(/<record\b/.test(text)&&/^\s*</.test(text))return ensembleEndnoteXmlEntries(text);
   if(/^\s*@\w+\s*[{(]/m.test(text)&&!/^TY\s+-/m.test(text))return ensembleBibtexEntries(text);
   if(/^%[0T]\s/m.test(text)&&!/^TY\s+-/m.test(text))return ensembleReferEntries(text);
@@ -3290,10 +3292,10 @@ function ensembleReferenceEntries(contents){
   const firstLine=text.split(/\r?\n/,1)[0];
   const counts=['\t',';',','].map(c=>firstLine.split(c).length);
   const separator=counts[0]>1?'\t':counts[1]>counts[2]?';':',';
-  return ensembleTableEntries(csvRows(text,separator));
+  return ensembleTableEntries(csvRows(text,separator),{decisions});
 }
 // Spreadsheet-style rows (CSV, TSV, Excel, JSON): a header row, then one record per row.
-function ensembleTableEntries(table){
+function ensembleTableEntries(table,{decisions=true}={}){
   const rows=table.map(row=>row.map(value=>String(value??'')));
   const firstHeader=String(rows[0]?.[0]||'').trim();
   const headers=(rows.shift()||[]).map(value=>value.trim().toLowerCase().replace(/[\s_.\-()#]/g,''));
@@ -3307,13 +3309,13 @@ function ensembleTableEntries(table){
     }
     return -1;
   };
-  const keyColumns=['recordid','aimsteprecordid','key','id','accessionnumber','refid'].map(name=>column(name)).filter(i=>i>=0);
+  const keyColumns=['recordid','aimsteprecordid','key','id','accessionnumber','refid','pmid','pubmedid'].map(name=>column(name)).filter(i=>i>=0);
   const at={sample:column('sampleid'),a:column('reviewer1','reviewera','screener1','reviewer1decision'),
     b:column('reviewer2','reviewerb','screener2','reviewer2decision'),
     final:column('goldstandard','consensus','finaldecision','screeningdecision','decision','included','include','labelincluded','asreviewlabel','label','status','vote'),
     notes:column('notes','note','n1'),doi:column('doi'),title:column('title','articletitle','ti')};
-  if(!keyColumns.length&&at.doi<0&&at.title<0)throw new Error('The file needs a record ID, DOI or title column to match the test set.');
-  if(at.a<0&&at.b<0&&at.final<0&&at.notes<0)throw new Error('The file has no screening decision column.');
+  if(!keyColumns.length&&at.doi<0&&at.title<0)throw new Error('The file needs a record ID, DOI or title column to match '+(decisions?'the test set.':'Screening source.'));
+  if(decisions&&at.a<0&&at.b<0&&at.final<0&&at.notes<0)throw new Error('The file has no screening decision column.');
   const cell=(row,i)=>i<0?'':String(row[i]||'').trim();
   return rows.map(row=>{
     // An unreadable decision only matters if the row belongs to the test set; the importer checks that.
@@ -3378,6 +3380,61 @@ async function importEnsembleReference(contents){
   const previous={votes:test.votes,gold:test.gold,referenceImportedAt:test.referenceImportedAt,referenceCriteriaSig:test.referenceCriteriaSig,referenceOriginal:test.referenceOriginal};
   const criteria=ensembleCriteria(),referenceCriteriaSig=test.referenceCriteriaSig||(criteria?fingerprint(criteria):null);
   await ensembleCommit(()=>Object.assign(test,{votes,gold,referenceImportedAt:now(),referenceCriteriaSig,referenceOriginal:original}),()=>Object.assign(test,previous));
+  ensembleStatus.pilot='';
+  render();
+}
+// Pilot test set chosen by the reviewer instead of drawn at random (user request, 2026-12-15). The file's
+// records are matched to Screening source by record ID (AIM-STEP, import file or PMID), DOI or title; records
+// not found, repeated or already used in an earlier round are left out and counted. The selection is kept
+// with the test set and in the reports, since a non-random test set can over- or underestimate sensitivity.
+function ensembleUploadedText(test){
+  const s=test.selection||{},left=[[s.unmatched,'not found in Screening source'],[s.earlier,'already used in an earlier round'],[s.repeated,'repeated in the file']]
+    .filter(([n])=>n).map(([n,why])=>n.toLocaleString()+' '+why);
+  return 'Test set: '+test.ids.length.toLocaleString()+' records from '+(s.file||'your file')+' (your own selection, not random).'+(left.length?' Left out: '+left.join('; ')+'.':'');
+}
+async function uploadEnsembleTestSet(contents,fileName){
+  await ensembleAfterRefresh();
+  if(!ensembleCanDraw())throw new Error('Import screening records in Screening source first.');
+  const previous=ensembleState(),active=ensembleCurrent()?previous?.test:null;
+  const finished=!!active&&!!ensembleTestReport(active);
+  if(active&&!active.skipped&&!finished&&(Object.keys(active.results).length||Object.keys(active.gold).length)){
+    throw new Error('The current test set has already been screened. Finish this round (upload its human screening results) before uploading another test set.');
+  }
+  const entries=ensembleReferenceEntries(contents,{decisions:false});
+  const normal=value=>String(value||'').toLowerCase().replace(/^https?:\/\/(dx\.)?doi\.org\//,'').replace(/[^a-z0-9]/g,'');
+  const keys=new Map(),byDoi=new Map(),byTitle=new Map();
+  const add=(map,key,id)=>{if(key)map.set(key,map.has(key)&&map.get(key)!==id?null:id);};
+  for(const r of source.records){
+    add(keys,String(r.uid),r.uid);add(keys,String(r.pmid||'').trim(),r.uid);
+    for(const value of String(importFileId(r)?.value||'').split(/;\s*/))add(keys,value.trim(),r.uid);
+    add(byDoi,normal(r.doi),r.uid);add(byTitle,normal(r.title),r.uid);
+  }
+  // A finished round stays as an earlier round; a drawn test set that was never screened is replaced.
+  const archives=finished?ensemblePriorTests(previous):[...(previous?.archives||[]),...(previous?.test&&previous.test!==active?[{test:previous.test,main:previous.main}]:[])];
+  const used=new Set(archives.flatMap(a=>[...(a.test?.ids||[]),...(a.test?.development||[])]));
+  const ids=[],seen=new Set();let unmatched=0,earlier=0,repeated=0;
+  for(const entry of entries){
+    const id=entry.keys.map(key=>keys.get(key)).find(Boolean)||byDoi.get(normal(entry.doi))||byTitle.get(normal(entry.title));
+    if(!id){unmatched++;continue;}
+    if(seen.has(id)){repeated++;continue;}
+    seen.add(id);
+    if(used.has(id)){earlier++;continue;}
+    ids.push(id);
+  }
+  if(!ids.length)throw new Error(unmatched===entries.length?'None of the records in the file were found in Screening source. Use records exported from the same search results.':'No new records remain: every record in the file was already used in an earlier round.');
+  if(finished){await ensembleApplySynthesisPrompt();await ensembleApplyCriteriaChanges();}
+  const protocol=ensembleProtocol(),criteria=ensembleCriteria();
+  const prevalencePercent=Number($('ensemble-size-prevalence').value),libraryTotal=source.records.length;
+  const eligibleTarget=ensembleEligibleTarget(libraryTotal,prevalencePercent/100);
+  const test={at:now(),sourceSig:source.sourceSig,protocolSig:protocol?fingerprint(protocol):null,protocol,
+    referenceCriteriaSig:criteria?fingerprint(criteria):null,version:ensembleMethod.version,models:null,
+    reviewers:{a:'Reviewer 1',b:'Reviewer 2'},development:[],eligibleTarget,libraryTotal,prevalence:prevalencePercent/100,
+    cutoffs:Object.fromEntries(ensembleMethod.roles.map(role=>[role,null])),planned:ensembleMethod.plannedTestSize(eligibleTarget,prevalencePercent),
+    requested:null,seed:null,pool:ids,ids,votes:{a:{},b:{}},gold:{},results:{},replay:{},replayIds:null,
+    selection:{kind:'uploaded',file:String(fileName||'').slice(0,200),at:now(),fileRecords:entries.length,unmatched,earlier,repeated}};
+  await ensembleCommit(()=>{workspace.ensemble={test,archives,main:null};},()=>{workspace.ensemble=previous;});
+  $('ensemble-size-mode-uploaded').checked=true;syncEnsembleSizeMode();
+  $('ensemble-size-result').textContent=ensembleUploadedText(test);ensembleSized=true;
   ensembleStatus.pilot='';
   render();
 }
@@ -3571,7 +3628,7 @@ function ensembleReportSheets(test,report){
   const setting=(name,value)=>[name,...rounds.map(({test:t})=>value(t))];
   const registration=[['Setting',...rounds.map(({round})=>'Round '+round)],
     setting('Drawn at',t=>t.at||''),setting('Library records',t=>t.libraryTotal||''),setting('Estimated eligible proportion',t=>pct(t.prevalence)),
-    setting('Calculated test set size',t=>t.planned??''),setting('Entered test set size',t=>t.requested||''),setting('Random seed',t=>t.seed??''),setting('Sample token',t=>ensembleSampleToken(t)),
+    setting('Calculated test set size',t=>t.planned??''),setting('Entered test set size',t=>t.requested||''),setting('Test set selection',t=>t.selection?'Uploaded by the reviewer (not random): '+t.selection.file+', '+t.ids.length+' records':'Random draw'),setting('Random seed',t=>t.seed??''),setting('Sample token',t=>ensembleSampleToken(t)),
     setting('Screening policy',t=>t.version||''),...ensembleMethod.roles.map(role=>setting(ensembleNames[role]+' model',t=>t.models?.[role]||'')),
     setting('Human results uploaded',t=>t.referenceImportedAt||''),setting('Approved by the reviewer',t=>t.approved?String(t.approved.at||'').slice(0,10):''),
     setting('Prompt version',t=>prompts.indexOf(t.protocol?.prompt||'')+1),setting('Screening prompt',t=>t.protocol?.prompt||''),setting('Screening notes used',t=>t.protocol?.notes||''),
@@ -3960,7 +4017,7 @@ async function ensembleAction(action,id){
     if((!validation&&!(action==='main-report'&&test?.skipped))||action==='main-report'&&!main)return;
     const report={projectId,exportedAt:now(),policy:test.version,models:test.models,protocol:test.protocol,
       registration:{pilotSkipped:!!test.skipped,pilotApprovedManually:test.approved||null,at:test.at,sourceSig:test.sourceSig,reviewers:test.reviewers,development:test.development,prevalence:test.prevalence,
-        eligibleTarget:test.eligibleTarget,planned:test.planned,requested:test.requested??null,seed:test.seed,cutoffs:test.cutoffs,replaySeed:test.replaySeed},
+        eligibleTarget:test.eligibleTarget,planned:test.planned,requested:test.requested??null,seed:test.seed,selection:test.selection||null,cutoffs:test.cutoffs,replaySeed:test.replaySeed},
       validation,reference:{ids:test.ids,reviewers:test.votes,gold:test.gold,importedAt:test.referenceImportedAt},testResults:test.results,repeatResults:test.replay,
       archivedTests:state.archives,method:{weightedMcc:'False negatives carry weight 10 to reflect evidence loss.',
         workload:'Reviewer decisions saved against two per record. One decision per human-route record.',
@@ -4008,11 +4065,11 @@ function ensembleRequestedSize(){
   return size;
 }
 function syncEnsembleSizeMode(){
-  const entered=$('ensemble-size-mode-entered').checked;
+  const entered=$('ensemble-size-mode-entered').checked,uploaded=!!$('ensemble-size-mode-uploaded')?.checked;
   $('ensemble-size-custom').disabled=!entered;
-  $('ensemble-size-total').disabled=entered;
-  $('ensemble-calculate').disabled=entered||!!busy;
-  $('ensemble-size-row-'+(entered?'entered':'calculated')).appendChild?.($('ensemble-size-actions'));
+  $('ensemble-size-total').disabled=entered||uploaded;
+  $('ensemble-calculate').disabled=entered||uploaded||!!busy;
+  $('ensemble-size-row-'+(entered?'entered':uploaded?'uploaded':'calculated')).appendChild?.($('ensemble-size-actions'));
 }
 function bindEnsemble(){
   if(!ensembleMethod||!$('ensemble-run-pilot'))return;
@@ -4134,6 +4191,22 @@ function bindEnsemble(){
     $(id).addEventListener('keydown',event=>{const tile=event.target.closest?.('[data-ensemble-metric]');if(tile&&(event.key==='Enter'||event.key===' ')){event.preventDefault();showEnsembleMetric(tile.dataset.ensembleMetric);}});
   }
   $('ensemble-metric-close').addEventListener('click',()=>$('ensemble-metric-dialog').close());
+  const testFile=$('ensemble-test-file');
+  $('ensemble-test-upload').addEventListener('click',()=>{$('ensemble-size-mode-uploaded').checked=true;syncEnsembleSizeMode();testFile.click();});
+  testFile.addEventListener('change',async()=>{
+    const file=testFile.files?.[0];
+    testFile.value='';
+    if(!file)return;
+    try{
+      if(/\.xls$/i.test(file.name))throw new Error('Older Excel (.xls) files cannot be read. Save the file as Excel (.xlsx) or CSV.');
+      if(/\.xlsx$/i.test(file.name)){
+        const rows=await xlsxRows(new Uint8Array(await file.arrayBuffer()));
+        if(!rows)throw new Error('The workbook has no cells.');
+        await uploadEnsembleTestSet(rows,file.name);
+      }else await uploadEnsembleTestSet(await file.text(),file.name);
+    }
+    catch(error){ensemblePilotNotice(error.message);}
+  });
   const referenceFile=$('ensemble-reference-file');
   $('ensemble-reference-import').addEventListener('click',()=>referenceFile.click());
   referenceFile.addEventListener('change',async()=>{

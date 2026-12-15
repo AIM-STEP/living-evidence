@@ -221,3 +221,23 @@ cd tools && python3 -B -m unittest test_typesafe_model.py
 - A record judged eligible moves to Included. It is stored as `main.human[id]` with `exclusionCheck: true`.
 - The check is optional. Skipping it changes nothing.
 - The Excel Summary has a row "Automatic exclusions checked by a human": how many were checked, how many were judged eligible, and the seed. Checked records are marked "Human check of an automatic exclusion (10% sample)" on the Included or Excluded sheet.
+
+## 2026-12-15 · Pilot test set chosen by the reviewer
+
+- The Test set size options have a third choice, **Own selection · Upload records**, beside Calculated size and Enter size.
+- Accepted files:
+  - Excel (.xlsx), CSV or TSV;
+  - RIS, BibTeX, EndNote XML or .enw;
+  - JSON.
+
+  They can come from Rayyan, Covidence, ASReview, DistillerSR, EPPI-Reviewer, EndNote, Zotero or another reference manager. No decision column is needed.
+- Each record is matched to Screening source by its AIM-STEP record ID, import file ID, PMID, DOI or title. Some records are left out and counted on the page:
+  - records not found in Screening source;
+  - records repeated in the file;
+  - records already used in an earlier round.
+- Which round the upload creates:
+  - A finished round stays as an earlier round, and the upload becomes the next round. As with Next round, an analysed prompt or criteria change is applied first.
+  - A drawn test set that the models have not screened yet is replaced.
+  - A screened round that still waits for human results must be finished first.
+- The page labels the test set "your own selection, not random". The selection (file, time, records left out) is kept as `test.selection`. It also appears in the validation report as "Test set selection" and in the JSON report registration.
+- A non-random test set can overestimate or underestimate sensitivity, so its result should be reported as coming from a selected sample.
