@@ -35,5 +35,17 @@ ctx.SP=require('../app/search/pipeline.js');vm.createContext(ctx);vm.runInContex
  assert(result.ovid.text.split('\n').every((r,i)=>r.startsWith(i+1+' ')),result.ovid.text);
  assert(result.scopus.notes.some(n=>/Single query: .*TITLE-ABS-KEY/.test(n)&&!/#\d/.test(n)));
  const ac=new AbortController();ac.abort();await assert.rejects(()=>ctx.machineStrategies(ac.signal),/Stopped/);
+ // The author's own strategy: kept as written, the selected limits added after it without a model.
+ const own='#1 "psoriatic arthritis"[tiab]\n#2 "exercise"[tiab]\n#3 #1 AND #2';
+ const lim=ctx.withLimits('pubmed',own,'pubmed');
+ assert(lim.text.startsWith(own+'\n#4 (')&&lim.text.endsWith('\n#5 #3 AND #4'),lim.text);
+ assert.equal(ctx.executableQuery(lim.text),'(("psoriatic arthritis"[tiab]) AND ("exercise"[tiab])) AND (("2020/01/01"[Date - Publication] : "3000/12/31"[Date - Publication]))');
+ assert(lim.userStrategy&&!lim.manualEdited&&!lim.wordsChanged&&!lim.notes.some(n=>/written for/.test(n)));
+ const single=ctx.withLimits('pubmed','"a"[tiab] OR "b"[tiab]','pubmed');
+ assert(single.text.startsWith('("a"[tiab] OR "b"[tiab])\nAND ('),single.text);
+ assert.match(ctx.withLimits('europepmc',own,'pubmed').notes[0],/written for PubMed and is used here as written/);
+ ctx.state.limits={apply:true,start:'',end:'',language:'',other:''};
+ assert.equal(ctx.withLimits('pubmed',own,'pubmed').text,own,'without limits the strategy is unchanged');
+ ctx.state.limits={apply:true,start:'2020-01-01',end:'',language:'',other:''};
  console.log('PASS: Boolean plan from the criteria (OR within elements, AND between, OR for alternatives named in the criteria), 13 database compilers, one limits clause, audits, rejection of missing/invented/duplicate/cyclic/NOT plans, stale input and abort guards');
 })().catch(e=>{console.error(e);process.exitCode=1});
