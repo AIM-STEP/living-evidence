@@ -96,16 +96,16 @@
     picker.replaceChildren(group);
     picker.value = current[0];
   }
-  // The project this tool is working on, beside the tool picker (user request, 2026-12-15).
+  // The project this tool is working on, centred under Projects and level with the tool picker (user request, 2026-12-15).
   const projectName = document.createElement('span');
   projectName.className = 'tool-flow-project';
   projectName.hidden = true;
-  (nav.querySelector('.tool-flow-current') || picker.parentElement).appendChild(projectName);
+  home.after(projectName);
   if (!document.getElementById('tool-flow-project-style')) {
     const style = document.createElement('style');
     style.id = 'tool-flow-project-style';
     // A soft brand-coloured chip: the project name stands out without competing with the Next button.
-    style.textContent = '.tool-flow-project{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:48ch;height:28px;margin-left:4px;padding:0 11px 0 9px;' +
+    style.textContent = '.tool-flow-project{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:48ch;height:28px;padding:0 11px 0 9px;' +
       'border:1px solid #d3dbff;border-radius:6px;background:var(--brand-soft,#eef2ff);color:var(--brand-text,#3b55db);font:600 13px/1 var(--tool-font,inherit);white-space:nowrap}' +
       '.tool-flow-project[hidden]{display:none}.tool-flow-project svg{flex:0 0 auto;width:14px;height:14px;opacity:.85}' +
       '.tool-flow-project span{min-width:0;overflow:hidden;text-overflow:ellipsis}@media(max-width:760px){.tool-flow-project{max-width:24ch}}';
