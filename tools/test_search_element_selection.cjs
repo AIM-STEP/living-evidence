@@ -53,10 +53,11 @@ ctx.extractSearchWords=async payload=>{payloads.push(payload);return {provider:'
  assert.equal(concept.terms,'edited during request');assert.equal(concept.keywords,'user edited keyword');
  // Cochrane reference: the strategies of related reviews go to a second pass for the core elements only; a word
  // quoting a strategy line is usable, a word without one is held back; the reviews are kept in the audit.
- let found=null;ctx.cochraneStrategies=async concepts=>{found=concepts;return {query:'synthetic',reviews:[{id:'CR1',pmcid:'PMC1',title:'Synthetic Cochrane review',year:'2025',text:'MEDLINE\n1 exp Arthritis, Psoriatic/\n2 (psoria* adj5 arthropath*).tw.'}]};};
+ let found=null;ctx.cochraneStrategies=async concepts=>{found=concepts;return {query:'synthetic',reviews:[{id:'CR1',pmcid:'PMC1',title:'Synthetic Cochrane review',year:'2025',text:'MEDLINE\n1 exp Arthritis, Psoriatic/\n2 (psoria* adj5 arthropath*).tw.\n3 psoriatic arthropathy[tiab]'}]};};
  payloads=[];concept.terms='';second.terms='';
  ctx.extractSearchWords=async payload=>{payloads.push(payload);return payload.mode==='reference'?{provider:'gpt',model:'gpt-6-luna',answer:{source_language:'en',elements:[],relations:[],terms:[
    {element_id:'e1',term:'psoriatic arthropathy',language:'en',relation:'synonym',vocabulary:'free_text',source_id:'CR1',quote:'2 (psoria* adj5 arthropath*).tw.',ambiguity:null},
+   {element_id:'e1',term:'psoriatic arthropathy[tiab]',language:'en',relation:'synonym',vocabulary:'free_text',source_id:'CR1',quote:'3 psoriatic arthropathy[tiab]',ambiguity:null},
    {element_id:'e1',term:'psoriasis arthritica',language:'en',relation:'synonym',vocabulary:'free_text',source_id:'CR1',quote:'',ambiguity:null},
    {element_id:'e0',term:'grown-ups',language:'en',relation:'synonym',vocabulary:'free_text',source_id:'CR1',quote:'MEDLINE',ambiguity:null}]}}:{provider:'gpt',model:'gpt-6-luna',answer};};
  const withRef=await ctx.fillConceptWords(new AbortController().signal);
@@ -68,6 +69,7 @@ ctx.extractSearchWords=async payload=>{payloads.push(payload);return {provider:'
  assert.equal(concept.wordAudit.cochrane.reviews[0].pmcid,'PMC1');assert(!('text' in concept.wordAudit.cochrane.reviews[0]));
  assert(/psoriatic arthr/.test(concept.terms));assert.match(withRef.notes.get('p'),/psoriasis arthritica \(no source/);
  assert.equal(withRef.cochrane.reviews.length,1);
+ assert(!/\[|\]/.test(concept.terms),'a word with database syntax is left out');assert.match(withRef.notes.get('p'),/Not added \(database syntax in the word\): psoriatic arthropathy\[tiab\]/);
  ctx.cochraneStrategies=async()=>{throw new Error('PubMed did not answer')};payloads=[];concept.terms='';
  const without=await ctx.fillConceptWords(new AbortController().signal);
  assert.equal(without.cochrane.error,'PubMed did not answer');assert.deepEqual(payloads.map(p=>p.mode),['full'],'words are still generated without the reference');

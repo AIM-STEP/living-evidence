@@ -38,7 +38,8 @@ vm.runInContext(code.replace(/^const frameworkElements=/,'var frameworkElements=
  notices.length=0;await ctx.generate();assert.equal(fills,1,'the remaining elements already have words');assert.equal(ctx.state.queries.pubmed.text,'#1 new');
  // Unchanged elements reuse their words; a changed eligibility rule generates them again.
  await ctx.generate();assert.equal(fills,1,'no new word generation for unchanged elements');
- ctx.state.concepts[0].sourceRule='Adults with active psoriatic arthritis';notices.length=0;await ctx.generate();assert.equal(fills,2,'a changed rule generates the words again');assert(notices.some(n=>n[0]==='notes'),'held-back notes are shown');
+ ctx.state.concepts[0].terms='word\npsoriatic arthritis[tiab]';await ctx.generate();assert.equal(fills,2,'stored words with database syntax are generated again');
+ ctx.state.concepts[0].sourceRule='Adults with active psoriatic arthritis';notices.length=0;await ctx.generate();assert.equal(fills,3,'a changed rule generates the words again');assert(notices.some(n=>n[0]==='notes'),'held-back notes are shown');
  for(const id of ['add-concept','mw-start','mw-stop','word-element-picker','selected-words','expanded-words-panel'])assert(!html.includes('id="'+id+'"'),id+' is removed');
  for(const fn of ['extractElementKeywords','startMachineWords','renderWordTerms','uploadWords'])assert(!html.includes('function '+fn+'('),fn+' is removed');
  const renderer=html.slice(html.indexOf('function renderStrategies(){'),html.indexOf('function setBusy('));assert(renderer.includes("qn.textContent='';qn.hidden=true"));

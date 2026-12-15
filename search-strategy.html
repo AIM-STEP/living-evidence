@@ -547,7 +547,7 @@ async function docxText(file,rawText=false){const bytes=new Uint8Array(await fil
 async function criteriaUpload(file){if(!file)return;if(file.size>15*1024*1024)throw new Error('Criteria files must be 15 MB or smaller.');let ext=file.name.split('.').at(-1).toLowerCase();if(ext==='docx')return docxText(file);if(!['json','csv','tsv','txt','html','htm'].includes(ext))throw new Error('Upload .docx, .json, .csv, .tsv, .txt or .html criteria.');let text=(await file.text()).replace(/^\uFEFF/,'');if(ext==='json')return canonicalSnapshot(JSON.parse(text),file.name);if(ext==='csv'||ext==='tsv')return gridSnapshot(csvRows(text,ext==='tsv'?'\t':','),file.name);return textSnapshot(text,file.name)}
 
 function syntaxIssues(q){let issues=[],stack=[],quote=null;for(let i=0;i<q.length;i++){let c=q[i];if(quote){if(c===quote){if(q[i+1]===quote){i++;continue}quote=null}else if(c==='\\'&&q[i+1])i++}else if(c==='"'||c==="'")quote=c;else if(c==='(')stack.push(i);else if(c===')'){if(!stack.length)issues.push('Closing parenthesis without a matching opening parenthesis.');else stack.pop()}}if(quote)issues.push('A quoted phrase is not closed.');if(stack.length)issues.push('An opening parenthesis is not closed.');if(!q.trim())issues.push('The query is empty.');if(/\b(AND|OR|NOT)\s*$/i.test(q.trim()))issues.push('The query ends with a Boolean operator.');return [...new Set(issues)]}
-function validateConcepts(concepts=state.concepts){const selected=concepts;if(!selected.length)throw new Error('Select at least one element.');for(const c of selected){if(c.expansionStale)throw new Error('Generate expanded terms for '+c.label+' in Search words, or review and edit its expanded terms first.');if(c.terms.length>100000||lines(c.terms).length>1000)throw new Error('Use no more than 1,000 words or phrases per element.');if(!lines(c.terms).length&&!lines(c.mesh||'').length)throw new Error(`Add search terms for ${c.label||'the selected concept'}, or remove the element.`);for(const t of [...lines(c.terms),...lines(c.mesh||'')]){if(/[\[\]():]/.test(t))throw new Error(`Use plain terms in ${c.label}; enter field tags and complete Boolean expressions in the query editor.`)}}return selected}
+function validateConcepts(concepts=state.concepts){const selected=concepts;if(!selected.length)throw new Error('Select at least one element.');for(const c of selected){if(c.expansionStale)throw new Error('The search words for '+c.label+' are out of date. Click Generate again.');if(c.terms.length>100000||lines(c.terms).length>1000)throw new Error('Use no more than 1,000 words or phrases per element.');if(!lines(c.terms).length&&!lines(c.mesh||'').length)throw new Error(`Add search terms for ${c.label||'the selected concept'}, or remove the element.`);for(const t of lines(c.terms)){if(/[\[\]():]/.test(t))throw new Error(`${c.label}: the search word "${t}" contains database syntax. Click Generate again to rebuild the words.`)}}return selected}
 function validateLimits(){const l=state.limits;if(l.start&&!validDate(l.start)||l.end&&!validDate(l.end))throw new Error('Enter valid start and end dates.');if(l.start&&l.end&&l.start>l.end)throw new Error('Start date must be before or equal to end date.');}
 const dq=t=>'"'+t.replace(/"/g,' ').trim()+'"',sq=t=>"'"+t.replace(/'/g,"''").trim()+"'";
 /* ---------------- Translating word lists into each database ----------------
@@ -838,7 +838,7 @@ async function generate(){
     notice('generation-message','');
     // Search words are generated here for the selected elements; words already generated for an unchanged
     // element are reused.
-    if(state.concepts.some(c=>c.expansionStale||c.wordAudit?.ruleKey!==wordRuleKey(c)||!lines(c.terms||'').length&&!lines(c.mesh||'').length)){
+    if(state.concepts.some(c=>c.expansionStale||c.wordAudit?.ruleKey!==wordRuleKey(c)||lines(c.terms||'').some(t=>/[\[\]():]/.test(t))||!lines(c.terms||'').length&&!lines(c.mesh||'').length)){
       strategyProgress(2,'Generating search words');
       const words=await fillConceptWords(modelController.signal);
       state.wordElapsedMs=Math.max(0,Date.now()-strategyStartedAt);saveDraft();showConceptNotes(words.notes,words.cochrane);
@@ -1188,7 +1188,11 @@ async function fillConceptWords(signal){
     if(!state.concepts.includes(c)||before.get(c.id)!==JSON.stringify([c.terms,c.mesh]))continue;
     const own=work.terms.filter(x=>x.concept===c.id),usable=own.filter(x=>x.status==='usable');
     const headings=[...new Set(usable.filter(x=>x.vocabulary?.status==='verified'&&x.vocabulary.type==='mesh_descriptor').map(x=>x.vocabulary.label))];
-    const words=[...new Map(usable.filter(x=>!(x.vocabulary?.status==='verified'&&x.vocabulary.type==='mesh_descriptor')).map(x=>[SP.fold(x.term).text,x.term])).values()];
+    // A free-text word carrying database syntax (field tags, brackets, a colon) is left out and named; it would
+    // break the database query. Verified headings keep their own punctuation.
+    const syntax=usable.filter(x=>!(x.vocabulary?.status==='verified'&&x.vocabulary.type==='mesh_descriptor')&&/[\[\]():]/.test(x.term));
+    if(syntax.length)notes.set(c.id,[notes.get(c.id),'Not added (database syntax in the word): '+syntax.map(x=>x.term).join('; ')+'.'].filter(Boolean).join(' '));
+    const words=[...new Map(usable.filter(x=>!(x.vocabulary?.status==='verified'&&x.vocabulary.type==='mesh_descriptor')&&!syntax.includes(x)).map(x=>[SP.fold(x.term).text,x.term])).values()];
     const held=own.filter(x=>['needs_author','pending_source','unassessed'].includes(x.status));
     if(held.length)notes.set(c.id,[notes.get(c.id),'Not added; check them and add any you want: '+held.map(x=>x.term+' ('+(x.route_reasons||[]).map(r=>REASON_TEXT[r]||r).join(', ')+')').join('; ')+'.'].filter(Boolean).join(' '));
     if(!words.length&&!headings.length)continue;
@@ -1198,7 +1202,7 @@ async function fillConceptWords(signal){
     words.splice(0,words.length,...trunc.words);
     if(trunc.held.length)notes.set(c.id,[notes.get(c.id),'Truncation not used: '+trunc.held.map(h=>h.term+(h.error?' ('+h.error+')':' (PubMed '+h.after.toLocaleString()+' records vs '+h.before.toLocaleString()+' for '+h.covers.join(', ')+')')).join('; ')+'.'].filter(Boolean).join(' '));
     c.terms=words.join('\n');c.mesh=headings.join('\n');c.expansionStale=false;c.searchWordsEdited=false;c.verified=true;
-    c.wordAudit={version:SP.VERSION,ruleKey:wordRuleKey(c),cochrane:{query:cochrane.query,reviews:cochrane.reviews,error:cochrane.error||null,terms:usable.filter(x=>x.source?.kind==='reference').map(x=>({term:x.term,review:x.source.id,line:x.source.quote}))},generatedAt:now(),finalHeadings:headings,truncation:{rule:'last word, stem of 5 or more letters, at most 3x the PubMed records',applied:trunc.applied,held:trunc.held},model:reply.model,provider:reply.provider,fallback:reply.fallback_reason||null,framework:currentFramework(),inputKeywords:lines(c.keywords||''),
+    c.wordAudit={version:SP.VERSION,ruleKey:wordRuleKey(c),cochrane:{query:cochrane.query,reviews:cochrane.reviews,error:cochrane.error||null,terms:usable.filter(x=>x.source?.kind==='reference'&&!syntax.includes(x)).map(x=>({term:x.term,review:x.source.id,line:x.source.quote}))},generatedAt:now(),finalHeadings:headings,truncation:{rule:'last word, stem of 5 or more letters, at most 3x the PubMed records',applied:trunc.applied,held:trunc.held},model:reply.model,provider:reply.provider,fallback:reply.fallback_reason||null,framework:currentFramework(),inputKeywords:lines(c.keywords||''),
       terms:own.map(x=>({term:x.term,relation:x.relation,status:x.status,reasons:x.route_reasons||[],source:x.source,vocabulary:x.vocabulary?{status:x.vocabulary.status,type:x.vocabulary.type||x.vocabulary.claimed,id:x.vocabulary.id||'',label:x.vocabulary.label||''}:null})),status:'draft'};
     filled++;filledIds.add(c.id);
   }
