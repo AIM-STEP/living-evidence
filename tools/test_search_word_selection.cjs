@@ -9,7 +9,7 @@ const code=between('const frameworkElements={','function currentFramework(){')+b
 const el={};const $=id=>el[id]||={innerHTML:'',textContent:''};const notices=[];let fills=0;
 const ctx=vm.createContext({$,state:{concepts:[],dismissedCriteria:['INC-02'],queries:{pubmed:{text:'#1 old'}},databases:['pubmed'],
   criteriaSnapshot:{rows:[{id:'INC-01',title:'Population',condition:'Adults with psoriatic arthritis'},{id:'INC-02',title:'Intervention',condition:'Exercise therapy'},{id:'INC-05',title:'Study design',condition:'Randomised controlled trials'}]}},
- norm:v=>String(v||'').trim().toLowerCase(),esc:v=>String(v).replace(/</g,'&lt;'),uid:()=> 'c'+Math.random().toString(36).slice(2),roleFor:t=>/design/i.test(t)?'design':'other',
+ norm:v=>String(v||'').trim().toLowerCase(),esc:v=>String(v).replace(/</g,'&lt;'),uid:()=> 'c'+Math.random().toString(36).slice(2),roleFor:t=>/design/i.test(t)?'design':/outcome/i.test(t)?'outcomes':/population/i.test(t)?'population':/intervention/i.test(t)?'intervention':'other',
  currentFramework:()=> 'PICO',renderFrameworkOptions(){},renderStrategies(){},saveDraft(){},toast(){},fingerprint:v=>JSON.stringify(v),lines:v=>String(v||'').split('\n').filter(Boolean),
  globalThis:{},localStorage:{},scope:'synthetic',busy:false,generating:false,strategyStartedAt:null,modelController:null,AbortController,Date,
  notice:(id,text,kind)=>notices.push([id,text,kind]),checkUpstream(){},validateLimits(){},setGenerating(){},renderStrategyTiming(){},strategyProgress(){},checkRecall:async()=>{},
@@ -40,6 +40,16 @@ vm.runInContext(code.replace(/^const frameworkElements=/,'var frameworkElements=
  await ctx.generate();assert.equal(fills,1,'no new word generation for unchanged elements');
  ctx.state.concepts[0].terms='word\npsoriatic arthritis[tiab]';await ctx.generate();assert.equal(fills,2,'stored words with database syntax are generated again');
  ctx.state.concepts[0].sourceRule='Adults with active psoriatic arthritis';notices.length=0;await ctx.generate();assert.equal(fills,3,'a changed rule generates the words again');assert(notices.some(n=>n[0]==='notes'),'held-back notes are shown');
+ // A criterion whose ID is the framework's ID for another element (INC-04 is Outcomes in PICO) belongs to its own
+ // kind: ticking Study design does not tick Outcomes (reported 2026-12-15).
+ ctx.state.concepts=[];ctx.state.criteriaSnapshot={rows:[{id:'INC-01',title:'Population',condition:'Adults with psoriatic arthritis'},{id:'INC-02',title:'Intervention',condition:'Exercise therapy'},{id:'INC-04',title:'Study design',condition:'Randomised controlled trials'}]};
+ ctx.selectWordElement('Study design',true);ctx.renderConcepts();
+ const ticked=[...el['word-elements'].innerHTML.matchAll(/value="([^"]+)" (checked)?/g)].filter(m=>m[2]).map(m=>m[1]);
+ assert.deepEqual(ticked,['Study design'],el['word-elements'].innerHTML);
+ assert.equal(ctx.state.concepts[0].criterionId,'INC-04');
+ assert.match(el['word-elements'].innerHTML,/value="Outcomes"  disabled/,'Outcomes has no criterion of its own');
+ ctx.state.criteriaSnapshot.rows.push({id:'X9',title:'Primary outcome',condition:'ACR20 response'});ctx.renderConcepts();
+ assert.match(el['word-elements'].innerHTML,/<small>ACR20 response<\/small>[^]*?<\/label>/);assert(/value="Outcomes"  ><span>Outcomes<small>ACR20/.test(el['word-elements'].innerHTML),'a differently titled outcome criterion is matched by its kind');
  for(const id of ['add-concept','mw-start','mw-stop','word-element-picker','selected-words','expanded-words-panel'])assert(!html.includes('id="'+id+'"'),id+' is removed');
  for(const fn of ['extractElementKeywords','startMachineWords','renderWordTerms','uploadWords'])assert(!html.includes('function '+fn+'('),fn+' is removed');
  const renderer=html.slice(html.indexOf('function renderStrategies(){'),html.indexOf('function setBusy('));assert(renderer.includes("qn.textContent='';qn.hidden=true"));

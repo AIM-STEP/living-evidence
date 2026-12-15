@@ -315,11 +315,20 @@ function checkUpstream(){
   if(busy||generating||criteriaEditDirty)return;
   try{if(syncPreviousCriteria()){fillControls();renderCriteria();renderConcepts();renderStrategies()}$('upstream-notice').hidden=true}catch(e){notice('source-message',e.message,'error')}
 }
+// Each element is matched to one eligibility criterion: by title, then by the kind of criterion (Outcome for
+// Outcomes), then by the framework's criterion ID when that criterion is of no other kind. A criterion and a
+// selected element belong to one element only, so ticking one element never ticks another.
 function wordElementChoices(){
-  const choices=(frameworkElements[currentFramework()]||frameworkElements.Other).map(([id,name])=>({id,name,row:state.criteriaSnapshot?.rows.find(r=>norm(r.title)===norm(name))||state.criteriaSnapshot?.rows.find(r=>r.id===id)}));
-  const conceptFor=t=>state.concepts.find(c=>norm(c.label)===norm(t.name)||t.row&&c.criterionId===t.row.id);
-  for(const t of choices)t.concept=conceptFor(t);
-  for(const c of state.concepts)if(!choices.some(t=>t.concept===c))choices.push({id:c.displayId||'',name:c.label,row:null,concept:c});
+  const rows=state.criteriaSnapshot?.rows||[],used=new Set(),taken=new Set();
+  const choices=(frameworkElements[currentFramework()]||frameworkElements.Other).map(([id,name])=>({id,name,row:null,concept:null}));
+  const assign=(t,row)=>{if(row&&!used.has(row)){t.row=row;used.add(row)}};
+  for(const t of choices)assign(t,rows.find(r=>!used.has(r)&&norm(r.title)===norm(t.name)));
+  for(const t of choices)if(!t.row)assign(t,rows.find(r=>!used.has(r)&&roleFor(r.title)!=='other'&&roleFor(r.title)===roleFor(t.name)));
+  for(const t of choices)if(!t.row)assign(t,rows.find(r=>!used.has(r)&&r.id===t.id&&roleFor(r.title)==='other'));
+  const claim=c=>{if(c)taken.add(c);return c||null};
+  for(const t of choices)t.concept=claim(state.concepts.find(c=>!taken.has(c)&&t.row&&c.criterionId===t.row.id));
+  for(const t of choices)if(!t.concept)t.concept=claim(state.concepts.find(c=>!taken.has(c)&&norm(c.label)===norm(t.name)&&!(c.criterionId&&rows.some(r=>r.id===c.criterionId&&r!==t.row))));
+  for(const c of state.concepts)if(!taken.has(c))choices.push({id:c.displayId||'',name:c.label,row:null,concept:c});
   return choices;
 }
 function renderFrameworkOptions(){
