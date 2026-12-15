@@ -96,11 +96,36 @@
     picker.replaceChildren(group);
     picker.value = current[0];
   }
+  // The project this tool is working on, beside the tool picker (user request, 2026-12-15).
+  const projectName = document.createElement('span');
+  projectName.className = 'tool-flow-project';
+  projectName.hidden = true;
+  (nav.querySelector('.tool-flow-current') || picker.parentElement).appendChild(projectName);
+  if (!document.getElementById('tool-flow-project-style')) {
+    const style = document.createElement('style');
+    style.id = 'tool-flow-project-style';
+    style.textContent = '.tool-flow-project{min-width:0;max-width:56ch;margin-left:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:#686970}' +
+      '.tool-flow-project strong{font-weight:600;color:#171920}@media(max-width:760px){.tool-flow-project{max-width:22ch}}';
+    document.head.appendChild(style);
+  }
+  function renderProject() {
+    const name = projectId && projectReady ? window.AIMSTEPProjectAccess?.name?.() || '' : '';
+    projectName.hidden = !name;
+    if (!name) { projectName.replaceChildren(); projectName.removeAttribute('title'); return; }
+    const chinese = window.AIMSTEP?.lang() === 'zh' || document.documentElement.lang === 'zh-CN';
+    const value = document.createElement('strong');
+    value.textContent = name;
+    projectName.replaceChildren(chinese ? '项目：' : 'Project: ', value);
+    projectName.title = (chinese ? '当前项目：' : 'Current project: ') + name;
+  }
   document.addEventListener('aimstep:lang', renderLanguage);
+  document.addEventListener('aimstep:lang', renderProject);
   renderLanguage();
+  window.AIMSTEPProjectAccess?.onRegistry?.(renderProject);
   window.AIMSTEPProjectAccess?.ready().then(allowed => {
     projectReady = allowed;
     renderLanguage();
+    renderProject();
   });
 })();
 

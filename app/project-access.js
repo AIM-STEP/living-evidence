@@ -96,8 +96,26 @@
     });
     return promise;
   }
+  // The project's name from the registry, for display; '' until the registry has loaded.
+  function name() {
+    try {
+      const projects = host().AIMSTEP?.projectController?.state().projects;
+      const project = Array.isArray(projects) ? projects.find(item => item.id === projectId) : null;
+      return project && typeof project.name === 'string' ? project.name.trim() : '';
+    } catch (_) { return ''; }
+  }
+  // Calls back when the registry loads or changes, so a renamed project shows its new name.
+  function onRegistry(callback) {
+    try {
+      const owner = host().document;
+      owner.addEventListener('aimstep:project-registry', callback);
+      owner.addEventListener('aimstep:projects-ready', callback);
+    } catch (_) {}
+  }
   window.AIMSTEPProjectAccess = {
     projectId,
+    name,
+    onRegistry,
     ready,
     run(task) { return ready().then(allowed => allowed ? task() : undefined); }
   };
