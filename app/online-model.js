@@ -60,20 +60,23 @@
     if(!/^[A-Za-z0-9_-]{20,80}$/.test(job.jobId||''))throw failure('Invalid online AI response.');
     const jobURL=base+'/jobs/'+job.jobId;
     try {
-      let failures=0;
+      // Long polling: the gateway holds each poll until the result is ready (up to 25 s), so no timer runs
+      // between polls. Browsers slow timers in background tabs, which stalled runs while another page was
+      // open. A gateway that answers at once still gets a short pause between polls.
+      let failures=0,quick=false;
       while(true){
-        await delay(options.signal,failures?Math.min(10000,1200*2**failures):1200);
-        let poll,result;
+        if(failures||quick)await delay(options.signal,failures?Math.min(10000,1200*2**failures):1200);
+        let poll,result;const started=Date.now();
         try{
-          const signal=AbortSignal.any([options.signal,AbortSignal.timeout(15000)].filter(Boolean));
-          poll=await signedFetch(jobURL,{signal});
+          const signal=AbortSignal.any([options.signal,AbortSignal.timeout(45000)].filter(Boolean));
+          poll=await signedFetch(jobURL+'?wait=25',{signal});
           result=await poll.json();failures=0;
         }catch(error){
           if(options.signal?.aborted)throw error;
           if(!(error.retryable||['AbortError','TimeoutError','SyntaxError'].includes(error.name))||++failures>5)throw error;
           continue;
         }
-        if(poll.status===202)continue;
+        if(poll.status===202){quick=Date.now()-started<1000;continue;}
         return new Response(JSON.stringify(result.result),{status:result.httpStatus,headers:{'Content-Type':'application/json'}});
       }
     } finally {

@@ -15,6 +15,7 @@ function setup({signed=true,host='aimsetp.com',network}={}){
  const key='synthetic-job-1234567890';let deleted=false;
  t=setup({network:(u,o)=>{if(o.method==='DELETE'){deleted=true;return new Response('{}');}if(u.endsWith('/model'))return new Response(JSON.stringify({jobId:key}),{status:202});return new Response(JSON.stringify({status:'complete',httpStatus:200,result:{message:{content:'synthetic'}}}));}});
  const r=await t.api.request(t.api.base+'/model',{method:'POST',body:'{}'});assert.equal((await r.json()).message.content,'synthetic');await new Promise(r=>setTimeout(r,10));assert(deleted);
+ assert(t.calls.some(([u])=>/\/jobs\/[^?]+\?wait=25$/.test(u)),'polls wait at the gateway for the result (long polling)');
  let polls=0,posts=0;deleted=false;
  t=setup({network:(u,o)=>{if(o.method==='DELETE'){deleted=true;return new Response('{}');}if(u.endsWith('/model')){posts++;return new Response(JSON.stringify({jobId:key}),{status:202});}polls++;assert(!deleted,'A transient poll failure must not cancel the running inference');if(polls===1)throw TypeError('Temporary network loss');if(polls===2)return new Response('{}',{status:503});if(polls===3)return new Response(JSON.stringify({status:'running'}),{status:202});return new Response(JSON.stringify({status:'complete',httpStatus:200,result:{message:{content:'recovered'}}}));}});
  const recovered=await t.api.request(t.api.base+'/model',{method:'POST',body:'{}'});assert.equal((await recovered.json()).message.content,'recovered');assert.equal(posts,1,'Never duplicate inference when retrying a poll');assert.equal(polls,4);
@@ -24,7 +25,7 @@ function setup({signed=true,host='aimsetp.com',network}={}){
  t=setup({network:(u,o)=>{if(o.method==='DELETE'){deleted=true;return new Response('{}');}controller.abort();return new Response(JSON.stringify({jobId:key}),{status:202});}});
  await assert.rejects(t.api.request(t.api.base+'/model',{signal:controller.signal}),e=>e.name==='AbortError');await new Promise(r=>setTimeout(r,10));assert(deleted);
  for(const page of ['eligibility','search-strategy','title-abstract-screening','full-text-screening']){
-  const html=fs.readFileSync(page+'.html','utf8');assert(html.includes('app/online-model.js?v=online-auth-v3'));
+  const html=fs.readFileSync(page+'.html','utf8');assert(html.includes('app/online-model.js?v=20261215-long-poll'));
   if(page==='eligibility')assert.match(html,/const online=window\.AIMSTEPOnlineModel;[\s\S]{0,250}\bbase:online\.base/);
   else assert(html.includes('window.AIMSTEPOnlineModel.base'));
  }

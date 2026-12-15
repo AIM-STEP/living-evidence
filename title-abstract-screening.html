@@ -4,7 +4,7 @@
 <script src="app/project-access.js?v=20261215-project-name-1"></script>
 <script src="app/eligibility-release.js?v=20261215-criteria-release-60"></script>
 <script src="app/secure-origin.js?v=20261215-criteria-release-60"></script>
-<script src="app/online-model.js?v=online-auth-v3"></script>
+<script src="app/online-model.js?v=20261215-long-poll"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#ffffff">
@@ -3514,6 +3514,9 @@ async function ensembleRun(kind){
   // The stability check (repeat) is timed separately and not shown.
   const clock={kind:isRepeat?'repeat':status,started:Date.now(),target:()=>isMain?state.main:test};
   ensembleRunClock=clock;const ticker=setInterval(tickEnsembleRunClock,1000);
+  // A Web Lock while the models screen keeps the browser from freezing this tab in the background.
+  let releaseLock=null;
+  try{navigator.locks?.request('aimstep-screening-run:'+scope,()=>new Promise(resolve=>{releaseLock=resolve;}))?.catch(()=>{});}catch(_){}
   render();
   try{
     const base=await findTypesafeBackend(signal);
@@ -3584,7 +3587,7 @@ async function ensembleRun(kind){
   }catch(error){
     ensembleStatus[status]=signal.aborted?'Stopped. Saved assessments are ready to resume.':error.message;
   }finally{
-    clearInterval(ticker);
+    clearInterval(ticker);releaseLock?.();
     if(ensembleRunClock===clock)ensembleRunClock=null;
     const target=clock.target(),field=isRepeat?'repeatMs':'runMs';
     if(target)target[field]=(target[field]||0)+(Date.now()-clock.started);
@@ -4137,8 +4140,10 @@ function syncEnsembleSizeMode(){
 function bindEnsemble(){
   if(!ensembleMethod||!$('ensemble-run-pilot'))return;
   // While screening runs, nothing on the page responds except its Stop button. Scrolling and reading still work.
+  // The tool navigation (Projects, the tool picker, Previous and Next) stays usable: the project page keeps
+  // this document running in the background while another tool or project is open (user report, 2026-12-15).
   const runGuard=event=>{
-    if(!screeningRunLocked()||event.target.closest?.('[data-ensemble="stop"]'))return;
+    if(!screeningRunLocked()||event.target.closest?.('[data-ensemble="stop"],.tool-flow'))return;
     const field=event.target.closest?.('input,textarea,select,[contenteditable="true"]');
     if(event.type==='keydown'&&!field&&event.key!=='Enter'&&event.key!==' ')return;
     event.preventDefault();event.stopImmediatePropagation();

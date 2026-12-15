@@ -18,7 +18,8 @@ import time
 from types import SimpleNamespace
 import urllib.error
 import urllib.request
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
+from concurrent.futures import wait as futures_wait
 
 from google.auth.transport.requests import Request
 from google.oauth2.id_token import verify_firebase_token
@@ -119,6 +120,9 @@ def upstream(route, payload=None):
         except (ValueError, HTTPException):
             return public_error('MODEL_UPSTREAM_ERROR')
 
+MAX_POLL_WAIT = 25
+
+
 class Jobs:
     delivery_ttl = 1200
 
@@ -157,7 +161,15 @@ class Jobs:
     def expire(self, key):
         with self.lock:
             self.jobs.pop(key, None)
-    def get(self, uid, key, cancel=False):
+    def get(self, uid, key, cancel=False, wait=0):
+        # A poll may wait for the result (long polling), so a page in a background browser tab,
+        # whose timers the browser slows down, still receives each result as soon as it is ready.
+        if wait and not cancel:
+            with self.lock:
+                job = self.jobs.get(key)
+                future = job['future'] if job and job['uid'] == uid and not job['cancelled'] else None
+            if future is not None and not future.done():
+                futures_wait([future], timeout=min(wait, MAX_POLL_WAIT))
         with self.lock:
             job = self.jobs.get(key)
             if not job or job['uid'] != uid or job['cancelled']:
@@ -231,7 +243,12 @@ class Handler(BaseHTTPRequestHandler):
                 status, data = upstream(self.path)
                 return self.reply(status, {k: data[k] for k in ('service', 'model', 'status', 'embedModel', 'typesafe', 'error') if k in data})
             if self.path.startswith(PREFIX + '/jobs/') and self.command in {'GET', 'DELETE'}:
-                status, data = self.jobs.get(uid, self.path[len(PREFIX + '/jobs/'):], self.command == 'DELETE')
+                route = urlsplit(self.path)
+                try:
+                    wait = max(0, min(MAX_POLL_WAIT, int((parse_qs(route.query).get('wait') or ['0'])[0])))
+                except ValueError:
+                    wait = 0
+                status, data = self.jobs.get(uid, route.path[len(PREFIX + '/jobs/'):], self.command == 'DELETE', wait if self.command == 'GET' else 0)
                 return self.reply(status, data)
             if self.command != 'POST' or self.path not in {PREFIX + '/model', PREFIX + '/embed'}:
                 raise AccessError(405, 'Method not allowed.')

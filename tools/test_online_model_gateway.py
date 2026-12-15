@@ -106,6 +106,23 @@ class Tests(unittest.TestCase):
         self.assertEqual(self.request(path,token=self.token())[2]['result']['message']['content'],'synthetic')
         self.assertEqual(self.request(path,'DELETE',token=self.token())[0],200)
         self.assertEqual(self.request(path,token=self.token())[0],404)
+    def test_a_poll_can_wait_for_the_result(self):
+        # Long polling keeps background browser tabs from stalling on throttled timers.
+        import threading, time
+        release=threading.Event();jobs=g.Jobs(worker=lambda *_: (release.wait(5),(200,{'message':{'content':'late'}}))[1])
+        try:
+            key=jobs.submit('u','/model',{})
+            started=time.monotonic();self.assertEqual(jobs.get('u',key)[0],202,'without wait the poll answers at once')
+            self.assertLess(time.monotonic()-started,.5)
+            threading.Timer(.3,release.set).start()
+            started=time.monotonic();status,data=jobs.get('u',key,wait=5)
+            self.assertEqual((status,data['result']['message']['content']),(200,'late'))
+            self.assertLess(time.monotonic()-started,3,'the poll returns as soon as the result is ready')
+        finally:release.set();jobs.pool.shutdown()
+        with self.assertRaises(g.AccessError):self.jobs.get('u','missing',wait=1)
+        status,_,data=self.request(g.PREFIX+'/model','POST',b'{"messages":[]}',self.token())
+        self.assertEqual(self.request(g.PREFIX+'/jobs/'+data['jobId']+'?wait=2',token=self.token())[2]['result']['message']['content'],'synthetic')
+        self.assertEqual(self.request(g.PREFIX+'/jobs/'+data['jobId']+'?wait=nonsense',token=self.token())[0],200)
     def test_cleanup_permits_many_completed_requests(self):
         for i in range(100):
             key=self.jobs.submit('u','/model',{});self.jobs.jobs[key]['future'].result();self.jobs.get('u',key,True)
