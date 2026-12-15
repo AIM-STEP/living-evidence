@@ -19,11 +19,15 @@ async function request(url,{fetch=root.fetch.bind(root),signal,method='GET',body
   try{response=await fetch(url,{method,body,headers:body?{'Content-Type':'application/x-www-form-urlencoded'}:undefined,signal:controller.signal,credentials:'omit',cache:'no-store'});}
   catch(error){
    if(signal?.aborted)throw new DOMException('Stopped','AbortError');
-   if(attempt<3){await wait(retryDelay*(attempt+1),signal);continue;}
+   // A request that timed out is sent again without limit; a service that cannot be reached at all (lost network)
+   // is tried three more times. A running retrieval ends only on Stop, a lost network or an unavailable service
+   // (user rule, 2026-12-15).
+   if(controller.signal.aborted||attempt<3){await wait(Math.min(30000,retryDelay*(attempt+1)),signal);continue;}
    throw Object.assign(new Error('The database service could not be reached.'),{code:'SERVICE_UNAVAILABLE'});
   }finally{clearTimeout(timer);signal?.removeEventListener('abort',stop);}
   if(response.ok)return response;
-  if([429,500,502,503,504].includes(response.status)&&attempt<3){await wait(Math.max(retryDelay*(attempt+1),Number(response.headers?.get?.('Retry-After'))*1000||0),signal);continue;}
+  // A busy service (429, 5xx) is asked again until it answers.
+  if([429,500,502,503,504].includes(response.status)){await wait(Math.min(30000,Math.max(retryDelay*(attempt+1),Number(response.headers?.get?.('Retry-After'))*1000||0)),signal);continue;}
   throw Object.assign(new Error('The database service returned HTTP '+response.status+'.'),{code:response.status===429?'SERVICE_BUSY':'SERVICE_ERROR',status:response.status});
  }
 }

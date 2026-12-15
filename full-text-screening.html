@@ -2,9 +2,9 @@
 <html lang="en">
 <head>
 <script src="app/project-access.js?v=20261215-project-name-1"></script>
-<script src="app/eligibility-release.js?v=20261215-criteria-release-63"></script>
-<script src="app/secure-origin.js?v=20261215-criteria-release-63"></script>
-<script src="app/online-model.js?v=20261215-long-poll"></script>
+<script src="app/eligibility-release.js?v=20261215-criteria-release-64"></script>
+<script src="app/secure-origin.js?v=20261215-criteria-release-64"></script>
+<script src="app/online-model.js?v=20261215-keep-running"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#ffffff">
@@ -268,8 +268,8 @@ th{background:#f4f4f4}
 <script defer src="app/tool-i18n-catalog.js?v=20261117-report-label-1"></script>
 <script defer src="app/tool-i18n.js?v=20261020-2"></script>
 
-<link rel="stylesheet" href="app/tool-shell.css?v=20261215-update-1">
-<script defer src="app/tool-shell.js?v=20261215-update-1"></script>
+<link rel="stylesheet" href="app/tool-shell.css?v=20261215-keep-running">
+<script defer src="app/tool-shell.js?v=20261215-keep-running"></script>
 <link rel="stylesheet" href="app/progress-display.css?v=20261120-workflow-time-1">
 <script src="app/progress-display.js?v=20261120-workflow-time-1"></script>
   <link rel="icon" type="image/svg+xml" href="assets/achieve-pig-favicon.svg?v=20261022-11">
@@ -403,7 +403,7 @@ th{background:#f4f4f4}
 <script src="app/screening-calibration.js?v=ai-first-20261006"></script>
 <script src="app/fulltext-browser.js?v=20261006-queue1"></script>
 <script src="app/fulltext-assistant.js?v=20261006-queue1"></script>
-<script src="app/eligibility-reset.js?v=20261215-criteria-release-63"></script><script src="app/eligibility-library.js?v=20261215-criteria-release-63"></script><script src="app/search-criteria-editor.js?v=20261119-clear-criteria-1"></script><script src="app/screening-criteria-dialog.js?v=20261215-criteria-release-63"></script><script>
+<script src="app/eligibility-reset.js?v=20261215-criteria-release-64"></script><script src="app/eligibility-library.js?v=20261215-criteria-release-64"></script><script src="app/search-criteria-editor.js?v=20261119-clear-criteria-1"></script><script src="app/screening-criteria-dialog.js?v=20261215-criteria-release-64"></script><script>
 window.AIMSTEPProjectAccess?.run(function(){
 
 'use strict';
@@ -633,12 +633,17 @@ async function findTypesafeBackend(signal){
   throw new Error('Cannot reach the TypeSafe-enabled AIM-STEP backend. Keep the Mac Studio service and SSH connection running.');
 }
 async function typesafeRequest(base,body,signal){
+  // A request without an answer after 10 minutes is sent again: a running task ends only on Stop, a lost network
+  // or an unavailable API (user rule, 2026-12-15).
+  for(;;){
   const timeout=new AbortController(),stop=()=>timeout.abort(),timer=setTimeout(stop,600000);signal?.addEventListener('abort',stop,{once:true});
   try{
     if(signal?.aborted)throw new DOMException('Stopped','AbortError');
     const r=await localFetch(base+'/model',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:'typesafe',...body}),signal:timeout.signal});
     const data=await r.json();if(!r.ok){const error=new Error(data.error||'TypeSafe request failed.');error.fatal=!!data.fatal;throw error;}return data;
-  }finally{clearTimeout(timer);signal?.removeEventListener('abort',stop);}
+  }catch(e){if(timeout.signal.aborted&&!signal?.aborted)continue;throw e;}
+  finally{clearTimeout(timer);signal?.removeEventListener('abort',stop);}
+  }
 }
 $('screen-model-source').addEventListener('change',async()=>{
   try{if(await setScreeningModel($('screen-model-source').value,'')){clearTypesafeKey();$('screen-api-key').value='';$('screen-api-status').textContent='';$('screen-api-model').replaceChildren(new Option('Confirm your key to load models',''));}}
@@ -693,11 +698,15 @@ async function explainUnreachable(){
 async function pilotModelJSON(messages,schema,signal){
   const model=await resolvePilotModel(signal);
   const body=model.provider==='backend'?{messages,format:schema}:{model:model.name,messages,stream:false,format:schema,options:{temperature:0}};
-  const timer=new AbortController(),stop=()=>timer.abort(),t=setTimeout(stop,600000);signal?.addEventListener('abort',stop,{once:true});
+  // A model that has not answered after 10 minutes is asked again; only Stop, a lost network or an unavailable model
+  // ends the task (user rule, 2026-12-15).
   let res;
-  try{res=await localFetch(model.base+(model.provider==='backend'?'/model':'/api/chat'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:timer.signal})}
-  catch(e){if(signal?.aborted)throw new DOMException('Stopped','AbortError');if(isUnreachable(e)){pilotModel=null;throw new Error(await explainUnreachable())}if(timer.signal.aborted)throw new Error('The local model did not answer within 10 minutes.');throw e}
+  for(;;){
+  const timer=new AbortController(),stop=()=>timer.abort(),t=setTimeout(stop,600000);signal?.addEventListener('abort',stop,{once:true});
+  try{res=await localFetch(model.base+(model.provider==='backend'?'/model':'/api/chat'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:timer.signal});break}
+  catch(e){if(signal?.aborted)throw new DOMException('Stopped','AbortError');if(isUnreachable(e)){pilotModel=null;throw new Error(await explainUnreachable())}if(timer.signal.aborted)continue;throw e}
   finally{clearTimeout(t);signal?.removeEventListener('abort',stop)}
+  }
   if(!res.ok)throw new Error('Local model HTTP '+res.status+': '+(await res.text()).slice(0,300));
   const data=await res.json(),content=data.message?.content;
   if(typeof content!=='string')throw new Error('The model response did not contain text.');
@@ -1340,12 +1349,16 @@ async function embedTexts(texts,signal){
   const info=await resolveEmbed(signal);if(info.none)throw new Error('no embedding model on the local server');
   const out=[];
   for(let i=0;i<texts.length;i+=64){
+    // A batch that times out is sent again (user rule, 2026-12-15).
+    for(;;){
     const t=new AbortController(),stop=()=>t.abort(),timer=setTimeout(stop,120000);signal?.addEventListener('abort',stop,{once:true});
     try{
       const r=await localFetch(info.url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(info.direct?{model:info.model,input:texts.slice(i,i+64)}:{input:texts.slice(i,i+64)}),signal:t.signal});
       if(!r.ok)throw new Error('embedding HTTP '+r.status);
-      out.push(...((await r.json()).embeddings||[]));
-    }finally{clearTimeout(timer);signal?.removeEventListener('abort',stop)}
+      out.push(...((await r.json()).embeddings||[]));break;
+    }catch(e){if(t.signal.aborted&&!signal?.aborted)continue;throw e}
+    finally{clearTimeout(timer);signal?.removeEventListener('abort',stop)}
+    }
   }
   if(out.length!==texts.length)throw new Error('embedding count mismatch');
   return out;

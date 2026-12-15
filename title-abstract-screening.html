@@ -2,9 +2,9 @@
 <html lang="en">
 <head>
 <script src="app/project-access.js?v=20261215-project-name-1"></script>
-<script src="app/eligibility-release.js?v=20261215-criteria-release-63"></script>
-<script src="app/secure-origin.js?v=20261215-criteria-release-63"></script>
-<script src="app/online-model.js?v=20261215-long-poll"></script>
+<script src="app/eligibility-release.js?v=20261215-criteria-release-64"></script>
+<script src="app/secure-origin.js?v=20261215-criteria-release-64"></script>
+<script src="app/online-model.js?v=20261215-keep-running"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#ffffff">
@@ -204,8 +204,8 @@ body.tool-page:not([data-ready]) main.wrap>:not(.tool-flow){visibility:hidden}
 <script defer src="app/tool-i18n-catalog.js?v=20261117-report-label-1"></script>
 <script defer src="app/tool-i18n.js?v=20261020-2"></script>
 
-<link rel="stylesheet" href="app/tool-shell.css?v=20261215-update-1">
-<script defer src="app/tool-shell.js?v=20261215-update-1"></script>
+<link rel="stylesheet" href="app/tool-shell.css?v=20261215-keep-running">
+<script defer src="app/tool-shell.js?v=20261215-keep-running"></script>
 <link rel="stylesheet" href="app/progress-display.css?v=20261120-workflow-time-1">
 <script src="app/progress-display.js?v=20261120-workflow-time-1"></script>
   <link rel="icon" type="image/svg+xml" href="assets/achieve-pig-favicon.svg?v=20261022-11">
@@ -350,7 +350,7 @@ body.tool-page:not([data-ready]) main.wrap>:not(.tool-flow){visibility:hidden}
 
 <script src="app/screening-prompt.js?v=20261211-word-import-1"></script>
 <script src="app/screening-prompt-editor.js?v=20261214-apply-notes-1"></script>
-<script src="app/eligibility-reset.js?v=20261215-criteria-release-63"></script><script src="app/eligibility-library.js?v=20261213-not-generated-1"></script><script src="app/search-criteria-editor.js?v=20261119-clear-criteria-1"></script><script src="app/screening-criteria-dialog.js?v=20261215-criteria-release-63"></script><script>
+<script src="app/eligibility-reset.js?v=20261215-criteria-release-64"></script><script src="app/eligibility-library.js?v=20261213-not-generated-1"></script><script src="app/search-criteria-editor.js?v=20261119-clear-criteria-1"></script><script src="app/screening-criteria-dialog.js?v=20261215-criteria-release-64"></script><script>
 window.AIMSTEPProjectAccess?.run(function(){
 
 'use strict';
@@ -855,12 +855,17 @@ async function findTypesafeBackend(signal){
   throw new Error('Cannot reach the TypeSafe-enabled AIM-STEP backend. Keep the Mac Studio service and SSH connection running.');
 }
 async function typesafeRequest(base,body,signal){
+  // A request without an answer after 10 minutes is sent again: a running task ends only on Stop, a lost network
+  // or an unavailable API (user rule, 2026-12-15).
+  for(;;){
   const timeout=new AbortController(),stop=()=>timeout.abort(),timer=setTimeout(stop,600000);signal?.addEventListener('abort',stop,{once:true});
   try{
     if(signal?.aborted)throw new DOMException('Stopped','AbortError');
     const r=await localFetch(base+'/model',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:'typesafe',...body}),signal:timeout.signal});
     const data=await r.json();if(!r.ok){const error=new Error(data.error||'TypeSafe request failed.');error.fatal=!!data.fatal;throw error;}return data;
-  }finally{clearTimeout(timer);signal?.removeEventListener('abort',stop);}
+  }catch(e){if(timeout.signal.aborted&&!signal?.aborted)continue;throw e;}
+  finally{clearTimeout(timer);signal?.removeEventListener('abort',stop);}
+  }
 }
 /* Screening uses TypeSafe; no local-model fallback. */
 
@@ -1850,7 +1855,7 @@ async function generateStageSuggestions(){
   const snapshot=structuredClone(source.criteria),sig=source.criteriaSig,seeds=AimstepScreeningStages.seed(snapshot);
   if(!seeds.length||seeds.length>100){$('stages-error').textContent='Supply 1 to 100 eligibility elements first.';$('stages-error').hidden=false;return;}
   const ctl=new AbortController();stagesController=ctl;stagesSaving=true;busy='stage-generation';
-  const timer=setTimeout(()=>ctl.abort(new DOMException('Generation timed out. Try again.','TimeoutError')),600000);
+  const timer=0; // no time limit: generation runs until it finishes or Stop is clicked (user rule, 2026-12-15)
   $('stages-error').hidden=true;$('stages-items').inert=true;
   $('generate-stages').disabled=true;$('save-stages').disabled=true;$('stop-stages').hidden=false;$('stages-generating').hidden=false;
   renderClearActions();renderStageButton();
@@ -2061,7 +2066,7 @@ async function generateScreeningPromptDraft(context,{signal}={}){
   if(clearActionsBlocked())throw Error('Wait for the current operation to finish.');
   const same=()=>screeningStagesReady()&&context.signatures.criteriaSig===source.criteriaSig&&context.signatures.stageSig===screeningStageSig();
   if(!same())throw Error('Screening criteria changed. Generate again using the current saved criteria.');
-  const controller=new AbortController(),stop=()=>controller.abort(),timer=setTimeout(stop,600000);signal?.addEventListener('abort',stop,{once:true});busy='prompt-generation';
+  const controller=new AbortController(),stop=()=>controller.abort(),timer=0;signal?.addEventListener('abort',stop,{once:true});busy='prompt-generation'; // no time limit (user rule, 2026-12-15)
   try{
     if(signal?.aborted)throw new DOMException('Stopped','AbortError');
     const result=await AimstepScreeningPrompt.generate(context.criteria,payload=>gptPromptRequest(payload,controller.signal));

@@ -25,7 +25,7 @@ function setup({signed=true,host='aimsetp.com',network}={}){
  t=setup({network:(u,o)=>{if(o.method==='DELETE'){deleted=true;return new Response('{}');}controller.abort();return new Response(JSON.stringify({jobId:key}),{status:202});}});
  await assert.rejects(t.api.request(t.api.base+'/model',{signal:controller.signal}),e=>e.name==='AbortError');await new Promise(r=>setTimeout(r,10));assert(deleted);
  for(const page of ['eligibility','search-strategy','title-abstract-screening','full-text-screening']){
-  const html=fs.readFileSync(page+'.html','utf8');assert(html.includes('app/online-model.js?v=20261215-long-poll'));
+  const html=fs.readFileSync(page+'.html','utf8');assert(html.includes('app/online-model.js?v=20261215-keep-running'));
   if(page==='eligibility')assert.match(html,/const online=window\.AIMSTEPOnlineModel;[\s\S]{0,250}\bbase:online\.base/);
   else assert(html.includes('window.AIMSTEPOnlineModel.base'));
  }

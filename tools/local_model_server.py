@@ -294,6 +294,10 @@ def write_log(log_dir, record):
         fh.write(json.dumps(record, ensure_ascii=False) + "\n")
 
 
+ACTIVE_REQUESTS = 0
+ACTIVE_LOCK = threading.Lock()
+
+
 class Handler(SimpleHTTPRequestHandler):
     server_version = "AIMSTEP-local/1"
 
@@ -379,7 +383,7 @@ class Handler(SimpleHTTPRequestHandler):
             return self._send_json(200 if ok else 503, {
                 "service": SERVICE if ok else SERVICE + "-unavailable",
                 "model": self.model, "ollama": self.ollama, "status": msg,
-                "eligibilityNotebook": self.notebook_dir is not None,
+                "eligibilityNotebook": self.notebook_dir is not None, "activeRequests": ACTIVE_REQUESTS,
                 "eligibilityStepTimeoutSeconds": CRITERIA_STEP_TIMEOUT,
                 "embedModel": self.embed_model if embed_ok else "",
                 "typesafe": {"available": True, "configured": typesafe_model.configured(), "version": typesafe_model.VERSION,
@@ -396,6 +400,18 @@ class Handler(SimpleHTTPRequestHandler):
         return super().do_HEAD()
 
     def do_POST(self):
+        # Requests in progress, reported by /health so a restart can wait for them (tools/safe_restart.sh): a
+        # running task is never cut off by a deploy (user rule, 2026-12-15).
+        global ACTIVE_REQUESTS
+        with ACTIVE_LOCK:
+            ACTIVE_REQUESTS += 1
+        try:
+            return self._do_post()
+        finally:
+            with ACTIVE_LOCK:
+                ACTIVE_REQUESTS -= 1
+
+    def _do_post(self):
         if not self._host_ok() or not self._origin_ok():
             return self._send_json(403, {"error": "local requests only"})
         route = urlsplit(self.path).path

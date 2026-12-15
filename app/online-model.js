@@ -73,7 +73,10 @@
           result=await poll.json();failures=0;
         }catch(error){
           if(options.signal?.aborted)throw error;
-          if(!(error.retryable||['AbortError','TimeoutError','SyntaxError'].includes(error.name))||++failures>5)throw error;
+          // A poll that times out or meets a busy gateway is repeated for as long as the job runs; only Stop, a lost
+          // network (TypeError) or another error ends it (user rule, 2026-12-15).
+          if(!(error.retryable||['AbortError','TimeoutError','SyntaxError'].includes(error.name)))throw error;
+          failures=Math.min(failures+1,4);
           continue;
         }
         if(poll.status===202){quick=Date.now()-started<1000;continue;}

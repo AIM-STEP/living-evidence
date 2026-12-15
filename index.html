@@ -2,8 +2,8 @@
 <html lang="en">
   <head>
     <base href="/">
-<script src="app/eligibility-release.js?v=20261215-criteria-release-63"></script>
-<script src="app/secure-origin.js?v=20261215-criteria-release-63"></script>
+<script src="app/eligibility-release.js?v=20261215-criteria-release-64"></script>
+<script src="app/secure-origin.js?v=20261215-criteria-release-64"></script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="AIM-STEP workflow: start a project and work through the evidence-based research toolkit." />
@@ -1696,8 +1696,8 @@ body.project-page-mode .toolset-layout { display: none; }
 </style>
   <link rel="stylesheet" href="app/theme.css?v=20261022-3">
   <link rel="stylesheet" href="app/dashboard.css?v=20261117-header-unified-1">
-<script src="app/eligibility-library.js?v=20261215-criteria-release-63"></script>
-<script src="app/criteria-grounding.js?v=20261215-criteria-release-63"></script>
+<script src="app/eligibility-library.js?v=20261215-criteria-release-64"></script>
+<script src="app/criteria-grounding.js?v=20261215-criteria-release-64"></script>
 <script src="app/project-task-status.js?v=20261215-search-v2"></script>
 <script defer src="app/header-navigation.js?v=20261021-47"></script>
   <style>.project-task-status{font-size:12px;font-weight:400;color:#686970;margin-left:auto;text-align:right;overflow-wrap:anywhere;max-width:55%}</style>
@@ -3286,7 +3286,7 @@ body.project-page-mode .toolset-layout { display: none; }
         var steps = document.getElementById("workspace-steps");
         var otherPage = document.getElementById("project-page");
         var frame = document.getElementById("project-page-frame");
-        var defaultFrame = frame, proposalFrames = new Map();
+        var defaultFrame = frame, proposalFrames = new Map(), runningFrames = new Map();
         var home = new URL("index.html", document.baseURI);
         if (/\/workflow\/project\/?$/.test(window.location.pathname)) home = new URL(window.location.pathname.replace(/workflow\/project\/?$/, "") + "index.html", window.location.origin);
         var projectRoute = "/workflow/project"; // accepted only for older links
@@ -3321,7 +3321,7 @@ body.project-page-mode .toolset-layout { display: none; }
         }
         function rememberProject(id, name) {
           if (!id) return;
-          if (activeProject && activeProject.id !== id) defaultFrame.removeAttribute("src");
+          if (activeProject && activeProject.id !== id && !detachBusyDefault()) defaultFrame.removeAttribute("src");
           activeProject = { id: id, name: name || "" };
           try { sessionStorage.setItem(contextKey, JSON.stringify(activeProject)); } catch (e) {}
           renderProjectLink();
@@ -3549,6 +3549,21 @@ body.project-page-mode .toolset-layout { display: none; }
             // Keep proposal documents mounted so in-flight generation survives tool navigation.
             // Title/abstract screening keeps one document per project, so a running pilot or Main
             // screening continues while another project or tool is open (user request, 2026-12-14).
+            // Any other tool document with a task running (its Stop button showing) stays mounted when another
+            // tool or project opens, and is shown again as it is; a running task stops only when its user
+            // clicks Stop, the network is lost or the API is unavailable (user rule, 2026-12-15).
+            var targetKey = frameKey(frameTarget.href), resumed = runningFrames.get(targetKey);
+            var currentKey = defaultFrame.getAttribute("src") ? frameKey(defaultFrame.getAttribute("src")) : "";
+            if (resumed) {
+              runningFrames.delete(targetKey);
+              if (!detachBusyDefault()) defaultFrame.remove();
+              defaultFrame = resumed;
+            } else if (currentKey && currentKey !== targetKey) detachBusyDefault();
+            runningFrames.forEach(function (runningFrame, key) {
+              runningFrame.hidden = true;
+              // A kept document whose task has finished is released; its results are already saved.
+              if (!frameBusy(runningFrame)) { runningFrame.remove(); runningFrames.delete(key); }
+            });
             var selectedFrame = defaultFrame;
             var screeningProject = /\/title-abstract-screening\.html$/i.test(frameTarget.pathname) && targetProject;
             var keptFrame = screeningProject && proposalFrames.get("screening:" + screeningProject);
@@ -3559,8 +3574,11 @@ body.project-page-mode .toolset-layout { display: none; }
             frame = selectedFrame;
             // A kept screening document is shown again as it is (reloading would stop its run); it re-reads
             // its screening source when shown.
-            if (keptFrame && keptFrame.getAttribute("src")) {
-              try { keptFrame.contentWindow.dispatchEvent(new Event("aimstep:frame-shown")); } catch (e) {}
+            var shownAgain = keptFrame && keptFrame.getAttribute("src") ? keptFrame : resumed && frame === resumed ? resumed : null;
+            // The same tool with a task running is never reloaded, not even for a newer release.
+            if (!shownAgain && frame === defaultFrame && currentKey === targetKey && frameBusy(frame)) shownAgain = frame;
+            if (shownAgain) {
+              try { shownAgain.contentWindow.dispatchEvent(new Event("aimstep:frame-shown")); } catch (e) {}
             } else if (frame.getAttribute("src") !== frameTarget.href) frame.src = frameTarget.href;
             syncFrameLanguage();
           }
@@ -3584,11 +3602,34 @@ body.project-page-mode .toolset-layout { display: none; }
           renderTaskStatuses();
           window.scrollTo({ top: 0, behavior: "instant" });
         }
+        // Whether a tool document has a task running: the shared tool bar reports it (AIMSTEPTasks).
+        function frameBusy(toolFrame) {
+          try { return !!(toolFrame && toolFrame.contentWindow && toolFrame.contentWindow.AIMSTEPTasks && toolFrame.contentWindow.AIMSTEPTasks.running()); }
+          catch (e) { return false; }
+        }
+        // One kept document per tool and project; the release number does not make another one.
+        function frameKey(href) {
+          try {
+            var u = new URL(href, home);
+            return u.pathname + "|" + (u.searchParams.get("projectId") || u.searchParams.get("project") || u.searchParams.get("id") || "");
+          } catch (e) { return String(href); }
+        }
+        // Moves the shown tool document aside when its task is running and gives the workspace a fresh one.
+        function detachBusyDefault() {
+          var src = defaultFrame.getAttribute("src");
+          if (!src || !frameBusy(defaultFrame)) return false;
+          runningFrames.set(frameKey(src), defaultFrame);
+          defaultFrame.hidden = true;
+          defaultFrame = keepFrame("default:" + Date.now(), "Project page");
+          proposalFrames.delete(defaultFrame.dataset.keepKey);
+          return true;
+        }
         // A tool document kept mounted under a key, so its in-flight work survives navigation.
         function keepFrame(key, title) {
           var kept = proposalFrames.get(key);
           if (!kept) {
             kept = document.createElement("iframe");
+            kept.dataset.keepKey = key;
             kept.title = title;
             kept.setAttribute("allow", defaultFrame.getAttribute("allow"));
             kept.hidden = true;
@@ -3753,6 +3794,9 @@ body.project-page-mode .toolset-layout { display: none; }
           activeProject = null;
           try { sessionStorage.removeItem(contextKey); } catch (e) {}
           defaultFrame.removeAttribute("src");
+          runningFrames.forEach(function (runningFrame, key) {
+            if (key.split("|")[1] === event.detail.projectId) { runningFrame.remove(); runningFrames.delete(key); }
+          });
           proposalFrames.forEach(function (savedFrame, url) {
             var savedProject = url.indexOf("screening:") === 0 ? url.slice(10) : new URL(url).searchParams.get("projectId") || new URL(url).searchParams.get("project");
             if (savedProject === event.detail.projectId) { savedFrame.remove(); proposalFrames.delete(url); }

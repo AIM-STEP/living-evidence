@@ -131,6 +131,26 @@
     renderLanguage();
     renderProject();
   });
+  // Whether a task is running in this tool: a Stop control is showing (every tool shows one while it works), or a
+  // page registered a task with begin/end. The workspace keeps such a document mounted, and leaving or reloading
+  // the page asks first: a running task stops only when its user clicks Stop, the network is lost or the API is
+  // unavailable (user rule, 2026-12-15).
+  const stopControls = '[id^="stop-"],[id$="-stop"],#cancel-generation,[data-ensemble="stop"]';
+  const held = new Set();
+  window.AIMSTEPTasks = {
+    begin(name) { held.add(name); },
+    end(name) { held.delete(name); },
+    running() {
+      if (held.size) return true;
+      return [...document.querySelectorAll(stopControls)].some(el => !el.hidden && !el.closest('[hidden]') &&
+        el.style.display !== 'none' && !el.closest('dialog:not([open])') && !el.disabled);
+    }
+  };
+  window.addEventListener('beforeunload', event => {
+    if (!window.AIMSTEPTasks.running()) return;
+    event.preventDefault();
+    event.returnValue = '';
+  });
   // A newer release while this tool is open (user report, 2026-12-15: a deployed change did not show). The tool
   // offers to reload instead of reloading itself, so a running search or screening is never cut off.
   const loaded = url.searchParams.get('appVersion') || '';
@@ -162,7 +182,13 @@
       reload.type = 'button';
       reload.className = 'btn small';
       reload.textContent = chinese ? '重新加载' : 'Reload';
-      reload.addEventListener('click', () => location.replace(target.href));
+      reload.addEventListener('click', () => {
+        if (window.AIMSTEPTasks.running()) {
+          text.textContent = chinese ? '任务运行中：完成或停止后再重新加载。' : 'A task is running: reload after it finishes or is stopped.';
+          return;
+        }
+        location.replace(target.href);
+      });
       update.append(text, reload);
       update.hidden = false;
     } catch (_) {}
