@@ -231,6 +231,45 @@ function groundOnVariants(terms){
  }
  return terms;
 }
+// Truncation (author decision, 2026-12-15): only the last word of a free-text term, with a stem of at least
+// five letters; never abbreviations, codes, words with digits, drug names (international nonproprietary name
+// stems) or headings. Terms that differ only in the end of their last word share one truncated term
+// (randomised, randomized, randomisation -> randomi*); a term with no such partner is truncated at its own end
+// (trial -> trial*). The page checks each proposal against PubMed counts before using it.
+const TRUNC_MIN=5;
+const INN_STEM=/(mab|nib|tinib|ciclib|parib|zomib|pril|sartan|olol|statin|cillin|mycin|floxacin|azole|vir|dipine|gliptin|gliflozin|parin|tide|lukast|prazole|setron|tidine|oxacin|cycline|semide|thiazide|dronate)$/i;
+function truncatable(term){
+ const t=String(term||'').trim();
+ if(!t||/[*$?#"\d]/.test(t)||/[A-Z]{2,}/.test(t))return false;
+ const last=t.split(/\s+/).pop();
+ return /^[A-Za-z][A-Za-z'-]*$/.test(last)&&last.length>=TRUNC_MIN&&!INN_STEM.test(last);
+}
+function commonPrefix(a,b){let i=0;while(i<a.length&&i<b.length&&a[i]===b[i])i++;return a.slice(0,i);}
+// words: [{term, relation}] of one element. Returns [{truncated, covers:[terms]}], longest groups first.
+function truncationGroups(words){
+ const usable=words.filter(w=>truncatable(w.term)&&!['brand_name','code_name','abbreviation'].includes(w.relation));
+ const byLead=new Map();
+ for(const w of usable){
+  const parts=w.term.trim().split(/\s+/),last=parts.pop().toLowerCase(),lead=parts.join(' ').toLowerCase();
+  if(!byLead.has(lead))byLead.set(lead,[]);byLead.get(lead).push({term:w.term,last});
+ }
+ const out=[];
+ for(const [lead,list] of byLead){
+  const left=[...list];
+  while(left.length){
+   const first=left.shift();
+   // The shortest shared stem of five or more letters with the other variants of this word.
+   let stem=first.last,covers=[first];
+   for(const other of [...left]){
+    const p=commonPrefix(stem,other.last);
+    if(p.length>=TRUNC_MIN){stem=p;covers.push(other);left.splice(left.indexOf(other),1);}
+   }
+   if(stem.length<TRUNC_MIN)continue;
+   out.push({truncated:(lead?lead+' ':'')+stem+'*',stem,covers:covers.map(c=>c.term)});
+  }
+ }
+ return out.sort((a,b)=>b.covers.length-a.covers.length);
+}
 // Route a term. Returns {status, reasons}. Statuses: usable, needs_author, pending_source, unassessed, discarded.
 function route(term){
  const reasons=[...(term.reasons||[])],v=term.vocabulary||{};
@@ -524,6 +563,6 @@ function prismaS(project,runs=[],{dedup=null,now=new Date().toISOString()}={}){
  return lines.join('\n');
 }
 return {VERSION,CORE_FIELDS,FIELD_LABEL,USES,PLATFORMS,RCT_FILTER,RUN_STATES,hash,fold,locate,inputFromEligibility,inputFromAuthor,normalField,
- checkAnswer,uncovered,missingCore,defaultUse,applyVocabulary,groundOnEntryTerms,groundOnVariants,route,routeAll,searchForm,buildTree,termSyntax,compile,compileAll,trialQueries,trialDiff,
+ checkAnswer,uncovered,missingCore,defaultUse,applyVocabulary,groundOnEntryTerms,groundOnVariants,truncatable,truncationGroups,route,routeAll,searchForm,buildTree,termSyntax,compile,compileAll,trialQueries,trialDiff,
  leakage,recall,splitRange,reconcile,dedupe,acceptReply,prismaS};
 });

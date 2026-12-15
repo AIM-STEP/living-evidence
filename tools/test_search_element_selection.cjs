@@ -18,7 +18,10 @@ const answer={source_language:'en',relations:[{type:'alternatives',element_ids:[
   {element_id:'e1',term:'Arthritis, Psoriatic',language:'en',relation:'synonym',vocabulary:'mesh_descriptor',source_id:'',quote:'',ambiguity:null},
   {element_id:'e2',term:'Cosentyx',language:'en',relation:'brand_name',vocabulary:'free_text',source_id:'',quote:'',ambiguity:null},
   {element_id:'e3',term:'ixekizumab',language:'en',relation:'source_wording',vocabulary:'free_text',source_id:'i',quote:'ixekizumab',ambiguity:null}]};
-const ctx=vm.createContext({window:{AIMSTEPSearchPipeline:P,AIMSTEPSearchSources:{meshLookup:async term=>/arthritis, psoriatic|psoriatic arthritis/i.test(term)?{status:'verified',type:'mesh_descriptor',id:'D015535',label:'Arthritis, Psoriatic',entry_terms:['Psoriatic Arthritis']}:{status:'not_found'}},AIMSTEPSearchBackground:B},
+// PubMed counts for the truncation check: secukinumab* gains a little and is used; psoriatic arthritis* triples and is held.
+const counts={'"secukinumab"[tiab]':1000,'"secukinumab*"[tiab]':1010,'"psoriatic arthritis"[tiab]':1000,'"psoriatic arthritis*"[tiab]':5000,'"ixekizumab"[tiab]':300,'"ixekizumab*"[tiab]':300,'"user edited keyword"[tiab]':5,'"user edited keyword*"[tiab]':5};
+const esearch=async term=>({count:counts[term]??0,ids:[]});
+const ctx=vm.createContext({window:{AIMSTEPSearchPipeline:P,AIMSTEPSearchSources:{esearch,meshLookup:async term=>/arthritis, psoriatic|psoriatic arthritis/i.test(term)?{status:'verified',type:'mesh_descriptor',id:'D015535',label:'Arthritis, Psoriatic',entry_terms:['Psoriatic Arthritis']}:{status:'not_found'}},AIMSTEPSearchBackground:B},
  lines:v=>String(v||'').split('\n').filter(Boolean),state:{concepts:[concept,second],criteriaSnapshot:{question:'Synthetic'}},machineWordKey:()=> 'test',now:()=>'',currentFramework:()=> 'PICO',lastModel:null,DOMException,mwStatus(){},
  requestModelJSON:async()=>{throw Error('no translation for English input')}});
 vm.runInContext(fill,ctx);
@@ -37,6 +40,13 @@ ctx.extractSearchWords=async payload=>{payloads.push(payload);return {provider:'
  assert.match(result.notes.get('i'),/Cosentyx \(no source/);
  assert.equal(JSON.stringify(ctx.state.wordRelations.map(r=>r.concepts)),'[]','alternatives inside one element need no group');
  assert.equal(concept.wordAudit.model,'gpt-6-luna');assert.equal(JSON.stringify(concept.wordAudit.finalHeadings),'["Arthritis, Psoriatic"]','verified headings are not marked Unverified');assert(concept.wordAudit.terms.some(t=>t.term==='PsA'&&t.status==='needs_author'));
+ // Truncation: drug names are not truncated; a truncation tripling the PubMed records is held and named.
+ assert.match(result.notes.get('p'),/Truncation not used: psoriatic arthritis\* \(PubMed 5,000 records vs 1,000/);
+ assert.equal(concept.wordAudit.truncation.held[0].term,'psoriatic arthritis*');
+ counts['"exercise"[tiab] OR "exercises"[tiab] OR "exercising"[tiab]']=900;counts['"exercis*"[tiab]']=1000;counts['"trial"[tiab]']=50;counts['"trial*"[tiab]']=80;
+ const tr=await ctx.applyTruncation(['exercise','exercises','exercising','trial','HbA1c'].map(term=>({term,relation:'synonym'})),['exercise','exercises','HbA1c','exercising','trial'],new AbortController().signal);
+ assert.equal(JSON.stringify(tr.words),JSON.stringify(['exercis*','HbA1c','trial*']),'variants merge into one truncated term in place; codes stay');
+ assert.equal(tr.applied.length,2);
  // An edit made while the request runs is kept.
  ctx.extractSearchWords=async()=>{concept.terms='edited during request';return {provider:'gpt',model:'gpt-6-luna',answer};};
  await ctx.fillConceptWords(new AbortController().signal);

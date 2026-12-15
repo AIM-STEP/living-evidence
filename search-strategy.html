@@ -621,7 +621,7 @@ const sqe=t=>"'"+String(t).replace(/'/g,"''")+"'";
 function freeText(id,w){
   const t=proximityWords(w),phrase=/\s/.test(w);
   if(id==='pubmed')return t&&!w.includes('*')?dq(w)+'[tiab:~'+PROXIMITY+']':dq(w)+'[tiab]';
-  if(id==='europepmc')return 'TITLE_ABS:'+dq(w);
+  if(id==='europepmc')return w.includes('*')?(phrase?'TITLE_ABS:'+dq(w.replace(/\*/g,'')):'TITLE_ABS:'+w):'TITLE_ABS:'+dq(w);
   if(id==='embase')return t?'('+t.join(' NEAR/'+PROXIMITY+' ')+'):ti,ab,kw':sqe(w)+':ti,ab,kw';
   if(id==='scopus')return t?'('+t.join(' W/'+PROXIMITY+' ')+')':dq(w);
   if(id==='wos')return t?'('+t.join(' NEAR/'+PROXIMITY+' ')+')':(phrase?dq(w):w);
@@ -655,7 +655,7 @@ for(const c of concepts){
   const joiner=id==='ovid'?' or ':' OR ';
   blocks.push(parts.length===1&&['scopus','wos'].includes(id)?parts[0]:'('+parts.join(joiner)+')');
 }
-let l=coreOnly?{apply:false,start:'',end:'',language:'',other:''}:state.limits;if(DB[id].syntax&&l.apply&&(l.start||l.end||l.language))notes.push('Apply these limits in the database interface: '+[l.start?'from '+l.start:'',l.end?'to '+l.end:'',l.language].filter(Boolean).join('; ')+'. They are not embedded in this draft.');if(l.apply){let start=l.start,end=l.end,lang=l.language,sy=start.slice(0,4),ey=end.slice(0,4);if(id==='pubmed'){if(start||end)blocks.push('('+dq((start||'1000-01-01').replace(/-/g,'/'))+'[Date - Publication] : '+dq((end||'3000-12-31').replace(/-/g,'/'))+'[Date - Publication])');if(lang)blocks.push(lang+'[Language]')}else if(id==='europepmc'){if(start||end)blocks.push('FIRST_PDATE:['+(start||'1000-01-01')+' TO '+(end||'3000-12-31')+']');if(lang)blocks.push('LANG:'+(lang==='english'?'eng':'chi'))}else if(id==='scopus'){if(sy)blocks.push('PUBYEAR > '+(Number(sy)-1));if(ey)blocks.push('PUBYEAR < '+(Number(ey)+1));if(lang)blocks.push('LANGUAGE('+lang+')')}else if(id==='wos'){if(sy&&ey)blocks.push('PY=('+sy+'-'+ey+')');else if(sy||ey)notes.push('Apply the open-ended publication-year bound in the Web of Science interface.');if(lang)blocks.push('LA=('+(lang==='english'?'English':'Chinese')+')')}else if(id==='embase'){if(sy&&ey)blocks.push('['+sy+'-'+ey+']/py');else if(sy||ey)notes.push('Apply the open-ended publication-year bound in the Embase interface.');if(lang)blocks.push('['+lang+']/lim')}else if(id==='ovid'){if(start||end||lang)notes.push(`Apply limits in the Ovid interface: ${start?'start '+start:''}${end?' end '+end:''}${lang?' language '+lang:''}. These limits are not embedded in this draft query.`)}if((start||end)&&['scopus','wos','embase'].includes(id))notes.push('Only supported publication-year bounds are in the query. Verify month/day limits in the database interface or during screening.')}else if(l.start||l.end||l.language)notes.push('Date and language limits are recorded but are not applied to this query.');if(l.other)notes.push('Other limit note (not applied automatically): '+l.other);if(concepts.some(c=>lines(c.terms).some(t=>t.split(/\s+/).length>7)))notes.push('Check long exact phrases: they can miss alternate wording.');if(concepts.some(c=>['comparison','outcomes'].includes(c.role)))notes.push('Comparison and outcome blocks narrow retrieval and are usually left to screening (Cochrane Handbook 4.4.2). Check known eligible studies.');if(concepts.some(c=>c.role==='design'&&!isRctDesign(c)))notes.push('A design block other than randomized trials narrows retrieval; check for a validated filter in the ISSG Search Filters Resource.');if(id==='europepmc')notes.push('Europe PMC covers multiple sources and preprints; its scope differs from PubMed.');if(usedProximity){const op={pubmed:'[tiab:~3] (proximity cannot be combined with truncation in PubMed, so truncated phrases stay phrases)',embase:'NEAR/3',scopus:'W/3',wos:'NEAR/3',ovid:'adj3'}[id];if(op)notes.push('Two- and three-word phrases are searched by proximity, '+op+', which is more sensitive than exact phrases (MECIR C33). Drug codes, acronyms and phrases with digits stay exact.');else if(id==='europepmc')notes.push('Europe PMC: phrases are searched as exact phrases.')}
+let l=coreOnly?{apply:false,start:'',end:'',language:'',other:''}:state.limits;if(DB[id].syntax&&l.apply&&(l.start||l.end||l.language))notes.push('Apply these limits in the database interface: '+[l.start?'from '+l.start:'',l.end?'to '+l.end:'',l.language].filter(Boolean).join('; ')+'. They are not embedded in this draft.');if(l.apply){let start=l.start,end=l.end,lang=l.language,sy=start.slice(0,4),ey=end.slice(0,4);if(id==='pubmed'){if(start||end)blocks.push('('+dq((start||'1000-01-01').replace(/-/g,'/'))+'[Date - Publication] : '+dq((end||'3000-12-31').replace(/-/g,'/'))+'[Date - Publication])');if(lang)blocks.push(lang+'[Language]')}else if(id==='europepmc'){if(start||end)blocks.push('FIRST_PDATE:['+(start||'1000-01-01')+' TO '+(end||'3000-12-31')+']');if(lang)blocks.push('LANG:'+(lang==='english'?'eng':'chi'))}else if(id==='scopus'){if(sy)blocks.push('PUBYEAR > '+(Number(sy)-1));if(ey)blocks.push('PUBYEAR < '+(Number(ey)+1));if(lang)blocks.push('LANGUAGE('+lang+')')}else if(id==='wos'){if(sy&&ey)blocks.push('PY=('+sy+'-'+ey+')');else if(sy||ey)notes.push('Apply the open-ended publication-year bound in the Web of Science interface.');if(lang)blocks.push('LA=('+(lang==='english'?'English':'Chinese')+')')}else if(id==='embase'){if(sy&&ey)blocks.push('['+sy+'-'+ey+']/py');else if(sy||ey)notes.push('Apply the open-ended publication-year bound in the Embase interface.');if(lang)blocks.push('['+lang+']/lim')}else if(id==='ovid'){if(start||end||lang)notes.push(`Apply limits in the Ovid interface: ${start?'start '+start:''}${end?' end '+end:''}${lang?' language '+lang:''}. These limits are not embedded in this draft query.`)}if((start||end)&&['scopus','wos','embase'].includes(id))notes.push('Only supported publication-year bounds are in the query. Verify month/day limits in the database interface or during screening.')}else if(l.start||l.end||l.language)notes.push('Date and language limits are recorded but are not applied to this query.');if(l.other)notes.push('Other limit note (not applied automatically): '+l.other);if(concepts.some(c=>lines(c.terms).some(t=>t.split(/\s+/).length>7)))notes.push('Check long exact phrases: they can miss alternate wording.');if(concepts.some(c=>['comparison','outcomes'].includes(c.role)))notes.push('Comparison and outcome blocks narrow retrieval and are usually left to screening (Cochrane Handbook 4.4.2). Check known eligible studies.');if(concepts.some(c=>c.role==='design'&&!isRctDesign(c)))notes.push('A design block other than randomized trials narrows retrieval; check for a validated filter in the ISSG Search Filters Resource.');if(id==='europepmc')notes.push('Europe PMC covers multiple sources and preprints; its scope differs from PubMed.');if(usedProximity){const op={pubmed:'[tiab:~3] (proximity cannot be combined with truncation in PubMed, so truncated phrases stay phrases)',embase:'NEAR/3',scopus:'W/3',wos:'NEAR/3',ovid:'adj3'}[id];if(op)notes.push('Two- and three-word phrases are searched by proximity, '+op+', which is more sensitive than exact phrases (MECIR C33). Drug codes, acronyms and phrases with digits stay exact.');else if(id==='europepmc')notes.push('Europe PMC: phrases are searched as exact phrases.');if(id==='europepmc'&&concepts.some(c=>lines(c.terms).some(w=>w.includes('*')&&/\s/.test(w))))notes.push('Europe PMC does not truncate inside phrases; truncated phrases are searched as written without the *.')}
 if(id==='ovid')notes.push('Truncation uses $ (Ovid). Fields .ti,ab,kf. = title, abstract, author keywords.');
 notes.push('Check field tags and test recall against known eligible studies. Exclusion rules were not added as NOT clauses; only validated filters contain NOT.');return {text:id==='ovid'?blocks.join('\nand '):blocks.join('\nAND '),notes:[...new Set(notes)],source:'Rule-based translation of the selected concepts',generatedAt:now(),hash:draftHash(),manualEdited:false}}
 
@@ -1203,6 +1203,26 @@ async function translateSearchInputs(items,signal){
 }
 const REASON_TEXT={missing_source:'no source',quote_not_located:'quotation not found',term_not_in_quote:'not in its source',negated_in_source:'negated in the criteria',ambiguous:'more than one meaning',
   short_abbreviation:'short abbreviation',vocabulary_unavailable:'MeSH service unavailable',not_in_vocabulary:'not in MeSH',vocabulary_unchecked:'MeSH not checked'};
+// Truncation checked in PubMed (author decision, 2026-12-15): a truncated term is used only when it finds at
+// most three times the records of the words it replaces; a truncation of a single word is used only when it
+// finds more. Others are named under the element for the author.
+async function applyTruncation(terms,words,signal){
+  const groups=SP.truncationGroups(terms.filter(x=>words.includes(x.term)).map(x=>({term:x.term,relation:x.relation})));
+  const applied=[],held=[];let out=[...words];
+  for(const g of groups){
+    if(signal?.aborted)throw new DOMException('Stopped','AbortError');
+    try{
+      const before=(await SS.esearch(g.covers.map(w=>'"'+w+'"[tiab]').join(' OR '),{signal})).count;
+      const after=(await SS.esearch('"'+g.truncated+'"[tiab]',{signal})).count;
+      const record={term:g.truncated,covers:g.covers,before,after};
+      if(after>Math.max(1,before)*3){held.push(record);continue;}
+      if(g.covers.length<2&&after<=before)continue;
+      const at=out.findIndex(w=>g.covers.includes(w));
+      out=out.filter(w=>!g.covers.includes(w));out.splice(Math.max(0,Math.min(at,out.length)),0,g.truncated);applied.push(record);
+    }catch(e){if(e.name==='AbortError')throw e;held.push({term:g.truncated,covers:g.covers,error:'PubMed count unavailable'});}
+  }
+  return {words:out,applied,held};
+}
 async function fillConceptWords(signal){
   const selected=[...state.concepts],key=machineWordKey();
   const before=new Map(selected.map(c=>[c.id,JSON.stringify([c.terms,c.mesh])]));
@@ -1247,8 +1267,13 @@ async function fillConceptWords(signal){
     const held=own.filter(x=>['needs_author','pending_source','unassessed'].includes(x.status));
     if(held.length)notes.set(c.id,[notes.get(c.id),'Not added; check them and add any you want: '+held.map(x=>x.term+' ('+(x.route_reasons||[]).map(r=>REASON_TEXT[r]||r).join(', ')+')').join('; ')+'.'].filter(Boolean).join(' '));
     if(!words.length&&!headings.length)continue;
+    mwStatus('Checking truncation for '+c.label+' in PubMed…',false,92);
+    const trunc=await applyTruncation(usable,words,signal);
+    if(signal.aborted||key!==machineWordKey())throw new DOMException('Stopped','AbortError');
+    words.splice(0,words.length,...trunc.words);
+    if(trunc.held.length)notes.set(c.id,[notes.get(c.id),'Truncation not used: '+trunc.held.map(h=>h.term+(h.error?' ('+h.error+')':' (PubMed '+h.after.toLocaleString()+' records vs '+h.before.toLocaleString()+' for '+h.covers.join(', ')+')')).join('; ')+'.'].filter(Boolean).join(' '));
     c.terms=words.join('\n');c.mesh=headings.join('\n');c.expansionStale=false;c.searchWordsEdited=false;c.verified=true;
-    c.wordAudit={version:SP.VERSION,generatedAt:now(),finalHeadings:headings,model:reply.model,provider:reply.provider,fallback:reply.fallback_reason||null,framework:currentFramework(),inputKeywords:lines(c.keywords||''),
+    c.wordAudit={version:SP.VERSION,generatedAt:now(),finalHeadings:headings,truncation:{rule:'last word, stem of 5 or more letters, at most 3x the PubMed records',applied:trunc.applied,held:trunc.held},model:reply.model,provider:reply.provider,fallback:reply.fallback_reason||null,framework:currentFramework(),inputKeywords:lines(c.keywords||''),
       terms:own.map(x=>({term:x.term,relation:x.relation,status:x.status,reasons:x.route_reasons||[],source:x.source,vocabulary:x.vocabulary?{status:x.vocabulary.status,type:x.vocabulary.type||x.vocabulary.claimed,id:x.vocabulary.id||'',label:x.vocabulary.label||''}:null})),status:'draft'};
     filled++;filledIds.add(c.id);
   }

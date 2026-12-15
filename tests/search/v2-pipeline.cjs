@@ -126,6 +126,11 @@ assert.equal(P.acceptReply(state,{runId:'run-2',strategyVersion:'v2'}),true);
 const vs=[{id:'a',element_id:'E1',term:'randomised controlled trial',reasons:[],source:{id:'R1'}},{id:'b',element_id:'E1',term:'Randomized controlled trials',reasons:['term_not_in_quote']},{id:'c',element_id:'E1',term:'placebo',reasons:['missing_source']}];
 P.groundOnVariants(vs);assert.deepEqual([vs[1].reasons,vs[1].source.kind,vs[2].reasons],[[],'variant',['missing_source']]);
 
+// Truncation candidates: last word only, stem of five or more letters; no abbreviations, digits, drug names or truncated terms.
+for(const [term,ok] of [['randomized trial',true],['pain',false],['HbA1c',false],['PsA',false],['secukinumab',false],['atorvastatin',false],['child*',false],['exercise',true],['IL-17 inhibitor',false]])assert.equal(P.truncatable(term),ok,term);
+const tg=P.truncationGroups(['exercise','exercises','exercising','placebo','Cosentyx'].map(term=>({term,relation:term==='Cosentyx'?'brand_name':'synonym'})));
+assert.equal(JSON.stringify(tg.map(g=>[g.truncated,g.covers.length])),'[["exercis*",3],["placebo*",1]]');
+
 // De-duplication by report; reports of one study linked, not merged.
 const d=P.dedupe([{uid:'a',pmid:'1',title:'Trial A main report NCT01234567',year:'2020',provenance:[{db:'pubmed',runId:'r1'}]},
  {uid:'b',doi:'10.1/x',pmid:'1',title:'Trial A main report',year:'2020',provenance:[{db:'europepmc',runId:'r2'}]},

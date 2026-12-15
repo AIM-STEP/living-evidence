@@ -20,6 +20,7 @@
 | 原方法 | 新方法（方案章节） | 代码 |
 | --- | --- | --- |
 | 本地模型按元素逐条扩展检索词，再用 PubMed 命中数和模型复核挑词 | 一次 GPT-6 Luna 结构化提取（固定模型、strict schema、本地模型备用，方案三）；每个词核对引文、否定、歧义和短缩写；MeSH 精确核对，主题词入 MeSH 列表，入口词和拼写变体视为有据；只把可用的词放进扩展检索词，需作者决定或缺来源的词列在元素下方（方案四-1、四-2、六） | 页面 `fillConceptWords`；`app/search/pipeline.js`（`checkAnswer`、`groundOnEntryTerms`、`groundOnVariants`、`route`）；`app/search/background.js`（`checkVocabulary`）；服务器 `tools/search_extract.py` |
+| 扩展检索词不截词，变体逐个列出 | 程序截词（负责人决定，2026-12-15）：只截最后一个词，词干至少 5 个字母；缩写、编码、含数字的词、药名（INN 词干）、主题词不截；只在词尾不同的变体合为一个截词（randomised/randomized trial 的 trial、trials → trial*）；每个截词在 PubMed 比较截词前后的命中数，超过原来 3 倍的不用并列在元素下方，单个词截词后命中不增加的保留原词；截词记录在 `wordAudit.truncation`。Europe PMC 的短语内不截词，并在检索式说明中提示 | `pipeline.js`（`truncatable`、`truncationGroups`）；页面 `applyTruncation`、`freeText` |
 | 中文标准由模型直接生成英文词 | 先由本地模型翻译（翻译只用本地模型），GPT 不翻译 | 页面 `translateSearchInputs` |
 | 本地模型决定布尔结构（哪些 OR、哪些 AND） | 程序按标准建布尔计划：元素内 OR，元素间 AND，标准写明“A 或 B”的元素合为 OR 组，验证过的设计过滤器以 AND 连接（方案四-3）；各库语法、限制和过滤器仍用原来的编译器 | 页面 `criteriaBooleanPlan`、`machineStrategies` |
 | PubMed 最多取前 10,000 条；Europe PMC 只按页取 | PubMed 超过 9,999 条按出版日期分片，EFetch 每批 200 条，每批保存检查点，核对报告总数、分片标识并集与已保存记录，一致才标记 Complete，否则 Partial 并写明缺口，Continue 续传；Europe PMC 游标续传（方案四-4） | 页面 `retrievePubmed`、`retrieveEpmc`；`app/search/sources.js`（`runPubmed`、`runEuropePmc`）；`pipeline.js`（`reconcile`） |
