@@ -193,6 +193,10 @@ th{background:#f4f4f4}
 #stage-framework-options [aria-pressed="true"]{background:#d8dcee;border-color:#6372bc;color:#4d6bfe}
 #stage-add-picker:not([hidden]){display:flex;margin:6px 0 8px}
 #screening-stages-dialog .panel-head{flex-wrap:wrap}
+
+/* Until the saved workspace has been read and rendered, the static markup (which still holds the older Main
+   screening layout) is not shown; the space is kept so nothing moves when the panels appear (2026-12-15). */
+body.tool-page:not([data-ready]) main.wrap>:not(.tool-flow){visibility:hidden}
 </style>
 <link rel="stylesheet" href="app/theme.css?v=20261022-3">
 
@@ -2265,6 +2269,7 @@ async function init(){
     publishSummary();
     document.body.dataset.ready='true';
   }catch(e){
+    document.body.dataset.ready='error';
     showNotice('source-notice','Screening workspace could not be opened: '+e.message+'. Use a supported browser with local storage enabled.','error');
   }
 }
