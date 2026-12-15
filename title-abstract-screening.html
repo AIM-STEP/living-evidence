@@ -3073,6 +3073,11 @@ function ensemblePool(development,archives){
   const used=new Set([...development,...archives.flatMap(a=>[...a.test.ids,...a.test.development])]);
   return source.records.map(r=>r.uid).filter(id=>!used.has(id));
 }
+// A drawn test set that the models have not screened and no human result has reached. Changing the size
+// replaces it instead of keeping it as an earlier round (user report, 2026-12-15).
+function ensembleUnscreened(test){
+  return !!test&&!test.skipped&&!Object.keys(test.results||{}).length&&!Object.keys(test.gold||{}).length;
+}
 function ensemblePriorTests(state){
   return [...(state?.archives||[]),...(state?.test?[{test:state.test,main:state.main}]:[])];
 }
@@ -3087,7 +3092,7 @@ async function registerEnsemble(){
   const requested=ensembleRequestedSize();
   const prevalence=prevalencePercent/100;
   const cutoffs=Object.fromEntries(ensembleMethod.roles.map(role=>[role,null]));
-  const archives=ensemblePriorTests(previous);
+  const archives=ensemblePriorTests(previous).filter(round=>!(round.test===previous?.test&&!round.main&&ensembleUnscreened(round.test)));
   const seed=ensembleSeed(),pool=ensembleMethod.shuffle(ensemblePool(development,archives),seed);
   if(!pool.length)throw new Error('No unused records are available for this test set.');
   const test={at:now(),sourceSig:source.sourceSig,protocolSig:protocol?fingerprint(protocol):null,protocol,
@@ -4120,8 +4125,20 @@ function bindEnsemble(){
     try{await ensembleAfterRefresh();}
     catch(error){sizeResult.textContent=error.message;return;}
     const active=ensembleCurrent()?ensembleState().test:null;
-    // A completed round (model run plus gold standard) lets Calculate draw the next round.
-    const current=active&&!ensembleTestReport(active)?active:null;
+    // A completed round (model run plus gold standard) lets Calculate draw the next round. A test set not yet
+    // screened is redrawn only when its size or size option changes (the same settings keep the same sample);
+    // a screened one keeps its size until its round is finished.
+    let asked=null;try{asked=ensembleRequestedSize();}catch(e){}
+    const mode=$('ensemble-size-mode-entered').checked?'entered':$('ensemble-size-mode-uploaded')?.checked?'uploaded':'calculated';
+    const was=active?(active.selection?'uploaded':active.requested?'entered':'calculated'):'';
+    const resized=!!active&&(mode!==was||mode==='entered'&&asked!==active.requested);
+    const current=active&&!ensembleTestReport(active)&&!(ensembleUnscreened(active)&&resized)?active:null;
+    if(current){
+      if(resized){
+        ensembleStatus.pilot='This test set has already been screened by the models, so its size cannot change. Finish this round (upload the human screening results) to draw the next one, or use Clear to start the pilot again.';
+        $('ensemble-size-mode-'+was).checked=true;$('ensemble-size-custom').value=current.requested?String(current.requested):'';syncEnsembleSizeMode();
+      }
+    }
     const totalText=$('ensemble-size-mode-entered').checked?'':$('ensemble-size-total').value;
     let total=totalText?Number(totalText):null;
     const prevalence=Number($('ensemble-size-prevalence').value);
