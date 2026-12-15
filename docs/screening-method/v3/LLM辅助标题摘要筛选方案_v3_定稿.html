@@ -1,0 +1,275 @@
+<title>LLM辅助标题摘要筛选方案 v3 定稿</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: a single reading column, like a printed methods protocol. */
+:root{--bg:#ffffff;--fg:#1f2023;--muted:#686a70;--line:#e2e3e6;--soft:#f3f4f6;--link:#1a5fb4;--node:#ffffff;--node-line:#c6c8cc;--group:#eceef1;--group-line:#d6d8dc;--hl:#dbe4ef;--hl-line:#3b78c9;--arrow:#a9acb2;
+--serif:Georgia,"Songti SC","Noto Serif SC",serif;--sans:-apple-system,"PingFang SC","Helvetica Neue","Noto Sans SC",sans-serif;--mono:Menlo,"SF Mono",Consolas,monospace}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#17181b;--fg:#e6e7ea;--muted:#a0a3aa;--line:#33353b;--soft:#23252a;--link:#7fb0f0;--node:#1f2125;--node-line:#4a4d55;--group:#24262b;--group-line:#3a3d44;--hl:#22344d;--hl-line:#5c95dd;--arrow:#7b7f88;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#17181b;--fg:#e6e7ea;--muted:#a0a3aa;--line:#33353b;--soft:#23252a;--link:#7fb0f0;--node:#1f2125;--node-line:#4a4d55;--group:#24262b;--group-line:#3a3d44;--hl:#22344d;--hl-line:#5c95dd;--arrow:#7b7f88;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:15px/1.8 var(--sans);padding-block:32px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.page{max-width:780px;margin:0 auto}
+h1{font:400 clamp(26px,5vw,34px)/1.3 var(--serif);margin:0 0 14px;text-wrap:balance}
+.tags{display:flex;flex-wrap:wrap;gap:6px;align-items:center;color:var(--muted);font-size:12.5px;margin-bottom:16px}
+.tags span{background:var(--soft);border-radius:4px;padding:1px 8px}
+h2{font:600 21px/1.4 var(--sans);margin:40px 0 10px;text-wrap:balance}
+h3{font:600 16.5px/1.4 var(--sans);margin:24px 0 6px}
+p{margin:6px 0 12px}ul,ol{margin:6px 0 14px;padding-left:26px}li{margin:4px 0}
+.tw{overflow-x:auto;margin:10px 0 16px}
+table{border-collapse:collapse;font-size:13.5px;line-height:1.6;min-width:100%}
+th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft);font-weight:500;color:var(--muted)}
+td:first-child,th:first-child{white-space:nowrap}
+.formula{background:var(--soft);border-radius:5px;padding:10px 14px;margin:8px 0 14px;font:13px/1.6 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+code{font:12.5px var(--mono);background:var(--soft);border-radius:3px;padding:0 4px;overflow-wrap:anywhere}
+.caption{color:var(--muted);font-size:13px;margin-top:6px}
+.note{border-left:3px solid var(--node-line);padding:6px 14px;margin:12px 0;background:var(--soft);border-radius:0 5px 5px 0}
+a{color:var(--link)}a:focus-visible{outline:2px solid var(--link);outline-offset:2px}
+svg{display:block;width:100%;max-width:720px;height:auto;margin:8px auto 0}
+svg text{font-family:var(--sans)}
+svg .b{fill:var(--node)!important;stroke:var(--node-line)!important}
+svg .g{fill:var(--group)!important;stroke:var(--group-line)!important}
+svg .hl{fill:var(--hl)!important;stroke:var(--hl-line)!important}
+svg .t{fill:var(--fg)!important}svg .s,svg .lab{fill:var(--muted)!important}
+svg .l{stroke:var(--arrow)!important}svg .arrowhead{fill:var(--arrow)}svg .dash{stroke:var(--arrow)}
+.download-note{color:var(--muted);font-size:13px;border-top:1px solid var(--line);margin-top:40px;padding-top:12px}
+</style>
+<main class="page">
+
+<h1>LLM辅助标题/摘要筛选方案 v3 定稿（GPT + DeepSeek + JEV评审，多轮试筛）</h1>
+<div class="tags"><span>定稿 Dec 15, 2026</span>·<span>Ming2028</span>·<span>代码版本 b4003c4</span></div>
+<div class="note"><b>定稿版本</b>：本文件是 v3 的冻结版本，对应 aimsetp.com Title &amp; Abstract Screening 工具提交 b4003c4（2026 年 12 月 15 日）。之后对方法或代码的修改另立新版本，不改动本文件。</div>
+<p>本方案的核心路线不变：GPT 与 DeepSeek 独立筛选，JEV 独立判断并核对两份理由后裁定，再按 27 种情况分流。只有三个模型一致排除且证据充分的记录才自动排除；纳入与不确定（Unclear）的记录进入全文筛选。</p>
+<p>v3 按 2026 年 12 月 15 日工具的实际实现整理，相对 v2 的变化集中在三处：</p>
+<ul>
+<li><b>正式筛选不再强制人工复核或统计抽查</b>：自动排除即为最终排除；Unclear 记录默认进入全文筛选。审阅者可以选择在弹窗中逐条判定 Unclear 记录，也可以选择对 10% 的自动排除记录做随机人工核查。</li>
+<li><b>试筛分析的触发更宽</b>：只要一轮出现漏检、模型无效回复，或人工排除而模型未排除的记录，就自动分析并写入 Screening notes，无论是否通过；通过后仍可追加一轮。</li>
+<li><b>运行与可用性</b>：兼容提示词自定的输出格式；切换项目不中断运行；Unclear 记录可用本机 Gemma 模型免费翻译为中文。</li>
+</ul>
+<p>第三节的分流规则和第四节的试筛通过标准与 v2 相同。</p>
+
+<h2>技术路线</h2>
+<p style="margin:0 0 4px 24px;font-weight:600;font-size:13.5px">试筛可多轮进行；只有三个模型一致排除且证据充分的记录才会自动排除，其余进入全文筛选</p>
+<svg viewBox="0 0 720 910" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="筛选流程图">
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" class="arrowhead"/></marker></defs>
+<style>.b{fill:#fff;stroke:#c8c8c8;stroke-width:1.2}.t{font-size:13px;font-weight:600;fill:#222}.s{font-size:11.5px;fill:#555}.l{stroke:#b5b5b5;stroke-width:1.2;fill:none;marker-end:url(#a)}.g{fill:#ededed;stroke:#d6d6d6}.lab{font-size:11.5px;fill:#555}.hl{fill:#dbe4ef;stroke:#3b78c9;stroke-width:1.6}</style>
+<rect class="b" x="250" y="8" width="220" height="44" rx="6"/><text class="t" x="360" y="35" text-anchor="middle">文献检索 / 导入与去重</text>
+<path class="l" d="M360 52 V72"/>
+<rect class="b" x="200" y="74" width="320" height="56" rx="6"/><text class="t" x="360" y="97" text-anchor="middle">筛选依据：标准 + 提示词 + 笔记</text><text class="s" x="360" y="117" text-anchor="middle">Screening criteria / prompt（GPT 依标准生成，可编辑）/ notes</text>
+<path class="l" d="M360 130 V152"/>
+<rect class="g" x="20" y="154" width="680" height="326" rx="8"/>
+<text class="t" x="36" y="176">试筛（Pilot screening）：每轮从未用过的记录中随机抽取新测试集</text>
+<rect class="b" x="60" y="190" width="180" height="50" rx="6"/><text class="t" x="150" y="212" text-anchor="middle">抽取测试集</text><text class="s" x="150" y="230" text-anchor="middle">计算或自定样本量</text>
+<path class="l" d="M240 215 H268"/>
+<rect class="b" x="270" y="190" width="180" height="50" rx="6"/><text class="t" x="360" y="212" text-anchor="middle">三模型筛选</text><text class="s" x="360" y="230" text-anchor="middle">与正式筛选同一流程</text>
+<path class="l" d="M450 215 H478"/>
+<rect class="b" x="480" y="190" width="180" height="50" rx="6"/><text class="t" x="570" y="212" text-anchor="middle">上传人工金标准</text><text class="s" x="570" y="230" text-anchor="middle">两人独立筛选</text>
+<path class="l" d="M570 240 V262 H360 V280"/>
+<rect class="b" x="230" y="282" width="260" height="50" rx="6"/><text class="t" x="360" y="304" text-anchor="middle">全部轮次合并判定</text><text class="s" x="360" y="322" text-anchor="middle">敏感度 / 单侧95%下限 / 漏检数</text>
+<path class="l" d="M490 307 H560"/><text class="lab" x="494" y="300">有错误</text>
+<rect class="b" x="562" y="282" width="128" height="94" rx="6"/><text class="t" x="626" y="304" text-anchor="middle">GPT 分析错误</text><text class="s" x="626" y="324" text-anchor="middle">写入 notes</text><text class="s" x="626" y="342" text-anchor="middle">补充提示词规则</text><text class="s" x="626" y="360" text-anchor="middle">标准修改建议*</text>
+<path class="l" d="M626 376 V420 H40 V215 H58"/><text class="lab" x="300" y="414">下一轮：抽取新的测试集</text>
+<path class="l" d="M360 332 V440"/><text class="lab" x="368" y="356">通过（或人工批准 / 跳过）</text>
+<rect class="g" x="20" y="442" width="680" height="350" rx="8"/>
+<text class="t" x="36" y="464">正式筛选（Main screening）：全部记录，与试筛同一流程</text>
+<rect class="b" x="40" y="478" width="200" height="50" rx="6"/><text class="t" x="140" y="500" text-anchor="middle">筛选者 A：GPT</text><text class="s" x="140" y="518" text-anchor="middle">纳入 / 排除 / 不确定 + 理由</text>
+<rect class="b" x="260" y="478" width="200" height="50" rx="6"/><text class="t" x="360" y="500" text-anchor="middle">筛选者 B：DeepSeek</text><text class="s" x="360" y="518" text-anchor="middle">纳入 / 排除 / 不确定 + 理由</text>
+<rect class="b" x="480" y="478" width="200" height="50" rx="6"/><text class="t" x="580" y="500" text-anchor="middle">JEV 独立判断</text><text class="s" x="580" y="518" text-anchor="middle">不看两份理由，同时进行</text>
+<path class="l" d="M140 528 V548 H340 V560"/><path class="l" d="M360 528 V560"/><path class="l" d="M580 528 V548 H380 V560"/>
+<rect class="b" x="220" y="562" width="280" height="50" rx="6"/><text class="t" x="360" y="584" text-anchor="middle">评审者 JEV：核对理由 → 最终裁定</text><text class="s" x="360" y="602" text-anchor="middle">逐条标注证据类型，引用摘要原句</text>
+<path class="l" d="M360 612 V630"/>
+<rect class="b" x="220" y="632" width="280" height="44" rx="6"/><text class="t" x="360" y="652" text-anchor="middle">程序：引文核验，推导信心等级</text><text class="s" x="360" y="668" text-anchor="middle">再按 27 种情况分流</text>
+<path class="l" d="M360 676 V692 H140 V706"/><path class="l" d="M360 676 V706"/><path class="l" d="M360 692 H580 V706"/>
+<rect class="b" x="50" y="708" width="180" height="58" rx="6"/><text class="t" x="140" y="730" text-anchor="middle">纳入</text><text class="s" x="140" y="750" text-anchor="middle">11 种情况</text>
+<rect class="b" x="270" y="708" width="180" height="58" rx="6"/><text class="t" x="360" y="730" text-anchor="middle">不确定（Unclear）</text><text class="s" x="360" y="750" text-anchor="middle">15 种情况及不满足条件的组合 5</text>
+<rect class="hl" x="490" y="708" width="180" height="58" rx="6"/><text class="t" x="580" y="730" text-anchor="middle">排除</text><text class="s" x="580" y="750" text-anchor="middle">组合 5 且满足三项条件</text>
+<path class="l" d="M140 766 V826"/><path class="l" d="M360 766 V800 H160 V826"/><text class="lab" x="196" y="794">默认，或审阅者判纳入</text><path class="l" d="M360 800 H560 V826"/><text class="lab" x="420" y="794">审阅者判排除</text><path class="l" d="M580 766 V826"/>
+<rect class="b" x="60" y="828" width="200" height="44" rx="6"/><text class="t" x="160" y="855" text-anchor="middle">进入全文筛选</text>
+<rect class="b" x="480" y="828" width="200" height="44" rx="6"/><text class="t" x="580" y="855" text-anchor="middle">排除（最终）</text>
+<text class="s" x="360" y="900" text-anchor="middle">* 标准修改建议只在漏检确由条目字面写法造成时提出，须人工逐条确认后才生效</text>
+</svg>
+<p class="caption">筛选流程 · 3 个模型，3 种去向；试筛可多轮</p>
+<p>图中“纳入”指通过标题/摘要筛选。“有错误”指一轮中出现漏检、无效回复或人工排除而模型未排除的记录，无论该轮是否通过；未通过时进入下一轮，通过后也可选择再抽一轮。</p>
+
+
+<h2>一、筛选依据：四个文档</h2>
+<p>Pilot screening 下有四个文档，三个模型都按它们筛选。四个文档<b>只能</b>在各自的对话框中点 Clear 清除；清除文献来源、试筛或正式筛选结果，以及任何后台流程，都不会清除它们。</p>
+<div class="tw"><table class="keep">
+<tr><th>文档</th><th>作用</th></tr>
+<tr><td>Eligibility criteria</td><td>综述的纳排标准（来自纳排标准页面）。</td></tr>
+<tr><td>Screening criteria</td><td>从纳排标准中选出在标题/摘要阶段判断的条目，每条有纳入与排除写法。</td></tr>
+<tr><td>Screening prompt</td><td>保存 Screening criteria 后，由 GPT-6.2 Astra 自动生成标准化的四部分提示词，可编辑、导入、导出。标准与提示词有一项即可开始筛选。</td></tr>
+<tr><td>Screening notes</td><td>历次试筛的经验（GPT 分析与多轮综合），每轮首次运行时固定写入该轮（取最后 8000 字），只用来细化判断，<b>不能推翻</b>标准和提示词。</td></tr>
+</table></div>
+<p>提示词与标准绑定指纹；标准改动后，旧提示词标记为过期，须重新生成或编辑保存后才能使用。进入每一轮试筛时，提示词、标准、Screening notes 和三个模型的版本号一起登记到该轮，之后的修改不影响已登记的轮次。</p>
+
+<h2>二、三模型筛选</h2>
+<ul>
+<li><b>GPT 与 DeepSeek</b>：使用同一份提示词和标准，各自独立判断“纳入 / 排除 / 不确定”，并给出理由。</li>
+<li><b>JEV（评审）</b>：分三步完成。先只看标题和摘要做独立判断；再核对两份理由是否有摘要原文支持；最后给出最终裁定，并对每条标准标注证据类型（原文明确 / 推断 / 无），引用摘要原句。独立判断不接收两份理由，因此与 GPT、DeepSeek 同时进行。</li>
+<li><b>程序</b>：先核验 JEV 引用的原句是否确实出现在摘要中，再根据证据推导信心等级。信心等级不让模型自评。</li>
+<li><b>模型版本固定</b>：GPT 为 gpt-6-luna，DeepSeek 为 deepseek-flash（DeepSeek V4.1 Flash），JEV 为 jev-1.14.0。服务返回的版本与登记不符时，筛选停止。分析、综合与提示词生成使用 GPT-6.2 Astra。</li>
+</ul>
+<div class="tw"><table class="keep">
+<tr><th>信心等级</th><th>排除裁定的判定标准</th></tr>
+<tr><td>高</td><td>至少一条排除依据为“原文明确”，且引文核验通过</td></tr>
+<tr><td>中</td><td>排除依据只有“推断”</td></tr>
+<tr><td>低</td><td>关键信息摘要未报告，或引文核验未通过</td></tr>
+</table></div>
+<p>提示词若自定了输出格式（例如 <code>"decision":"INCLUDE|EXCLUDE|UNCLEAR"</code>），程序把 INCLUDE / EXCLUDE / UNCLEAR（及 Uncertain）分别读作纳入 / 排除 / 不确定，不再判为无效回复；其他无法识别的词仍按无效处理。v2 中曾因 DeepSeek 采用提示词自定格式而全部判为无效，导致无法自动排除、Unclear 过多，v3 已修正。模型输出无法解析时按“不确定”处理。网络中断的请求自动重试 2 次。筛选时同时处理 8 条记录，一条完成即开始下一条；每条记录的输入、模型、提示词和判定规则与逐条处理完全相同。</p>
+
+<h2>三、分流规则</h2>
+<p>与 v2 相同。27 种情况里，11 种纳入，15 种为不确定（Unclear，v2 称“人工”），只有 1 种排除。表中“纳入”指通过标题/摘要筛选。</p>
+<div class="tw"><table class="keep">
+<tr><th>组合</th><th>GPT</th><th>DeepSeek</th><th>JEV 判纳入</th><th>JEV 判排除</th><th>JEV 判不确定</th></tr>
+<tr><td>1</td><td>纳入</td><td>纳入</td><td>纳入</td><td>Unclear</td><td>纳入</td></tr>
+<tr><td>2</td><td>纳入</td><td>排除</td><td>纳入</td><td>Unclear</td><td>Unclear</td></tr>
+<tr><td>3</td><td>纳入</td><td>不确定</td><td>纳入</td><td>Unclear</td><td>纳入</td></tr>
+<tr><td>4</td><td>排除</td><td>纳入</td><td>纳入</td><td>Unclear</td><td>Unclear</td></tr>
+<tr><td>5</td><td>排除</td><td>排除</td><td>Unclear</td><td>排除（须满足条件）</td><td>Unclear</td></tr>
+<tr><td>6</td><td>排除</td><td>不确定</td><td>纳入</td><td>Unclear</td><td>Unclear</td></tr>
+<tr><td>7</td><td>不确定</td><td>纳入</td><td>纳入</td><td>Unclear</td><td>纳入</td></tr>
+<tr><td>8</td><td>不确定</td><td>排除</td><td>纳入</td><td>Unclear</td><td>Unclear</td></tr>
+<tr><td>9</td><td>不确定</td><td>不确定</td><td>纳入</td><td>Unclear</td><td>Unclear</td></tr>
+</table></div>
+<p>组合 5 中 JEV 判排除的记录，只有同时满足以下三个条件才排除，否则为 Unclear：</p>
+<ol><li>JEV 的独立判断也是排除。</li><li>程序推导出的信心等级为“高”。</li><li>引文核验通过，且未发现两份理由存在事实错误。</li></ol>
+
+<h2>四、试筛（测试集验证）</h2>
+<p>正式筛选前，先用试筛检验整套流程会不会漏掉应纳入的研究。试筛可以进行多轮：每轮从<b>此前各轮都没用过</b>的记录中重新随机抽取，不重复使用同一批记录调整后再报告。</p>
+
+<h3>4.1 参考标准</h3>
+<ul>
+<li><b>金标准</b>：测试集全部记录由两人独立完成标题/摘要筛选，分歧协商解决，人工筛选在看到任何模型输出之前完成。</li>
+<li><b>“合格”的定义</b>：人工结果为纳入或不确定的记录都算应纳入（不确定的记录会进入全文评估）。</li>
+<li><b>“不确定”的处理</b>：模型判“不确定”或输出无法解析的记录，评估时按阳性（未排除）计算，不从分析中剔除 [4]。</li>
+<li><b>上传</b>：支持 Excel、CSV、TSV、RIS、BibTeX、EndNote（XML 或 .enw）和 JSON，可直接使用 Rayyan、Covidence、ASReview 等工具的导出。决定一栏按含义识别（如 Include、Exclude、Unclear、Maybe）。文件可包含测试集以外的记录，多出的部分忽略。每条记录在文件首列的 ID 会保存下来，用于报告。</li>
+</ul>
+
+<h3>4.2 样本量计算</h3>
+<p><b>主要终点</b>为流程敏感度，即应纳入的记录中没有被流程排除的比例。检验假设为 H0：敏感度 &lt; 95%，单侧 α = 0.05。与上一版不同，v2 考虑了文献库的规模：库中应纳入记录总数 E 按“文献库记录数 × 估计纳入比例”推算（纳入比例默认 8%，为系统评价标题/摘要阶段纳入率的中位数 [14]），用超几何分布计算所需的应纳入记录数 n，使无漏检时单侧 95% 下限达到 95%：</p>
+<div class="formula">P\left(X \le m \mid n,\ E,\ D\right)=\sum_{k=0}^{m}\frac{\binom{D}{k}\binom{E-D}{n-k}}{\binom{E}{n}}\le \alpha ,\quad D=\lceil E(1-Se_0)\rceil</div>
+<p>文献库很大时，结果回到上一版的二项分布：无漏检需要 59 条。测试集总量 = n ÷ 估计纳入比例：</p>
+<div class="formula">N_{test}=\left\lceil \frac{n}{\hat{p}} \right\rceil</div>
+<div class="tw"><table class="keep">
+<tr><th>文献库记录数</th><th>纳入比例</th><th>推算应纳入总数 E</th><th>所需应纳入记录 n</th><th>测试集总量</th></tr>
+<tr><td>920</td><td>8%</td><td>74</td><td>39</td><td>488</td></tr>
+<tr><td>3000</td><td>8%</td><td>240</td><td>49</td><td>613</td></tr>
+<tr><td>10000</td><td>5%</td><td>500</td><td>54</td><td>1080</td></tr>
+<tr><td>极大</td><td>5%</td><td>—</td><td>59</td><td>1180</td></tr>
+</table></div>
+<p>使用者可选择“计算样本量”或“自定样本量”。抽样为简单随机抽样，不富集应纳入记录；人工筛选后应纳入记录不足时，可按同样方式随机追加一批。</p>
+
+<h3>4.3 多轮合并</h3>
+<ul>
+<li>Test result 显示<b>全部已完成轮次的合并结果</b>，判定也按合并结果进行；只有一轮时按该轮判定。</li>
+<li>每个指标左侧为当前这一轮的数值，右侧为全部轮次的合并值（“All N rounds”）。</li>
+<li>合并时不论各轮使用的提示词或标准是否相同。由于早期轮次的提示词或标准可能与当前不同，合并结果不完全代表当前配置；审阅时应同时查看每轮单独的结果（见 Rounds 表）。</li>
+<li>已用完文献库全部记录时，库中每条应纳入记录的结果都已知，单侧下限等于实际敏感度。</li>
+<li>一轮通过后，在正式筛选开始前仍可选择再抽一轮（optional），例如用于检验新写入 notes 的效果；此后按全部轮次合并结果重新判定。</li>
+</ul>
+
+<div class="keep"><h3>4.4 需要报告的结果</h3>
+<div class="tw"><table class="keep">
+<tr><th>优先级</th><th>结果</th><th>计算与报告方法</th><th>依据</th></tr>
+<tr><td>1</td><td>流程敏感度与证据丢失率</td><td>敏感度及 Clopper-Pearson 精确 95% 置信区间、单侧 95% 下限；证据丢失率（false negative rate）= 1 − 敏感度；漏检数及占应纳入记录的百分比，逐篇列出漏检记录及三个模型的理由与引文</td><td>[4][8]</td></tr>
+<tr><td>2</td><td>工作量</td><td>比全人工双筛节省的比例 = 1 − Unclear 记录数 ÷（2 × 测试集记录数）；必须与证据丢失率一起报告</td><td>[4]</td></tr>
+<tr><td>3</td><td>完整分类结果</td><td>每个模型的混淆矩阵与三类交叉表；纳入、人工、排除三种去向的记录数</td><td>[4]</td></tr>
+<tr><td>4</td><td>主要分类指标</td><td>MCC，以及加权 MCC（漏检计 10 倍）；特异度只作参考</td><td>[4]</td></tr>
+<tr><td>5</td><td>稳定性与输出质量</td><td>随机抽 10% 的记录重复运行，报告结论改变的记录数；报告无法解析的输出与未通过核验的引文数</td><td>[4][9]</td></tr>
+<tr><td>6</td><td>数据泄漏风险</td><td>报告测试集文献的发表年份分布；条件允许时单独分析模型训练截止日期之后发表的记录</td><td>[4]</td></tr>
+</table></div></div>
+<p>界面上突出显示敏感度与单侧 95% 下限两个判定指标。验证报告（Excel）包含全部轮次：Summary（合并结果与通过条件）、Rounds（每轮一行）、Records 与 Missed（第一列为上传文件首列 ID，与同行标题、年份、DOI 一一对应）、Models、Registration（每轮的抽样设置、模型、提示词、notes 与标准）和 Notes（各轮 GPT 分析、多轮综合与标准修改建议）。</p>
+
+<h3>4.5 通过标准</h3>
+<p>判定使用全部轮次的合并结果，按以下顺序检查，<b>任一适用条件达标即通过</b>：</p>
+<div class="tw"><table class="keep">
+<tr><th>应纳入记录数</th><th>判定条件</th></tr>
+<tr><td>≥ 所需数 n</td><td>先看单侧 95% 下限 ≥ 95%；不达标时，再看敏感度 ≥ 95%</td></tr>
+<tr><td>29 至 n − 1</td><td>敏感度 ≥ 95%</td></tr>
+<tr><td>&lt; 29</td><td>不作判定（Not yet assessable），需继续抽取或增加轮次</td></tr>
+</table></div>
+<p>29 是无漏检时可证明敏感度 ≥ 90%（单侧 95%）的最小应纳入记录数，与 2026 年 Systematic Reviews 工作流研究中召回率 ≥ 0.90 的判定线一致 [10]。页面逐条列出各条件的数值与“达标 / 未达标 / 不适用”及原因。</p>
+<div class="note"><b>与上一版的区别与风险</b>：上一版要求单侧 95% 下限 ≥ 95%。v2 在下限不达标时继续检查敏感度点估计，因此实际起决定作用的是“敏感度 ≥ 95%（且至少 29 篇应纳入记录）”。例如 100 篇应纳入记录漏 4 篇，敏感度 96%，单侧下限约 91%，按 v2 判为通过，按上一版则不通过。这一标准大致相当于两人独立筛选的水平（敏感度约 97.5%），高于单人筛选（约 87%）[11][12]；人工金标准本身也有一定错误率 [13]。报告时应写明采用的是此标准，并同时给出下限与置信区间。</div>
+<p>未达标准时，审阅者也可以<b>人工批准</b>当前结果（Approve），或在试筛前选择<b>跳过试筛</b>（Skip）。两者都会记录在正式筛选报告中，正式筛选开始前可撤销。</p>
+
+<h3>4.6 错误分析与未达标的处理</h3>
+<ol>
+<li><b>错误分析</b>：一轮试筛只要出现以下任一情况，且未经人工批准，GPT-6.2 Astra（高推理）就读取该轮的验证报告，写出 3–5 条简短经验，加入 Screening notes。这一步无论该轮是否通过都会进行。之前未分析过的轮次会补做分析。<ul><li>漏检：人工判为应纳入，模型排除；</li><li>无效回复：某个模型的输出无法识别；</li><li>人工判排除、模型却未排除（进入 Unclear 或纳入），即增加了全文工作量的记录。</li></ul>分析区分提示词或标准的问题与可能的人工结果错误；对后一类记录，还说明未能排除的原因（某模型判不确定、缺少原文引文，或某条规则使模型倾向保守），以及如何在不漏检的前提下让明确应排除的记录被排除。</li>
+<li><b>多轮综合</b>：已分析的轮次达到 2 轮时，GPT 综合各轮分析，只保留反复出现或造成大部分漏检的经验，写成一段 “Synthesis of N pilot rounds” 放在 notes 末尾（再次综合时替换旧段落）。这段只写判断记录的规则，不写团队任务。</li>
+<li><b>补充提示词规则</b>：若多轮结果证明提示词缺少某条通用规则，GPT 在不改动任何纳排条目、不放宽也不收紧标准的前提下改写提示词，在抽取下一轮时保存；期间提示词若被人工修改，则不写入。</li>
+<li><b>标准修改建议</b>：只有当漏检确由某条标准的字面写法造成（人工的实际判断与条目字面不一致、模型按字面排除）时，GPT 才提出该条的最小改写，每次最多 5 条。建议逐条显示，由使用者接受、撤销或忽略；接受的修改在抽取下一轮时写入标准，提示词中的相同原文同步替换。之前各轮保留原有标准。</li>
+<li><b>重新试筛</b>：从剩余记录中随机抽取新的测试集。不能用同一个测试集反复调整后再报告结果；针对具体漏检记录的经验不会写入提示词，以免“看着答案考试”。</li>
+</ol>
+
+<h2>五、正式筛选</h2>
+<ol>
+<li><b>运行</b>：全部记录使用试筛登记的提示词、标准、Screening notes 和模型版本，按第三节的规则分流，结果为纳入、排除、不确定（Unclear）三类。之后修改的 notes 不会用于正式筛选。运行时的按钮与进度条与试筛相同，可随时停止，之后从停下处继续。</li>
+<li><b>排除</b>：三个模型一致排除，且满足第三节的三项条件，即为最终排除。v3 不再强制对自动排除做统计抽查；可选的 10% 人工核查见第六节。</li>
+<li><b>纳入与 Unclear</b>：都进入全文筛选，不需要在标题/摘要阶段人工复核。</li>
+<li><b>可选的 Unclear 复核</b>：点击结果行中 Unclear 的数字，弹窗逐条显示 Unclear 记录。
+<ul>
+<li>显示内容：标题、摘要，以及可展开的三个模型的判断与证据。</li>
+<li>审阅者可选择 Include 或 Exclude，理由选填；记录立即归类，计数同步更新。用 ‹ › 前后翻阅，也可撤回为 Unclear。未复核的记录仍按 Unclear 进入全文。</li>
+<li>三个模型都投了排除、却未自动排除的记录，弹窗会列出未满足的具体条件，例如 JEV 独立判断不是排除、没有可逐字核验的原文、JEV 无法确认某模型的理由。</li>
+<li>早期抽查或复核中标为“不确定”的记录也在列表中，可同样处理。</li>
+</ul></li>
+<li><b>中文翻译（可选）</b>：弹窗中的“翻译为中文”使用本机 Ollama 运行的 Gemma 4（31B）模型，翻译标题、摘要和两个模型的理由。
+<ul>
+<li>原文引文不翻译。药名、术语按规范中文译出，量表名、数字和注册号保留原样。</li>
+<li>免费，文字不离开 AIM-STEP 服务器所在的电脑。</li>
+<li>模型已加载时，每条完整摘要约 17–22 秒。中文模式下会提前翻译后面两条未复核的记录。</li>
+<li>译文仅供阅读，判断以英文原文为准。</li>
+</ul></li>
+<li><b>运行不受切换项目影响</b>：切换到其他项目或工具时，筛选页面保留在后台继续运行。刷新或关闭网页会停止运行，之后可从停下处继续。</li>
+<li><b>导出</b>：结果行中的 “Download screening report (Excel)” 随时可下载，未完成时也可以。
+<ul>
+<li>Summary 第一行写明状态：完成、完成但仍有若干 Unclear 未复核，或进行中。随后是纳入、排除、Unclear 的数量，Unclear 的复核情况（Unclear records reviewed by a human），以及 10% 核查情况（Automatic exclusions checked by a human）。</li>
+<li>Included、Excluded、Unclear 三张工作表逐条列出记录（Record ID 为上传文件首列 ID）、决定来源与理由。</li>
+<li>另有 Records（每条记录的三个模型判断、JEV 核对、证据与引文）、Exclusion audit、Models（含无效回复数）和 Registration（提示词全文、notes、标准、模型版本、试筛状态）。</li>
+</ul></li>
+<li><b>报告</b>：写明模型名称及版本、使用日期、提示词全文、Screening notes、分流规则、各轮试筛结果、批准或跳过情况、Unclear 的人工复核情况，以及是否做了 10% 自动排除核查及其结果 [5]。</li>
+</ol>
+
+<h2>六、自动排除记录的 10% 人工核查（可选）</h2>
+<p>v2 要求对自动排除的记录随机抽查，直到有 95% 的把握认为召回率 ≥ 95%（超几何停止准则 [1][2][3]）。按使用者 2026 年 12 月 14 日的决定，v3 不再要求这一统计抽查，满足条件的自动排除即为最终排除。按 2026 年 12 月 15 日的决定，改为提供一个<b>可选的 10% 随机人工核查</b>；不做核查不影响工具的任何其他功能和导出。</p>
+<ol>
+<li><b>入口</b>：结果行中 Excluded 的数字是一个按钮。全部记录筛完、且没有其他任务在运行时，点击即打开核查弹窗；条件未满足时，点击后显示原因（例如“已筛 x / y 条，点 Resume main screening 完成”），不抽样。</li>
+<li><b>抽样</b>：第一次打开时，从全部自动排除记录中随机抽取 ⌈10% × N⌉ 条（N 为自动排除总数）。随机种子由该项目正式筛选的种子派生，抽中的记录、种子、总数与时间一起保存，之后重新打开不会重抽，结果可复现。</li>
+<li><b>弹窗</b>：与 Unclear 复核弹窗完全相同——标题、摘要、可展开的三个模型判断与证据、Include / Exclude、选填理由、‹ › 翻阅、本机 Gemma 中文翻译。进度显示为“已核查 k / n 条（N 条自动排除的 10% 随机样本）”，可用 Undo 撤回。</li>
+<li><b>结果</b>：判为 Include 的记录改为纳入，进入全文筛选；判为 Exclude 的维持排除，并标记为已人工核查。人工判断优先于模型分流。</li>
+<li><b>报告</b>：Excel 报告的 Summary 写明核查进度、判为应纳入与确认排除的数量和随机种子；被核查记录的决定来源标为“Human check of an automatic exclusion (10% sample)”。若核查发现应纳入的记录，应在报告中写明数量，并考虑对其余自动排除记录扩大核查或回到试筛修订提示词。</li>
+</ol>
+<div class="note"><b>风险与解释</b>：10% 样本用于发现系统性误排除，不是统计停止准则，不能单独给出召回率的置信保证。若不做核查，自动排除的可靠性只由试筛验证支持，报告时应如实写明“正式筛选未对自动排除进行抽查”，并给出试筛的敏感度、单侧下限与置信区间。早期版本中已完成的统计抽查判断仍保留：判为应纳入的记录仍为纳入，判为不确定的进入 Unclear 列表。</div>
+<p>停止准则的计算方法（召回率 = R / (R + K)，K<sub>min</sub> = ⌊R(1 − r)/r⌋ + 1，p = C(N − K<sub>min</sub>, n) / C(N, n)）保留在 v2 中，供需要时使用。</p>
+
+<h2>七、与 v2 的主要变化</h2>
+<div class="tw"><table>
+<tr><th>方面</th><th>v2（Dec 14, 2026 上午）</th><th>v3 定稿（Dec 15, 2026）</th></tr>
+<tr><td>模型输出</td><td>只接受 yes / no / maybe</td><td>同时接受提示词自定的 INCLUDE / EXCLUDE / UNCLEAR</td></tr>
+<tr><td>试筛分析</td><td>仅在漏检且未通过时分析</td><td>出现漏检、无效回复或人工排除而模型未排除时都分析，通过也分析</td></tr>
+<tr><td>追加轮次</td><td>只在未通过时抽取下一轮</td><td>通过后、正式筛选开始前也可再抽一轮</td></tr>
+<tr><td>正式筛选的 Unclear</td><td>人工判断后决定去向（后改为直接进入全文）</td><td>默认进入全文；可在弹窗中逐条判为纳入或排除，并显示未自动排除的原因</td></tr>
+<tr><td>自动排除</td><td>须经统计抽查确认</td><td>满足条件即最终排除；可选 10% 随机人工核查（第六节）</td></tr>
+<tr><td>导出</td><td>完成后导出 CSV、RIS 等与 JSON 报告</td><td>随时可下载 Excel 报告，含状态与纳入 / 排除 / Unclear 分表</td></tr>
+<tr><td>翻译</td><td>—</td><td>本机 Gemma 4 免费翻译 Unclear 记录</td></tr>
+<tr><td>运行</td><td>8 条并发</td><td>8 条并发；切换项目或工具不中断</td></tr>
+</table></div>
+
+<h2>八、参考文献</h2>
+<ol>
+<li>Callaghan MW, Müller-Hansen F. Statistical stopping criteria for automated screening in systematic reviews. Systematic Reviews. 2020;9:273. <a href="https://doi.org/10.1186/s13643-020-01521-4">doi:10.1186/s13643-020-01521-4</a></li>
+<li>Callaghan M, Müller-Hansen F, Bond M, et al. Computer-assisted screening in systematic evidence synthesis requires robust and well-evaluated stopping criteria. Systematic Reviews. 2024. <a href="https://doi.org/10.1186/s13643-024-02699-7">doi:10.1186/s13643-024-02699-7</a></li>
+<li>Repke T, Tinsdeall F, Danilenko D, et al. Don’t stop me now, ’cause I’m having a good time screening: evaluation of stopping methods for safe use of priority screening in systematic reviews. Cochrane Evidence Synthesis and Methods. 2026. <a href="https://doi.org/10.1002/cesm.70068">doi:10.1002/cesm.70068</a></li>
+<li>LLM4SCREENLIT: Recommendations on assessing the performance of large language models for screening literature in systematic reviews. arXiv:2511.12635. 2025. <a href="https://arxiv.org/abs/2511.12635">arxiv.org/abs/2511.12635</a></li>
+<li>Cochrane, the Campbell Collaboration, JBI, and the Collaboration for Environmental Evidence. Position statement on artificial intelligence (AI) use in evidence synthesis. 2025. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC12594113/">PMC12594113</a></li>
+<li>Horizon scans can be accelerated using novel information retrieval and artificial intelligence tools. arXiv:2504.01627. 2025. <a href="https://arxiv.org/abs/2504.01627">arxiv.org/abs/2504.01627</a></li>
+<li>Tsujimoto Y, et al. Development and evaluation of prompts for a large language model to screen titles and abstracts in a living systematic review. BMJ Mental Health. 2025;28(1):e301762. <a href="https://doi.org/10.1136/bmjment-2025-301762">doi:10.1136/bmjment-2025-301762</a></li>
+<li>Clopper CJ, Pearson ES. The use of confidence or fiducial limits illustrated in the case of the binomial. Biometrika. 1934;26(4):404–413.</li>
+<li>Evaluating human and LLM screening workflows in a conceptually complex scoping review: recall–workload trade-offs and run-to-run consistency. arXiv:2608.26885. 2026. <a href="https://arxiv.org/abs/2608.26885">arxiv.org/abs/2608.26885</a></li>
+<li>Systematic Reviews. 2026. Workflow study using a recall threshold of 0.90. <a href="https://doi.org/10.1186/s13643-026-03397-2">doi:10.1186/s13643-026-03397-2</a></li>
+<li>Gartlehner G, Affengruber L, Titscher V, et al. Single-reviewer abstract screening missed 13 percent of relevant studies: a crowd-based, randomized controlled trial. Journal of Clinical Epidemiology. 2020;121:20–28. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC7368980/">PMC7368980</a></li>
+<li>Waffenschmidt S, Knelangen M, Sieben W, et al. Single screening versus conventional double screening for study selection in systematic reviews: a methodological systematic review. BMC Medical Research Methodology. 2019;19:132. <a href="https://doi.org/10.1186/s12874-019-0782-0">doi:10.1186/s12874-019-0782-0</a></li>
+<li>Wang Z, Nayfeh T, Tetzlaff J, O’Blenis P, Murad MH. Error rates of human reviewers during abstract screening in systematic reviews. PLoS One. 2020;15(1):e0227742. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC6959565/">PMC6959565</a></li>
+<li>Gates A, Gates M, DaRosa D, et al. Decoding semi-automated title-abstract screening: findings from a convenience sample of reviews. Systematic Reviews. 2020;9:272.</li>
+</ol>
+<p class="download-note">定稿 PDF 与本文件保存在 living-evidence/docs/screening-method/v3/（git 标签 screening-method-v3），另一份 PDF 在 AIM-STEP 文件夹：LLM辅助标题摘要筛选方案_v3_定稿.pdf</p></main>
