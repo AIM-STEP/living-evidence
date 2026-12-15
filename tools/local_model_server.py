@@ -53,6 +53,7 @@ import eligibility_hybrid_answer
 import eligibility_transport
 import eligibility_legacy_citations
 import eligibility_notebook
+import translation_policy
 from model_service_errors import public_error
 import fulltext_sources
 import fulltext_assistant
@@ -429,6 +430,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self._send_json(200, {"embeddings": vectors, "model": self.embed_model})
         try:
             payload = json.loads(self.rfile.read(length).decode("utf-8"))
+            # Every translation runs on the local model (translation_policy.py).
+            translation_policy.check(payload, self.model)
             if isinstance(payload, dict) and payload.get("provider") == "typesafe":
                 return self._typesafe(payload)
             if isinstance(payload, dict) and payload.get("provider") == "fulltext":
