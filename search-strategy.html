@@ -1049,10 +1049,11 @@ async function pubmedCount(term,signal){
   if(data.error||r?.ERROR||!/^\d+$/.test(String(r?.count??'')))throw new Error('PubMed did not return a valid record count.');
   return Number(r.count);
 }
+// Notes on words left out (screening, no source, syntax) and the Cochrane reviews used are kept with each
+// element's word record (wordAudit), not shown on the page.
 function showConceptNotes(notes,cochrane){
-  const reference=!cochrane?'':cochrane.error?'Cochrane reference not used: '+cochrane.error:cochrane.reviews.length?'Search words checked against the search strategies of '+cochrane.reviews.length+' Cochrane review'+(cochrane.reviews.length===1?'':'s')+': '+cochrane.reviews.map(r=>r.title+(r.year?' ('+r.year+')':'')).join('; ')+'.':'No open-access Cochrane review with a published search strategy was found for these elements.';
-  const text=[reference,...state.concepts.filter(c=>notes.get(c.id)).map(c=>c.label+': '+notes.get(c.id))].filter(Boolean).join('\n');
-  if(text)notice('generation-message',text,cochrane?.error||state.concepts.some(c=>notes.get(c.id))?'warning':'');
+  for(const c of state.concepts)if(c.wordAudit)c.wordAudit={...c.wordAudit,notes:notes.get(c.id)||''};
+  saveDraft();
 }
 
 function recallInputs(){
