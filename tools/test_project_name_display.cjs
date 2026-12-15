@@ -15,9 +15,10 @@ assert.equal(access(null).api.name(),'','the registry may not have loaded yet');
 const {api,listeners}=access([{id:'p1',name:'A'}]);let calls=0;api.onRegistry(()=>calls++);
 listeners['aimstep:project-registry'].at(-1)();listeners['aimstep:projects-ready'].at(-1)();assert.equal(calls,2,'renames and late loads re-render the name');
 const shell=fs.readFileSync(path.join(__dirname,'../app/tool-shell.js'),'utf8');
-for(const marker of ["projectName.className = 'tool-flow-project'","chinese ? '项目：' : 'Project: '",'window.AIMSTEPProjectAccess?.onRegistry?.(renderProject)','projectId && projectReady'])assert(shell.includes(marker),marker);
+for(const marker of ["projectName.className = 'tool-flow-project'","projectName.setAttribute('aria-label', (chinese ? '当前项目：' : 'Current project: ') + name)",'background:var(--brand-soft','window.AIMSTEPProjectAccess?.onRegistry?.(renderProject)','projectId && projectReady'])assert(shell.includes(marker),marker);
+assert(!shell.includes("'Project: '"),'no Project: prefix');
 for(const page of ['build-protocol','eligibility','search-strategy','title-abstract-screening','full-text-screening','extraction','risk-of-bias','analysis','certainty-of-evidence','drafting-manuscript']){
   const html=fs.readFileSync(path.join(__dirname,'../'+page+'.html'),'utf8');
   assert(html.includes('class="tool-flow"')&&html.includes('app/tool-shell.js')&&html.includes('app/project-access.js'),page+' carries the shared tool bar');
 }
-console.log('PASS project name: read from the registry, refreshed on registry events, shown by the shared tool bar on all ten tools');
+console.log('PASS project name: read from the registry, refreshed on registry events, shown as a highlighted chip (no \"Project:\" prefix) by the shared tool bar on all ten tools');
