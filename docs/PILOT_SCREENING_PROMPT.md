@@ -257,3 +257,9 @@ cd tools && python3 -B -m unittest test_typesafe_model.py
 - Human review time is not included.
 - The pilot timing sits beside the run button. Main screening timing sits under the progress bar, or under the result chips once screening is complete.
 - The reports record the time: "Model screening time" in the AI results and validation reports (per round, plus "Stability check time"), and in the Main screening report Summary.
+
+## 2026-12-15 · Entering a missing human decision on the page (option D)
+
+- Below the list of records still awaiting a human decision, each record (up to 20) shows its title, year, DOI, AIM-STEP ID and abstract. It has three buttons for the agreed human decision: Include, Exclude and Uncertain. Beyond 20 records, upload a file.
+- The decision is the reviewers' own. It is saved in the gold standard and recorded in `test.goldEntered` with its time. The validation report's Records sheet has a column "Human decision source": "Uploaded file" or "Entered in AIM-STEP <date>". The JSON report lists the entries as `reference.enteredInAimstep`.
+- Once every record has a decision, the result is calculated as before.

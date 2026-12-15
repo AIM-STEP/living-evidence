@@ -11,9 +11,11 @@ const test={ids:['r1','r2'],results:{r1:{},r2:{}},gold:{}};
 assert.equal(c.ensembleAwaitingGoldNotice(test),'','nothing uploaded yet: no notice');
 test.gold={r2:'yes'};
 assert.deepEqual([...c.ensembleAwaitingGold(test)],['r1']);
-assert.equal(c.ensembleAwaitingGoldNotice(test),'Human screening results are saved for 1 of 2 records. Still awaiting a human decision: AIM-STEP ID r1 · RefID R1 · Trial one (2020) · DOI 10.1/a. Upload a file with this record to complete the gold standard; Download test set now lists only the records still awaiting a decision.');
+assert.equal(c.ensembleAwaitingGoldNotice(test),'Human screening results are saved for 1 of 2 records. Still awaiting a human decision: AIM-STEP ID r1 · RefID R1 · Trial one (2020) · DOI 10.1/a. Enter the agreed human decision below, or upload a file with this record; Download test set now lists only the records still awaiting a decision.');
 test.gold.r1='no';
 assert.equal(c.ensembleAwaitingGoldNotice(test),'','complete results: no notice');
 assert(!html.includes('awaiting gold-standard decisions.'),'an incomplete file is no longer refused');
 assert(html.includes("'Upload remaining human screening results'"));
-console.log('PASS partial human results: saved, missing records named with their IDs, completed by another upload');
+for(const marker of ['id="ensemble-gold-entry"','data-gold-entry=','Agreed human decision:',"goldEntered:{...test.goldEntered,[id]:{decision,at:now()}}",
+  "'Human decision source'","'Entered in AIM-STEP '","enteredInAimstep:test.goldEntered||{}","row[19]==='Missed eligible record'"])assert(html.includes(marker),marker);
+console.log('PASS partial human results: saved, missing records named with their IDs, completed by another upload or entered on the page with its source recorded');

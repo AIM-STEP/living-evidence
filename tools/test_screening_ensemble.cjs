@@ -274,7 +274,7 @@ el('ensemble-size-prevalence').value='100';
   assert.equal(sheets[1].rows.length,2,'One row per round');
   assert.equal(sheets[2].rows.length,51,'One row per test record');
   assert.equal(JSON.stringify(sheets[2].rows[0].slice(0,4)),JSON.stringify(['Record ID','Title','Year','DOI']),'Record ID is the first column');
-  assert.equal(sheets[2].rows[1][4],'Include');assert.equal(sheets[2].rows[1][18],'Eligible, kept');
+  assert.equal(sheets[2].rows[1][4],'Include');assert.equal(sheets[2].rows[1][19],'Eligible, kept');assert.equal(sheets[2].rows[1][7],'Uploaded file','the source of each human decision is named');
   // Each row's Record ID is the uploaded file's first-column ID for that same record.
   for(const [i,id] of test.ids.entries()){
     const row=sheets[2].rows[i+1],own=test.referenceOriginal?.ids?.[id]||id;
