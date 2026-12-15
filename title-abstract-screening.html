@@ -560,10 +560,9 @@ async function loadSource({persist=true,includeReturns=true}={}){
   for(const run of searchRuns.filter(r=>imported.has(r.id)))batches.push({key:'search:'+run.id,at:imported.get(run.id),records:(Array.isArray(data?.records)?data.records:[]).filter(r=>(r?.provenance||[]).some(p=>p.runId===run.id)).map(r=>({...r,provenance:(r.provenance||[]).filter(p=>p.runId===run.id)}))});
   for(const run of imports)batches.push({key:'local:'+run.id,at:run.startedAt,records:Array.isArray(run.records)?run.records:[]});
   batches.sort((a,b)=>String(a.at||'').localeCompare(String(b.at||'')));
-  const prepared=batches.map(batch=>({...batch,records:batch.records.map(r=>cleanRecord(r,null))}));
-  const dedup=AimstepDedup.run(prepared);
+  const dedup=dedupBatches(batches);
   let records=dedup.records,studyLinks=null,studyLinksError='';
-  if(globalThis.AimstepStudyLinks){try{studyLinks=await AimstepStudyLinks.sync(scope,records);records=studyLinks.records;}catch(e){studyLinksError='Study links could not be saved. Reports remain available for screening.';}}
+  if(globalThis.AimstepStudyLinks){try{studyLinks=await syncStudyLinks(records);records=studyLinks.records;}catch(e){studyLinksError='Study links could not be saved. Reports remain available for screening.';}}
   dedupStats={byImport:dedup.stats,total:dedup.total,possible:dedup.possible};
   // The shared eligibility dialog saves its imports/edits to this current
   // workspace. Search snapshots and legacy uploads are history, never fallbacks.
@@ -585,6 +584,45 @@ async function loadSource({persist=true,includeReturns=true}={}){
   if(numbersChanged&&persist&&!synchronized)await save();
   if(persist&&!sourceError&&typeof syncDecisionPolicy==='function')await syncDecisionPolicy();
   if(persist&&globalThis.AimstepScreeningPrompt&&screeningStagesReady()&&!sourceError)await syncPromptVersion();
+}
+// Deduplication takes seconds for a few thousand records (roughly quadratic), and the source is re-read
+// every 5 s. It reruns only when the imported records change.
+let dedupCache=null;
+function dedupBatches(batches){
+  const key=textHash(batches);
+  if(dedupCache?.key!==key){
+    const prepared=batches.map(batch=>({...batch,records:batch.records.map(r=>cleanRecord(r,null))}));
+    dedupCache={key,result:AimstepDedup.run(prepared)};
+  }
+  return copyOf(dedupCache.result);
+}
+// Study-report linking is as slow as deduplication. It reruns only when the deduplicated records or
+// the saved link memory (which full-text screening may update) change.
+let studyLinksCache=null;
+const copyOf=value=>typeof structuredClone==='function'?structuredClone(value):JSON.parse(JSON.stringify(value));
+function textHash(value){
+  const json=JSON.stringify(value??null);
+  let h=2166136261;
+  for(let i=0;i<json.length;i++){h^=json.charCodeAt(i);h=Math.imul(h,16777619)}
+  return json.length+':'+(h>>>0).toString(16);
+}
+function savedLinkMemory(){
+  return new Promise(resolve=>{
+    try{
+      const request=indexedDB.open('aimstep-study-links',1);
+      request.onupgradeneeded=()=>request.result.createObjectStore('projects',{keyPath:'id'});
+      request.onerror=()=>resolve(null);
+      request.onsuccess=()=>{const db=request.result;try{const read=db.transaction('projects').objectStore('projects').get(scope);read.onsuccess=()=>{db.close();resolve(read.result?.memory??null)};read.onerror=()=>{db.close();resolve(null)}}catch(e){db.close();resolve(null)}};
+    }catch(e){resolve(null)}
+  });
+}
+async function syncStudyLinks(records){
+  const key=dedupCache?.key+'|'+textHash(await savedLinkMemory());
+  if(studyLinksCache?.key!==key){
+    const result=await AimstepStudyLinks.sync(scope,records);
+    studyLinksCache={key:dedupCache?.key+'|'+textHash(result.memory),result};
+  }
+  return copyOf(studyLinksCache.result);
 }
 function stale(){return !!workspace&&(workspace.sourceSig!==source.sourceSig||workspace.criteriaSig!==source.criteriaSig)}
 function screeningStagesReady(){return !globalThis.AimstepEligibilityLibrary?.screeningCriteriaHandoffBlock?.(localStorage,scope)&&AimstepScreeningStages.valid(workspace?.screeningStages,source.criteria,source.criteriaSig)}
@@ -2139,18 +2177,25 @@ window.addEventListener('resize',()=>setResultsExportOpen(false));
 window.addEventListener('scroll',()=>setResultsExportOpen(false),true);
 let refreshPromise=null;
 function refreshSource(){
-  if(!workspace||busy||importing||fullReviewSaving||exclusionDrafts.size||stagesDialog.open||window.screeningCriteriaDialog?.active||(globalThis.AimstepScreeningPrompt&&screeningPromptEditor?.isOpen())||document.visibilityState==='hidden')return Promise.resolve();
+  if(!workspace||busy||importing||fullReviewSaving||exclusionDrafts.size||stagesDialog.open||window.screeningCriteriaDialog?.active||(globalThis.AimstepScreeningPrompt&&screeningPromptEditor?.isOpen())||!screeningShown())return Promise.resolve();
   if(refreshPromise)return refreshPromise;
-  let failure='';busy='source-refresh';
+  let failure='',changed=false;busy='source-refresh';
   refreshPromise=(async()=>{
-    const before=fingerprint([source.sourceSig,source.criteriaSig,source.runs.map(r=>[r.id,r.updatedAt,r.downloaded]),source.dedup?.pairs,source.dedup?.total]);
+    const before=fingerprint([source.sourceSig,source.criteriaSig,source.runs.map(r=>[r.id,r.updatedAt,r.downloaded]),source.dedup?.pairs,source.dedup?.total,sourceError,source.studyLinksError]);
     await loadSource();
-    const after=fingerprint([source.sourceSig,source.criteriaSig,source.runs.map(r=>[r.id,r.updatedAt,r.downloaded]),source.dedup?.pairs,source.dedup?.total]);
+    const after=fingerprint([source.sourceSig,source.criteriaSig,source.runs.map(r=>[r.id,r.updatedAt,r.downloaded]),source.dedup?.pairs,source.dedup?.total,sourceError,source.studyLinksError]);
     if(before!==after){
-      render();publishSummary();
+      changed=true;render();publishSummary();
     }
-  })().catch(e=>{failure='Could not sync search results: '+e.message}).finally(()=>{refreshPromise=null;busy='';render();if(failure)showNotice('source-notice',failure,'error')});
+  })().catch(e=>{failure='Could not sync search results: '+e.message}).finally(()=>{refreshPromise=null;busy='';if(changed||failure)render();if(failure)showNotice('source-notice',failure,'error')});
   return refreshPromise;
+}
+// The project page keeps this document mounted, hidden, while other tools are open. A hidden document
+// does no background re-reads; it re-reads when it is shown again (aimstep:frame-shown).
+function screeningShown(){
+  if(document.visibilityState==='hidden')return false;
+  try{const frame=window.frameElement;if(frame&&!frame.getClientRects().length)return false}catch(e){}
+  return true;
 }
 window.addEventListener('storage',e=>{
   if(e.key===searchKey||e.key===searchSummaryKey||e.key===eligibilityKey)refreshSource();

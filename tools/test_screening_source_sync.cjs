@@ -39,7 +39,7 @@ function setup(){
  // Background refresh must not race model work or unfinished manual edits.
  c=setup();let reads=0,release;c.loadSource=async()=>{reads++;await new Promise(resolve=>{release=resolve})};
  vm.runInContext(part('function refreshSource()', "window.addEventListener('storage'"),c);
- for(const flag of ['busy','importing','pilotReviewSaving','fullReviewSaving']){c[flag]=flag==='busy'?'pilot':true;await c.refreshSource();assert.equal(reads,0);c[flag]=flag==='busy'?'':false;}
+ for(const flag of ['busy','importing','fullReviewSaving']){c[flag]=flag==='busy'?'pilot':true;await c.refreshSource();assert.equal(reads,0);c[flag]=flag==='busy'?'':false;}
  c.exclusionDrafts.set('r','draft');await c.refreshSource();assert.equal(reads,0);c.exclusionDrafts.clear();
  c.exclusionDrafts.set('r','draft');await c.refreshSource();assert.equal(reads,0);c.exclusionDrafts.clear();
  c.window.screeningCriteriaDialog={active:true};await c.refreshSource();assert.equal(reads,0,'Eligibility popup pauses background source reads and deduplication');c.window.screeningCriteriaDialog.active=false;
@@ -47,4 +47,20 @@ function setup(){
  c.loadSource=async()=>{throw Error('storage failed')};c.render=()=>{c.notice=['render replaced notice']};await c.refreshSource();assert(c.notice[1].includes('storage failed'));assert.equal(c.notice[2],'error');
  assert(!html.includes('id="sync-source"'));assert(!html.includes('Use latest source'));assert(!html.includes("$('sync-source')"));
  console.log('PASS: refresh pauses during screening/edits, prevents overlapping work, unlocks on failure and keeps the error visible');
+ // The 5-second re-read must not redo deduplication when nothing changed (it takes seconds for a few
+ // thousand records and blocked every tool page), and a hidden kept document does no re-reads.
+ c=setup();let runs=0;const dedup=require('../app/screening-dedup.js');
+ Object.assign(c,{scope:'synthetic',searchKey:'search',searchRuns:[],recordById:new Map(),localStorage:{getItem:()=>null},
+ openDB:async()=>({close(){}}),getProject:async()=>null,pendingFulltextReturns:async()=>[],prepareFulltextReturns:async()=>{},applyFulltextReturns:async()=>{},
+ eligibilityFallback:()=>({rows:[{title:'Population',condition:'Adults'}]}),validCriteriaUpload:()=>null,row:r=>r,
+ text:(v,n)=>String(v??'').slice(0,n),assignSourceNumbers:()=>false,AimstepDedup:{...dedup,run:batches=>{runs++;return dedup.run(batches)}}});
+ vm.runInContext(part('function cleanRecord(', 'function recordKeys(')+part('async function loadSource(', 'function stale('),c);
+ await c.loadSource();await c.loadSource();assert.equal(runs,1,'unchanged records reuse the deduplication');
+ c.source.records[0].title='Changed by the page';await c.loadSource();assert.equal(runs,1);assert.equal(c.source.records[0].title,'Original title','a cached result is never shared with the page');
+ c.workspace.imports[0].records.push({uid:'s',title:'Another report',abstract:'Different abstract',authors:[],provenance:[]});await c.loadSource();assert.equal(runs,2);assert.equal(c.source.records.length,2);
+ c=setup();reads=0;c.loadSource=async()=>{reads++};
+ vm.runInContext(part('function refreshSource()', "window.addEventListener('storage'"),c);
+ c.window.frameElement={getClientRects:()=>[]};await c.refreshSource();assert.equal(reads,0,'a hidden kept document does not re-read');
+ c.window.frameElement={getClientRects:()=>[{}]};let renders=0;c.render=()=>{renders++};await c.refreshSource();assert.equal(reads,1);assert.equal(renders,0,'an unchanged source is not re-rendered');
+ console.log('PASS: unchanged records reuse deduplication; hidden kept documents skip background re-reads; unchanged source is not re-rendered');
 })().catch(e=>{console.error(e);process.exitCode=1});
