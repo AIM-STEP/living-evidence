@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <script src="app/project-access.js?v=20261215-project-name-1"></script>
-<script src="app/eligibility-release.js?v=20261215-criteria-release-66"></script>
-<script src="app/secure-origin.js?v=20261215-criteria-release-66"></script>
+<script src="app/eligibility-release.js?v=20261215-criteria-release-67"></script>
+<script src="app/secure-origin.js?v=20261215-criteria-release-67"></script>
 <script src="app/online-model.js?v=20261215-keep-running"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -270,7 +270,7 @@ body.tool-page:not([data-ready]) main.wrap>:not(.tool-flow){visibility:hidden}
 <section class="panel">
 <div class="panel-head pilot-panel-head"><div class="pilot-title-actions"><h2 data-ui-localize>Main screening</h2><span class="main-summary" id="main-summary" hidden></span></div><div class="toolbar"><button class="btn small clear-action" id="clear-full" type="button" aria-label="Clear main screening" data-ui-localize><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V4h6v2M5 6l1 14h12l1-14M10 10v6M14 10v6"/></svg>Clear</button><button class="collapse-toggle" type="button" id="toggle-full" aria-expanded="true" aria-controls="full-body" title="Collapse Main screening"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.4 15.4 12 10.8l4.6 4.6L18 14l-6-6-6 6z"/></svg><span class="sr-only" data-ui-localize>Collapse Main screening</span></button></div></div>
 <div class="panel-body" id="full-body">
-<div id="ensemble-full-content" hidden><div id="ensemble-main"></div><p class="hint" id="ensemble-full-status" role="status"></p></div>
+<div id="ensemble-full-content" hidden><input id="main-results-file" type="file" accept=".xlsx,.csv,.tsv,.txt,.ris,.bib,.enw,.xml,.json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/tab-separated-values,text/plain,application/json" hidden><div id="ensemble-main"></div><p class="hint" id="ensemble-full-status" role="status"></p></div>
 <p class="hint" id="legacy-full-heading" hidden>Previous Main screening results</p>
 <div id="legacy-full">
 
@@ -350,7 +350,7 @@ body.tool-page:not([data-ready]) main.wrap>:not(.tool-flow){visibility:hidden}
 
 <script src="app/screening-prompt.js?v=20261211-word-import-1"></script>
 <script src="app/screening-prompt-editor.js?v=20261214-apply-notes-1"></script>
-<script src="app/eligibility-reset.js?v=20261215-criteria-release-66"></script><script src="app/eligibility-library.js?v=20261213-not-generated-1"></script><script src="app/search-criteria-editor.js?v=20261119-clear-criteria-1"></script><script src="app/screening-criteria-dialog.js?v=20261215-criteria-release-66"></script><script>
+<script src="app/eligibility-reset.js?v=20261215-criteria-release-67"></script><script src="app/eligibility-library.js?v=20261213-not-generated-1"></script><script src="app/search-criteria-editor.js?v=20261119-clear-criteria-1"></script><script src="app/screening-criteria-dialog.js?v=20261215-criteria-release-67"></script><script>
 window.AIMSTEPProjectAccess?.run(function(){
 
 'use strict';
@@ -1504,6 +1504,30 @@ async function xlsxRows(bytes){
     if(rows.length)return rows;
   }
   return null;
+}
+// Every worksheet with cells, by its tab name, in workbook order.
+async function xlsxSheets(bytes){
+  const book=await zipEntry(bytes,'xl/workbook.xml'),rels=await zipEntry(bytes,'xl/_rels/workbook.xml.rels');
+  const sharedXml=await zipEntry(bytes,'xl/sharedStrings.xml'),shared=sharedXml?[...xmlDoc(sharedXml).getElementsByTagName('si')].map(si=>[...si.getElementsByTagName('t')].map(t=>t.textContent).join('')):[];
+  const targets=new Map(rels?[...xmlDoc(rels).getElementsByTagName('Relationship')].map(r=>[r.getAttribute('Id'),r.getAttribute('Target')]):[]);
+  const list=book?[...xmlDoc(book).getElementsByTagName('sheet')].map((sheet,i)=>{
+    const rid=[...sheet.attributes].find(a=>/(^|:)id$/.test(a.name)&&a.name!=='sheetId')?.value,target=targets.get(rid)||'worksheets/sheet'+(i+1)+'.xml';
+    return {name:sheet.getAttribute('name')||'Sheet'+(i+1),path:target.startsWith('/')?target.slice(1):'xl/'+target.replace(/^\.\//,'')};
+  }):[];
+  const out=[];
+  for(const {name,path} of list){
+    const xml=await zipEntry(bytes,path);if(!xml)continue;
+    const grid=[];
+    for(const c of xmlDoc(xml).getElementsByTagName('c')){
+      const ref=c.getAttribute('r')||'',m=ref.match(/^([A-Z]+)(\d+)$/);if(!m)continue;
+      const col=[...m[1]].reduce((v,ch)=>v*26+ch.charCodeAt(0)-64,0)-1,rowIndex=Number(m[2])-1,type=c.getAttribute('t'),v=c.getElementsByTagName('v')[0]?.textContent??'';
+      (grid[rowIndex]||=[])[col]=type==='s'?shared[Number(v)]??'':type==='inlineStr'?[...c.getElementsByTagName('t')].map(t=>t.textContent).join(''):v;
+    }
+    const rows=grid.filter(Boolean).map(r=>Array.from(r,v=>v??'')).filter(r=>r.some(v=>String(v).trim()));
+    if(rows.length)out.push({name,rows});
+  }
+  if(!out.length){const rows=await xlsxRows(bytes);if(rows)out.push({name:'Sheet1',rows});}
+  return out;
 }
 async function xlsxCriteria(bytes,origin){
   const rows=await xlsxRows(bytes);
@@ -2852,7 +2876,7 @@ function ensembleMainCountsHtml(main,actions=false){
   const excluded=actions&&ensembleAutoExcluded(main).length?'<button class="main-count excluded" type="button" data-ensemble="excluded-open"'+(busy?' disabled':'')+' title="Check a 10% random sample of the automatic exclusions">'+inner('Excluded',counts.excluded,excludedNote)+'</button>':
     chip('excluded','Excluded',counts.excluded,excludedNote);
   return '<div class="main-counts" aria-label="Main screening results">'+chip('included','Included',counts.included)+excluded+unclear+
-    (actions?ensembleButton('main-excel','Download screening report (Excel)',!!busy):'')+'</div>';
+    (actions?ensembleButton('main-excel','Download screening report (Excel)',!!busy)+ensembleButton('main-upload','Upload screening results',!!busy):'')+'</div>';
 }
 function ensembleMainOverviewHtml(main){
   return ensembleMainCountsHtml(main,true)+ensembleRunTimingHtml('full',main);
@@ -3009,7 +3033,7 @@ function ensembleMainDecisions(){
   const main=ensembleState().main,audit=ensembleAudit();
   return source.records.map(r=>{
     const id=r.uid,result=main.results[id]||{},human=main.human[id],auditVote=main.auditVotes[id],d=ensembleFinal(id,audit,main);
-    const by=human?(human.unclearReview?'Human review of an Unclear record':human.exclusionCheck?'Human check of an automatic exclusion (10% sample)':'Human review'):auditVote?'Exclusion audit':result.route==='include'?'Models':result.route==='human'?'Models (uncertain, sent to full text without review)':
+    const by=human?(human.uploaded?'Uploaded screening results ('+human.uploaded+')':human.unclearReview?'Human review of an Unclear record':human.exclusionCheck?'Human check of an automatic exclusion (10% sample)':'Human review'):auditVote?'Exclusion audit':result.route==='include'?'Models':result.route==='human'?'Models (uncertain, sent to full text without review)':
       audit?.conclusion==='passed'?'Models (exclusion audit passed)':'Models (all three excluded with verified abstract evidence; exclusion audit not completed)';
     const quotes=(result.evidence||[]).filter(e=>e.quote).map(e=>e.dimension+': "'+e.quote+'"').join(' | ');
     const reason=(human||auditVote)?.reason||(d==='no'?quotes||result.raw?.gpt?.reason||'':result.route==='human'&&!human?result.raw?.gpt?.reason||'':'');
@@ -3504,6 +3528,74 @@ async function importEnsembleReference(contents){
   await ensembleCommit(()=>Object.assign(test,{votes,gold,goldEntered,approved,referenceImportedAt:now(),referenceCriteriaSig,referenceOriginal:original}),()=>Object.assign(test,previous));
   ensembleFastReport.delete(test);
   ensembleStatus.pilot=changed&&ensembleReferenceComplete(test)?'Human screening results updated: '+changed.toLocaleString()+' saved '+(changed===1?'decision':'decisions')+' changed; the result was recalculated.'+(previous.approved?' The earlier approval was withdrawn.':''):'';
+  render();
+}
+// Processed Main screening results uploaded back (user request, 2026-12-16): the downloaded screening report with
+// rows moved between its Included, Excluded and Unclear sheets or its Final decision edited, or any file with a
+// record ID, DOI or title column and a decision column. Each record whose uploaded decision differs from the one
+// shown is saved as a human decision (Decided by: Uploaded screening results); the others are left as they are.
+// A record given two different new decisions in the same workbook is reported and nothing is saved.
+const ENSEMBLE_GROUP_SHEETS={included:'yes',excluded:'no',unclear:'maybe'};
+function ensembleMainUploadEntries(sheets){
+  const sources=[],groups=sheets.filter(x=>ENSEMBLE_GROUP_SHEETS[x.name.trim().toLowerCase()]);
+  for(const sheet of groups){
+    const decision=ENSEMBLE_GROUP_SHEETS[sheet.name.trim().toLowerCase()];
+    // The report's own placeholder rows ("No records") have no ID, DOI or title and are not matched.
+    sources.push(...ensembleTableEntries(sheet.rows,{decisions:false}).map(entry=>({...entry,final:decision,sheet:sheet.name})));
+  }
+  for(const sheet of sheets.filter(x=>!groups.includes(x))){
+    let entries;
+    try{entries=ensembleTableEntries(sheet.rows);}catch(_){continue;}
+    sources.push(...entries.filter(entry=>entry.final||entry.invalid).map(entry=>({...entry,sheet:sheet.name})));
+  }
+  return sources;
+}
+function ensembleMainCategory(main,id){
+  const human=main.human[id]||main.auditVotes[id];
+  if(human)return human.decision==='no'?'no':human.decision==='maybe'?'maybe':'yes';
+  const route=main.results[id]?.route;
+  return route==='exclude'?'no':route==='human'?'maybe':'yes';
+}
+async function importMainResults(entries,file){
+  await ensembleAfterRefresh();
+  const main=ensembleCurrent()?ensembleState()?.main:null;
+  if(!main)throw new Error('Run Main screening before uploading screening results.');
+  const normal=value=>String(value||'').toLowerCase().replace(/^https?:\/\/(dx\.)?doi\.org\//,'').replace(/[^a-z0-9]/g,'');
+  const byKey=new Map(),byDoi=new Map(),byTitle=new Map();
+  const add=(map,key,id)=>{if(key)map.set(key,map.has(key)&&map.get(key)!==id?null:id);};
+  for(const r of source.records){
+    add(byKey,r.uid,r.uid);
+    for(const value of String(importFileId(r)?.value||'').split(';'))add(byKey,value.trim(),r.uid);
+    for(const a of ensembleState().archives||[])add(byKey,a.test?.referenceOriginal?.ids?.[r.uid],r.uid);
+    add(byKey,ensembleState().test?.referenceOriginal?.ids?.[r.uid],r.uid);
+    add(byDoi,normal(r.doi),r.uid);add(byTitle,normal(r.title),r.uid);
+  }
+  const wanted=new Map(),conflicts=[];let unmatched=0,unscreened=0,invalid='';
+  for(const entry of entries){
+    const id=entry.keys.map(key=>byKey.get(key)).find(Boolean)||byDoi.get(normal(entry.doi))||byTitle.get(normal(entry.title));
+    if(!id){if(entry.keys.length||entry.doi||entry.title)unmatched++;continue;}
+    if(entry.invalid){invalid||=entry.invalid;continue;}
+    if(!entry.final)continue;
+    if(!main.results[id]){unscreened++;continue;}
+    // Only a decision that differs from the one shown is a change; unchanged rows (for example the stale Final
+    // decision column beside a row moved to another sheet) do not count against it.
+    if(entry.final===ensembleMainCategory(main,id))continue;
+    const prior=wanted.get(id);
+    if(prior&&prior!==entry.final)conflicts.push(recordById.get(id)?.title||id);
+    wanted.set(id,entry.final);
+  }
+  if(invalid)throw new Error('Unrecognised screening decision "'+invalid+'". Use Include, Exclude or Unclear.');
+  if(conflicts.length)throw new Error('The file gives '+conflicts.length.toLocaleString()+' '+(conflicts.length===1?'record':'records')+' two different decisions, for example "'+conflicts[0]+'". Keep one decision per record and upload again.');
+  const matched=entries.length-unmatched;
+  if(!matched)throw new Error('None of the records in the file match Screening source.');
+  const previous={human:main.human,audit:main.audit},human={...main.human},moved={yes:0,no:0,maybe:0};
+  for(const [id,decision] of wanted){human[id]={decision,reason:'',at:now(),uploaded:file};moved[decision]++;}
+  if(wanted.size)await ensembleCommit(()=>{main.human=human;ensembleUpdateAuditR(main);},()=>Object.assign(main,previous));
+  log('main-screening-imported',{file,changed:wanted.size,unmatched});
+  const left=[[unmatched,'not found in Screening source'],[unscreened,'not yet screened by the models']].filter(([n])=>n).map(([n,why])=>n.toLocaleString()+' '+why);
+  ensembleStatus.full='Uploaded '+file+': '+(wanted.size?wanted.size.toLocaleString()+' '+(wanted.size===1?'decision':'decisions')+' changed ('+
+    [['yes','Included'],['no','Excluded'],['maybe','Unclear']].filter(([k])=>moved[k]).map(([k,label])=>moved[k].toLocaleString()+' to '+label).join(', ')+')':'no decision changed')+
+    '.'+(left.length?' Rows left out: '+left.join('; ')+'.':'');
   render();
 }
 // Pilot test set chosen by the reviewer instead of drawn at random (user request, 2026-12-15). The file's
@@ -4048,6 +4140,8 @@ async function ensembleApplySynthesisPrompt(){
 }
 async function ensembleAction(action,id){
   if(action==='stop'){controller?.abort();return;}
+  // Opened at once, while the click still counts as the user's, before anything is awaited.
+  if(action==='main-upload'){$('main-results-file').click();return;}
   await ensembleAfterRefresh();
   const state=ensembleState(),test=state?.test,main=state?.main;
   if(action==='next-round'){
@@ -4384,6 +4478,19 @@ function bindEnsemble(){
       }else await importEnsembleReference(await file.text());
     }
     catch(error){ensemblePilotNotice(error.message);}
+  });
+  const mainFile=$('main-results-file');
+  mainFile.addEventListener('change',async()=>{
+    const file=mainFile.files?.[0];
+    mainFile.value='';
+    if(!file)return;
+    try{
+      if(busy)throw new Error('Wait until the models finish screening, then upload the results.');
+      if(/\.xls$/i.test(file.name))throw new Error('Older Excel (.xls) files cannot be read. Save the file as Excel (.xlsx) or CSV.');
+      const entries=/\.xlsx$/i.test(file.name)?ensembleMainUploadEntries(await xlsxSheets(new Uint8Array(await file.arrayBuffer())))
+        :ensembleReferenceEntries(await file.text());
+      await importMainResults(entries,file.name);
+    }catch(error){ensembleStatus.full=error.message;render();}
   });
   $('unclear-review-close')?.addEventListener('click',()=>ensembleAction('unclear-close').catch(()=>{}));
   $('unclear-review-body')?.addEventListener('click',async event=>{
