@@ -9,6 +9,19 @@
   // Dynamic localisation is opt-in for interface controls and status regions.
   // Data cells, research prose and generated documents are deliberately excluded.
   const ui = '[data-ui-localize],button,option,th,label,summary,[role="status"],[role="alert"],.notice,.hint,.empty,.empty-state,.badge,.sr-only,.toast';
+  // Catalog keys with {0}, {1}… are templates for messages built from parts, such as
+  // "Screening {0} of {1} records…". They are indexed by their literal start.
+  const templates = [];
+  for (const [source, target] of Object.entries(catalog)) {
+    if (!/\{\d+\}/.test(source)) continue;
+    const parts = source.split(/(\{\d+\})/);
+    const pattern = new RegExp('^' + parts.map(p => /^\{\d+\}$/.test(p) ? '([\\s\\S]*?)' : p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('') + '$');
+    const slots = parts.filter(p => /^\{\d+\}$/.test(p)).map(p => Number(p.slice(1, -1)));
+    templates.push({prefix: parts[0], pattern, slots, target});
+  }
+  templates.sort((a, b) => b.prefix.length - a.prefix.length);
+  // Pages that mark <body data-ui-localize-all> localise every interface text, not only controls.
+  let everywhere = false;
   let language = 'en';
   let observer;
   let toggle;
@@ -36,6 +49,14 @@
       [/^Stop \((\d+)\)$/, m => '停止（' + m[1] + '）']
     ];
     for (const [pattern, render] of patterns) { const match = s.match(pattern); if (match) return render(match); }
+    for (const template of templates) {
+      if (!s.startsWith(template.prefix)) continue;
+      const match = s.match(template.pattern);
+      if (!match) continue;
+      const values = [];
+      template.slots.forEach((slot, i) => { const value = match[i + 1]; values[slot] = Object.hasOwn(catalog, normalize(value)) ? catalog[normalize(value)] : value; });
+      return template.target.replace(/\{(\d+)\}/g, (_, n) => values[n] ?? '');
+    }
     return text;
   }
   function sourceValue(map, object, value) {
@@ -44,7 +65,7 @@
   }
   function textNode(node) {
     const el = node.parentElement;
-    if (!el || el.closest(skip) || !el.closest(ui)) return;
+    if (!el || el.closest(skip) || (!everywhere && !el.closest(ui))) return;
     const source = sourceValue(originals, node, node.nodeValue);
     const translated = translate(source);
     if (translated === source && !originals.has(node)) return;
@@ -115,6 +136,7 @@
     window[name] = message => original(window.AIMSTEP.t(message));
   }
   function init() {
+    everywhere = document.body.hasAttribute('data-ui-localize-all');
     toggle = document.getElementById('lang-toggle');
     if (!toggle) {
       toggle = document.createElement('button');

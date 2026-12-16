@@ -1,0 +1,81 @@
+/* Compact layout shared by Eligibility criteria, Search strategy and Title and abstract screening.
+   Loaded last on those pages (body.tool-compact), so it refines spacing without changing the page framework. */
+body.tool-compact {
+  --compact-gap: 14px;
+  --compact-pad: 16px;
+  --compact-btn-bg: #f4f5fa;
+  --compact-btn-border: #d6dbe6;
+  --compact-btn-ink: #33435c;
+}
+
+/* Page frame: less space above, between and below the panels. */
+body.tool-compact > main.wrap { padding: 16px 0 32px; }
+body.tool-compact main .tool-flow { margin-bottom: var(--compact-gap); padding-bottom: 12px; row-gap: 4px; }
+body.tool-compact main :is(.layout, .columns) { gap: var(--compact-gap); }
+body.tool-compact main :is(.stack, .right-column, .left-column) { gap: var(--compact-gap); }
+body.tool-compact main .panel { border-radius: 10px; }
+body.tool-compact main :is(.left-column, .right-column) > .panel { margin: 0 0 var(--compact-gap); }
+body.tool-compact main .right-column .references { margin-top: var(--compact-gap); }
+
+/* Panel heads and bodies. */
+body.tool-compact main .panel-head { padding: 10px var(--compact-pad); gap: 8px 12px; min-height: 52px; }
+body.tool-compact main :is(.panel-body, .section) { padding: 14px var(--compact-pad); }
+body.tool-compact main .panel-footer { padding: 8px var(--compact-pad); }
+body.tool-compact main .criteria-heading { padding: 10px var(--compact-pad) 0; min-height: 52px; align-items: center; }
+body.tool-compact main .preview-body { padding: 12px var(--compact-pad) 14px; }
+body.tool-compact main .section-head { margin-bottom: 10px; }
+body.tool-compact :is(main, dialog) :is(h2, .section h2, .criteria-heading h2, .generation-method-label) { font-size: 16px; line-height: 1.35; font-weight: 600; }
+body.tool-compact main h3 { font-size: 14px; }
+body.tool-compact main .generation-method-label { margin-bottom: 8px; }
+/* A panel title and its source links share one row when there is room. */
+body.tool-compact main :is(.pilot-heading, .search-words-heading) { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 2px 16px; }
+body.tool-compact main :is(.pilot-heading, .search-words-heading) > .toolbar { margin: 0; }
+body.tool-compact main .panel-head { align-items: center; }
+
+/* Text and form controls. */
+body.tool-compact main .hint { font-size: 12.5px; line-height: 1.5; margin: 6px 0; }
+body.tool-compact main .label { margin: 10px 0 4px; }
+body.tool-compact main .label:first-child { margin-top: 0; }
+body.tool-compact main :is(.select, .text-input) { padding: 6px 10px; min-height: 34px; }
+body.tool-compact main .textarea { padding: 8px 10px; }
+body.tool-compact main textarea.query { min-height: 150px; height: 180px; }
+body.tool-compact main .two { gap: 10px; }
+body.tool-compact main .two .label { margin-top: 8px; }
+body.tool-compact main .database-list { gap: 6px 12px; }
+body.tool-compact main .toolbar { gap: 8px; margin-top: 10px; }
+body.tool-compact main .toolbar:first-child { margin-top: 0; }
+body.tool-compact main .notice { margin: 8px 0; padding: 8px 12px; }
+body.tool-compact main .matrix :is(th, td) { padding: 7px 10px; }
+body.tool-compact main .empty { padding: 14px !important; }
+
+/* One button style on all three pages: same font, size and background; primary actions stay brand blue. */
+body.tool-compact :is(main, dialog) :is(.btn, .main-count, .collapse-toggle, .tab, .framework-option) {
+  box-sizing: border-box; min-height: 30px; height: auto; min-width: 0; padding: 4px 12px;
+  border: 1px solid var(--compact-btn-border); border-radius: 7px; background: var(--compact-btn-bg); color: var(--compact-btn-ink);
+  font: 500 13px/1.4 var(--tool-font); box-shadow: none;
+}
+body.tool-compact :is(main, dialog) :is(.btn, .main-count, .collapse-toggle, .tab, .framework-option):hover:not(:disabled) {
+  background: #e9edf8; border-color: #9dadf5; color: var(--brand-text); text-decoration: none;
+}
+body.tool-compact :is(main, dialog) :is(.btn.primary, .btn.btn-primary, .tool-flow-next) { background: var(--brand-text); border-color: var(--brand-text); color: #fff; }
+body.tool-compact :is(main, dialog) :is(.btn.primary, .btn.btn-primary, .tool-flow-next):hover:not(:disabled) { background: var(--brand-hover); border-color: var(--brand-hover); color: #fff; }
+body.tool-compact :is(main, dialog) :is(.tab, .framework-option).selected { background: var(--brand-soft, #eef2ff); border-color: #a8b7fc; color: var(--brand-text); font-weight: 600; }
+body.tool-compact main .collapse-toggle { width: 30px; height: 30px; padding: 0; }
+body.tool-compact main .tool-flow .tool-flow-home { min-height: 0; height: 24px; padding: 0 6px 0 2px; border: 0; background: transparent; color: var(--tool-muted, #5b6474); font-size: 13px; }
+body.tool-compact main .tool-flow-actions :is(a, button) { min-height: 30px; height: 30px; padding: 0 14px; font: 600 13px/1 var(--tool-font); }
+body.tool-compact main .tool-flow .tool-flow-picker, body.tool-compact main .tool-flow .tool-flow-project { height: 30px; }
+body.tool-compact main .main-count { align-items: center; gap: 6px; }
+body.tool-compact main .main-count strong { font-size: 14px; }
+body.tool-compact dialog .unclear-nav .btn { min-width: 30px; padding: 4px 8px; }
+body.tool-compact :is(main, dialog) .unclear-type { border-color: var(--compact-btn-border); background: var(--compact-btn-bg); font-family: var(--tool-font); }
+body.tool-compact :is(main, dialog) .unclear-type:hover:not(:disabled) { background: #e9edf8; border-color: #9dadf5; }
+body.tool-compact :is(main, dialog) .btn:disabled { opacity: .5; cursor: default; }
+
+@media (max-width: 760px) {
+  body.tool-compact > main.wrap { padding-top: 12px; }
+  body.tool-compact main :is(.panel-head, .panel-body, .section) { padding: 12px; }
+}
+body.tool-compact main .pilot-criteria-button { font-size: 13px; }
+body.tool-compact main .panel-footer.downloads { padding: 8px var(--compact-pad); }
+body.tool-compact main .machine-input #question.textarea { height: 26vh; min-height: 180px; max-height: 420px; }
+body.tool-compact main :is(.framework-options, .framework-picker) { margin-bottom: 4px; }
