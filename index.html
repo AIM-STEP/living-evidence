@@ -2,8 +2,8 @@
 <html lang="en">
   <head>
     <base href="/">
-<script src="app/eligibility-release.js?v=20261215-criteria-release-70"></script>
-<script src="app/secure-origin.js?v=20261215-criteria-release-70"></script>
+<script src="app/eligibility-release.js?v=20261215-criteria-release-71"></script>
+<script src="app/secure-origin.js?v=20261215-criteria-release-71"></script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="AIM-STEP workflow: start a project and work through the evidence-based research toolkit." />
@@ -1696,8 +1696,8 @@ body.project-page-mode .toolset-layout { display: none; }
 </style>
   <link rel="stylesheet" href="app/theme.css?v=20261022-3">
   <link rel="stylesheet" href="app/dashboard.css?v=20261117-header-unified-1">
-<script src="app/eligibility-library.js?v=20261215-criteria-release-70"></script>
-<script src="app/criteria-grounding.js?v=20261215-criteria-release-70"></script>
+<script src="app/eligibility-library.js?v=20261215-criteria-release-71"></script>
+<script src="app/criteria-grounding.js?v=20261215-criteria-release-71"></script>
 <script src="app/project-task-status.js?v=20261215-search-v2"></script>
 <script defer src="app/header-navigation.js?v=20261021-47"></script>
   <style>.project-task-status{font-size:12px;font-weight:400;color:#686970;margin-left:auto;text-align:right;overflow-wrap:anywhere;max-width:55%}</style>
@@ -3579,9 +3579,11 @@ body.project-page-mode .toolset-layout { display: none; }
             defaultFrame.hidden = selectedFrame !== defaultFrame;
             proposalFrames.forEach(function (savedFrame) { savedFrame.hidden = savedFrame !== selectedFrame; });
             frame = selectedFrame;
-            // A kept screening document is shown again as it is (reloading would stop its run); it re-reads
-            // its screening source when shown.
-            var shownAgain = keptFrame && keptFrame.getAttribute("src") ? keptFrame : resumed && frame === resumed ? resumed : null;
+            // A kept screening document is shown again as it is while its run is going (reloading would stop it);
+            // it re-reads its screening source when shown. An idle one from an older release is reloaded, so a
+            // deploy reaches it (user report, 2026-12-16: the screening page stayed on the old release).
+            var keptCurrent = keptFrame && keptFrame.getAttribute("src") && (frameBusy(keptFrame) || sameRelease(keptFrame.getAttribute("src"), frameTarget.href));
+            var shownAgain = keptCurrent ? keptFrame : resumed && frame === resumed ? resumed : null;
             // The same tool with a task running is never reloaded, not even for a newer release.
             if (!shownAgain && frame === defaultFrame && currentKey === targetKey && frameBusy(frame)) shownAgain = frame;
             if (shownAgain) {
@@ -3614,6 +3616,20 @@ body.project-page-mode .toolset-layout { display: none; }
           try { return !!(toolFrame && toolFrame.contentWindow && toolFrame.contentWindow.AIMSTEPTasks && toolFrame.contentWindow.AIMSTEPTasks.running()); }
           catch (e) { return false; }
         }
+        function sameRelease(a, b) {
+          try { return new URL(a, home).searchParams.get("appVersion") === new URL(b, home).searchParams.get("appVersion"); }
+          catch (e) { return false; }
+        }
+        // The tool document on screen follows a release found after the workspace opened (its first check can
+        // finish after the document started loading); one with a task running is left alone.
+        window.addEventListener("aimstep:release", function () {
+          var release = window.AIMSTEPCriteriaRelease, src = frame && frame.getAttribute("src");
+          if (!src || !release || frameBusy(frame)) return;
+          var next = new URL(src, home), tool = next.pathname.split("/").pop();
+          if (release.tool(tool)) next = release.editorURL(next.href, tool === "title-abstract-screening.html" ? "20261214-criteria-release-149" : undefined);
+          else if (tool.endsWith(".html")) next.searchParams.set("appVersion", release.latest);
+          if (!sameRelease(next.href, src)) frame.src = next.href;
+        });
         // One kept document per tool and project; the release number does not make another one.
         function frameKey(href) {
           try {

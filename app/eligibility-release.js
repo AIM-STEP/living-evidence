@@ -37,8 +37,11 @@
         url.searchParams.set('check',String(Math.floor(now/60000)));
         const response=await env.fetch(url,{cache:'no-store',referrerPolicy:'no-referrer'});
         if(!response.ok)return;
+        const before=latest;
         latest=newest(latest,(await response.json()).version);
         if(latest!==current)onUpdate?.(latest);
+        // The workspace reloads its idle tool document when a newer release is found after it opened.
+        if(latest!==before)env.dispatchEvent?.(new Event('aimstep:release'));
       }catch(_){}finally{checking=false;}
     }
     env.addEventListener('pageshow',check);
