@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <script src="app/project-access.js?v=20261215-project-name-1"></script>
-<script src="app/eligibility-release.js?v=20261215-criteria-release-73"></script>
-<script src="app/secure-origin.js?v=20261215-criteria-release-73"></script>
+<script src="app/eligibility-release.js?v=20261215-criteria-release-74"></script>
+<script src="app/secure-origin.js?v=20261215-criteria-release-74"></script>
 <script src="app/online-model.js?v=20261215-keep-running"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -350,7 +350,7 @@ body.tool-page:not([data-ready]) main.wrap>:not(.tool-flow){visibility:hidden}
 
 <script src="app/screening-prompt.js?v=20261211-word-import-1"></script>
 <script src="app/screening-prompt-editor.js?v=20261214-apply-notes-1"></script>
-<script src="app/eligibility-reset.js?v=20261215-criteria-release-73"></script><script src="app/eligibility-library.js?v=20261213-not-generated-1"></script><script src="app/search-criteria-editor.js?v=20261119-clear-criteria-1"></script><script src="app/screening-criteria-dialog.js?v=20261215-criteria-release-73"></script><script>
+<script src="app/eligibility-reset.js?v=20261215-criteria-release-74"></script><script src="app/eligibility-library.js?v=20261213-not-generated-1"></script><script src="app/search-criteria-editor.js?v=20261119-clear-criteria-1"></script><script src="app/screening-criteria-dialog.js?v=20261215-criteria-release-74"></script><script>
 window.AIMSTEPProjectAccess?.run(function(){
 
 'use strict';
@@ -2875,7 +2875,16 @@ let ensembleReviewMode='unclear';
 // The Unclear dialog opens on the unclear records sorted by why they are unclear (user request, 2026-12-16);
 // choosing a record reviews the records of that type one by one. null: the list of types is shown.
 let ensembleUnclearGroup=null;
-function ensembleReviewIds(main){return ensembleReviewMode==='excluded'?ensembleExclusionSample(main):ensembleUnclearGroup||ensembleUnclearIds(main);}
+function ensembleReviewIds(main){return ensembleReviewMode==='excluded'?ensembleExclusionSample(main):ensembleReviewMode==='included'?ensembleIncludedCheckIds(main):ensembleUnclearGroup||ensembleUnclearIds(main);}
+// Included records can be checked one by one like the excluded sample, without a download (user request,
+// 2026-12-16): every record now Included that no reviewer has judged one by one, and those already checked here.
+function ensembleIncludedCheckIds(main){
+  return main?source.records.map(r=>r.uid).filter(id=>{
+    if(!main.results[id])return false;
+    const h=main.human[id]||main.auditVotes[id];
+    return h?!!h.includedCheck:ensembleMainCategory(main,id)==='yes';
+  }):[];
+}
 // Short names for why a record is unclear (user request, 2026-12-16); the hint says what each means.
 const ENSEMBLE_UNCLEAR_TYPES=[['disagree','Models disagree','Some models include it, others exclude it.'],
   ['unverified','All three excluded','Every model excluded it, but the exclusion could not be confirmed from the abstract.'],
@@ -2902,7 +2911,7 @@ function ensembleUnclearTypesHtml(main){
       '<strong>'+n.toLocaleString()+'</strong><span>'+esc(label)+'</span></button>';
   }).join('')+'</div>';
 }
-function ensembleReviewPending(main,id){return ensembleReviewMode==='excluded'?!main.human[id]?.exclusionCheck:ensembleIsUnclear(main,id);}
+function ensembleReviewPending(main,id){return ensembleReviewMode==='excluded'?!main.human[id]?.exclusionCheck:ensembleReviewMode==='included'?!main.human[id]?.includedCheck:ensembleIsUnclear(main,id);}
 // One compact row: Included, Excluded, Unclear (click to review the unclear records) and the Excel report
 // (user decision, 2026-12-14). In the review dialog the same counts are shown without actions.
 function ensembleMainCountsHtml(main,actions=false){
@@ -2917,7 +2926,7 @@ function ensembleMainCountsHtml(main,actions=false){
   // the check can start, clicking it says why instead of doing nothing.
   const excluded=actions&&counts.excluded?'<button class="main-count excluded" type="button" data-ensemble="excluded-open"'+(busy?' disabled':'')+' title="Check a 10% random sample of the automatic exclusions">'+inner('Excluded',counts.excluded)+'</button>':
     chip('excluded','Excluded',counts.excluded);
-  return '<div class="main-counts" aria-label="Main screening results">'+chip('included','Included',counts.included)+excluded+unclear+
+  return '<div class="main-counts" aria-label="Main screening results">'+(actions&&counts.included?'<button class="main-count included" type="button" data-ensemble="included-open"'+(busy?' disabled':'')+' title="Check the included records one by one">'+inner('Included',counts.included)+'</button>':chip('included','Included',counts.included))+excluded+unclear+
     (actions?ensembleButton('main-excel','Download screening report (Excel)',!!busy)+ensembleButton('main-upload','Upload screening results',!!busy):'')+'</div>';
 }
 function ensembleMainOverviewHtml(main){
@@ -3036,16 +3045,18 @@ function ensembleTranslatedView(id,result){
 function renderUnclearReview(){
   const dialog=$('unclear-review-dialog'),main=ensembleCurrent()?ensembleState()?.main:null;
   if(!dialog?.open)return;
-  const checking=ensembleReviewMode==='excluded';
-  $('unclear-review-title').textContent=checking?'Check excluded records':'Unclear records';
+  // Excluded and Included are checked the same way; only Excluded offers the 10% sample download.
+  const checking=ensembleReviewMode!=='unclear',flag=ensembleReviewMode==='included'?'includedCheck':'exclusionCheck';
+  $('unclear-review-title').textContent=ensembleReviewMode==='included'?'Check included records':checking?'Check excluded records':'Unclear records';
   if(!checking&&!ensembleUnclearGroup){$('unclear-review-body').innerHTML=ensembleUnclearTypesHtml(main);return;}
   const ids=ensembleReviewIds(main),pending=ids.filter(id=>ensembleReviewPending(main,id));
   // Check excluded records: the download of the 10% sample, then one record still to check (user request, 2026-12-16).
-  const download=checking?ensembleExclusionDownloadHtml(main,pending.length):'';
-  if(checking&&!pending.length){$('unclear-review-body').innerHTML=download+'<p class="hint">All sampled records checked.</p>';return;}
+  const download=ensembleReviewMode==='excluded'?ensembleExclusionDownloadHtml(main,pending.length):
+    checking&&pending.length?'<div class="unclear-review-type"><span>'+pending.length.toLocaleString()+' left</span></div>':'';
+  if(checking&&!pending.length){$('unclear-review-body').innerHTML=download+'<p class="hint">'+(ensembleReviewMode==='included'?'All included records checked.':'All sampled records checked.')+'</p>';return;}
   if(checking&&!pending.includes(ensembleUnclearCursor))ensembleUnclearCursor=pending[0];
   if(!ids.includes(ensembleUnclearCursor))ensembleUnclearCursor=pending[0]||ids[0]||null;
-  const id=ensembleUnclearCursor,at=ids.indexOf(id),vote=id?(checking&&!main.human[id]?.exclusionCheck?null:main.human[id]):null,body=$('unclear-review-body');
+  const id=ensembleUnclearCursor,at=ids.indexOf(id),vote=id?(checking&&!main.human[id]?.[flag]?null:main.human[id]):null,body=$('unclear-review-body');
   if(!id){body.innerHTML='<p class="hint">'+(checking?'No automatic exclusions to check.':'No unclear records.')+'</p>';return;}
   const earlier=!checking&&!vote&&main.auditVotes[id]?.decision==='maybe'?'An earlier exclusion audit marked this record Uncertain.':'';
   const label={yes:'Included',no:'Excluded'}[vote?.decision];
@@ -3119,7 +3130,7 @@ function ensembleMainDecisions(){
   const main=ensembleState().main,audit=ensembleAudit();
   return source.records.map(r=>{
     const id=r.uid,result=main.results[id]||{},human=main.human[id],auditVote=main.auditVotes[id],d=ensembleFinal(id,audit,main);
-    const by=human?(human.uploaded?(human.exclusionCheck?'Human check of an automatic exclusion (10% sample, uploaded '+human.uploaded+')':'Uploaded screening results ('+human.uploaded+')'):human.unclearReview?(human.batch?'Human batch exclusion (all three models excluded)':'Human review of an Unclear record'):human.exclusionCheck?'Human check of an automatic exclusion (10% sample)':'Human review'):auditVote?'Exclusion audit':result.route==='include'?'Models':result.route==='human'?'Models (uncertain, sent to full text without review)':
+    const by=human?(human.includedCheck?'Human check of an included record':human.uploaded?(human.exclusionCheck?'Human check of an automatic exclusion (10% sample, uploaded '+human.uploaded+')':'Uploaded screening results ('+human.uploaded+')'):human.unclearReview?(human.batch?'Human batch exclusion (all three models excluded)':'Human review of an Unclear record'):human.exclusionCheck?'Human check of an automatic exclusion (10% sample)':'Human review'):auditVote?'Exclusion audit':result.route==='include'?'Models':result.route==='human'?'Models (uncertain, sent to full text without review)':
       audit?.conclusion==='passed'?'Models (exclusion audit passed)':'Models (all three excluded with verified abstract evidence; exclusion audit not completed)';
     const quotes=(result.evidence||[]).filter(e=>e.quote).map(e=>e.dimension+': "'+e.quote+'"').join(' | ');
     const reason=(human||auditVote)?.reason||(d==='no'?quotes||result.raw?.gpt?.reason||'':result.route==='human'&&!human?result.raw?.gpt?.reason||'':'');
@@ -4285,7 +4296,7 @@ async function ensembleAction(action,id){
     log('main-exclusion-check-exported',{records:ensembleExclusionSample(main).length,format:id});
     ensembleExclusionFormatsOpen=false;renderUnclearReview();
     return;
-  }else if(action.startsWith('unclear-')||action==='excluded-open'){
+  }else if(action.startsWith('unclear-')||action==='excluded-open'||action==='included-open'){
     if(!ensembleCurrent()||!main)return;
     if(action==='excluded-open'){
       if(!ensembleExclusionCheckReady(main)){
@@ -4302,7 +4313,8 @@ async function ensembleAction(action,id){
         log('main-exclusion-check-drawn',{excluded:ensembleExcludedIds(main).length});
       }
       ensembleReviewMode='excluded';ensembleExclusionFormatsOpen=false;action='unclear-open';
-    }else if(action==='unclear-open')ensembleReviewMode='unclear';
+    }else if(action==='included-open'){ensembleReviewMode='included';action='unclear-open';}
+    else if(action==='unclear-open')ensembleReviewMode='unclear';
     const dialog=$('unclear-review-dialog'),ids=ensembleReviewIds(main),step=action.slice(8);
     $('unclear-review-error').hidden=true;
     if(step==='type'||step==='show'||step==='list'){
@@ -4343,10 +4355,11 @@ async function ensembleAction(action,id){
         const next={...prior};
         // A check of a batch exclusion keeps that decision, so Undo returns the record to it.
         if(step==='reset'){if(prior[id]?.before)next[id]=prior[id].before;else delete next[id];}
-        else next[id]=ensembleReviewMode==='excluded'?{decision:step,reason,at:now(),exclusionCheck:true,...(prior[id]&&!prior[id].exclusionCheck?{before:prior[id]}:{})}:{decision:step,reason,at:now(),unclearReview:true};
+        else if(ensembleReviewMode==='unclear')next[id]={decision:step,reason,at:now(),unclearReview:true};
+        else{const flag=ensembleReviewMode==='included'?'includedCheck':'exclusionCheck';next[id]={decision:step,reason,at:now(),[flag]:true,...(prior[id]&&!prior[id][flag]?{before:prior[id]}:{})};}
         main.human=next;ensembleUpdateAuditR(main);
       },()=>{main.human=prior;main.audit=priorAudit;});
-      log(ensembleReviewMode==='excluded'?'main-exclusion-checked':'main-unclear-reviewed',{decision:step});
+      log({excluded:'main-exclusion-checked',included:'main-inclusion-checked'}[ensembleReviewMode]||'main-unclear-reviewed',{decision:step});
       // Move on to the next record still waiting for a decision.
       if(step!=='reset'){
         const pending=ids.filter(x=>ensembleReviewPending(main,x)),after=pending.find(x=>ids.indexOf(x)>ids.indexOf(id));
