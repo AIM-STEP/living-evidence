@@ -47,6 +47,7 @@ from __future__ import annotations
 import argparse
 import api_model
 import screening_ensemble
+import usage_ledger
 import typesafe_model
 import eligibility_extract
 import search_extract
@@ -552,6 +553,9 @@ class Handler(SimpleHTTPRequestHandler):
                 except (urllib.error.URLError, OSError, ValueError, KeyError) as e:
                     return self._send_json(502 if not isinstance(e, ValueError) else 400,
                                            {'error': 'Cochrane search strategies are unavailable: ' + (str(getattr(e, 'reason', e)) or type(e).__name__)})
+            if action == 'model-usage':
+                # Token use and cost of paid model calls, from the server's ledger (no prompts or keys).
+                return self._send_json(200, usage_ledger.summary(str(payload.get('since', ''))[:10], str(payload.get('until', ''))[:10]))
             if action == 'screening-translate':
                 # Free Chinese translation for the Unclear review, by the local model this server runs.
                 return self._send_json(200, screening_ensemble.translate(payload, self.ollama, self.model))
@@ -622,6 +626,7 @@ def main(argv=None):
     handler = partial(Handler, directory=args.root, model=args.model, ollama=ollama, port=args.port,
                       log_dir=args.log_dir, allowed_origins=allowed, embed_model=args.embed_model,
                       embed_ollama=embed_ollama, notebook_dir=notebook_dir)
+    usage_ledger.enable()
     httpd = ThreadingHTTPServer(("127.0.0.1", args.port), handler)
     fulltext_assistant.instance()
     print("AIM-STEP 本地站点：http://127.0.0.1:%d/eligibility.html   (Ctrl+C 停止)" % args.port)

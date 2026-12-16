@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <script src="app/project-access.js?v=20261215-project-name-1"></script>
-<script src="app/eligibility-release.js?v=20261215-criteria-release-65"></script>
-<script src="app/secure-origin.js?v=20261215-criteria-release-65"></script>
+<script src="app/eligibility-release.js?v=20261215-criteria-release-66"></script>
+<script src="app/secure-origin.js?v=20261215-criteria-release-66"></script>
 <script src="app/online-model.js?v=20261215-keep-running"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -350,7 +350,7 @@ body.tool-page:not([data-ready]) main.wrap>:not(.tool-flow){visibility:hidden}
 
 <script src="app/screening-prompt.js?v=20261211-word-import-1"></script>
 <script src="app/screening-prompt-editor.js?v=20261214-apply-notes-1"></script>
-<script src="app/eligibility-reset.js?v=20261215-criteria-release-65"></script><script src="app/eligibility-library.js?v=20261213-not-generated-1"></script><script src="app/search-criteria-editor.js?v=20261119-clear-criteria-1"></script><script src="app/screening-criteria-dialog.js?v=20261215-criteria-release-65"></script><script>
+<script src="app/eligibility-reset.js?v=20261215-criteria-release-66"></script><script src="app/eligibility-library.js?v=20261213-not-generated-1"></script><script src="app/search-criteria-editor.js?v=20261119-clear-criteria-1"></script><script src="app/screening-criteria-dialog.js?v=20261215-criteria-release-66"></script><script>
 window.AIMSTEPProjectAccess?.run(function(){
 
 'use strict';
@@ -2867,9 +2867,34 @@ function ensembleDuration(ms){
 }
 function ensembleRunTimingText(kind,target){
   const live=ensembleRunClock?.kind===kind&&ensembleRunClock.target()===target?Date.now()-ensembleRunClock.started:0;
-  const total=(target?.runMs||0)+live;
+  const total=(target?.runMs||0)+live,tokens=ensembleUsageText(target?.usage);
   if(!live&&!target?.runMs)return '';
-  return (live?'Working':'Elapsed time')+' · '+ensembleDuration(total);
+  return (live?'Working':'Elapsed time')+' · '+ensembleDuration(total)+(tokens?' · '+tokens:'');
+}
+// Tokens the models used, summed over every record screened (from the server's usage ledger). Cost needs a price per
+// model in private/model-prices.json on the server; records screened before a price was set are not costed.
+function ensembleAddUsage(target,spent){
+  if(!target||!spent||typeof spent!=='object')return;
+  const usage=target.usage||={records:0,costed:0,cost:0};
+  usage.records++;
+  for(const role of ensembleMethod.roles){
+    const t=spent[role];if(!t)continue;
+    const row=usage[role]||={input:0,cached:0,output:0};
+    for(const k of ['input','cached','output'])row[k]+=Number(t[k])||0;
+  }
+  if(typeof spent.cost==='number'){usage.costed++;usage.cost+=spent.cost;}
+}
+function ensembleTokens(n){return n>=1e6?(n/1e6).toFixed(2)+'M':n>=1e3?(n/1e3).toFixed(1)+'k':String(n);}
+function ensembleUsageText(usage){
+  if(!usage?.records)return '';
+  const sum=k=>ensembleMethod.roles.reduce((a,role)=>a+(usage[role]?.[k]||0),0);
+  return 'Tokens '+ensembleTokens(sum('input'))+' in / '+ensembleTokens(sum('output'))+' out'
+    +(usage.costed?' · US$'+usage.cost.toFixed(2)+(usage.costed<usage.records?' ('+usage.costed+' of '+usage.records+' records priced)':''):'');
+}
+function ensembleUsageDetail(usage){
+  if(!usage?.records)return '';
+  return ensembleMethod.roles.filter(role=>usage[role]).map(role=>ensembleNames[role]+': '+usage[role].input+' input ('+usage[role].cached+' cached), '+usage[role].output+' output').join('; ')
+    +(usage.costed?'; US$'+usage.cost.toFixed(4)+' for '+usage.costed+' of '+usage.records+' records':'; no price set');
 }
 function ensembleRunTimingHtml(kind,target){
   const text=ensembleRunTimingText(kind,target);
@@ -3012,6 +3037,7 @@ function ensembleMainSheets(){
     ['Excluded',excluded,'Excluded at title/abstract by the models or by a reviewer.'],
     ['Unclear',unclear,'The models disagreed or were unsure and no reviewer has decided yet; go forward to full-text screening.'],
     ['Model screening time',main.runMs?ensembleDuration(main.runMs):'Not recorded','Time the models spent screening, summed over every run including resumed runs (hours:minutes:seconds or minutes:seconds).'],
+    ['Model tokens',ensembleUsageDetail(main.usage)||'Not recorded','Tokens the models used, summed over every record screened, with the cost at the prices set on the server.'],
     ['Unclear records reviewed by a human',unclearDone.length+' of '+unclearAll.length,'Included '+unclearIn+' · Excluded '+unclearOut+'. Each record is listed on the Included or Excluded sheet.'],
     ['Automatic exclusions checked by a human',checkSample.length?checkDone.length+' of '+checkSample.length+' sampled ('+Math.round((main.exclusionCheck.share||.1)*100)+'% of '+main.exclusionCheck.population+')':'Not done (optional)',
       checkSample.length?checkFound+' judged eligible and moved to Included; '+(checkDone.length-checkFound)+' confirmed as Excluded. Random seed '+main.exclusionCheck.seed+'.':'A 10% random sample of the automatic exclusions can be checked from the Excluded count.'],
@@ -3599,7 +3625,9 @@ async function ensembleRun(kind){
         }
       }
       if(!ensembleCurrent()||signal.aborted)throw new DOMException('Stopped','AbortError');
-      return {...ensembleMethod.assess(raw,input,test.protocol.criteria),at:now()};
+      // The tokens are added to the run's totals, not stored with each record.
+      const {usage,...reply}=raw;
+      return {value:{...ensembleMethod.assess(reply,input,test.protocol.criteria),at:now()},usage};
     };
     // ENSEMBLE_WORKERS records are screened at a time; as soon as one is saved the next starts, so a slow
     // record no longer holds up the others. Each record's result is the same; only the order they finish in
@@ -3613,8 +3641,9 @@ async function ensembleRun(kind){
           if(signal.aborted){failure??=new DOMException('Stopped','AbortError');break;}
           const id=pending[next++];
           try{
-            const value=await request(id),priorAudit=main?.audit;
-            await ensembleCommit(()=>{target[id]=value;if(isMain)ensembleInitializeAudit(main);},()=>{delete target[id];if(isMain)main.audit=priorAudit;});
+            const {value,usage}=await request(id),priorAudit=main?.audit,owner=clock.target(),priorUsage=owner?.usage&&structuredClone(owner.usage);
+            await ensembleCommit(()=>{target[id]=value;ensembleAddUsage(owner,usage);if(isMain)ensembleInitializeAudit(main);},
+              ()=>{delete target[id];if(owner){if(priorUsage)owner.usage=priorUsage;else delete owner.usage;}if(isMain)main.audit=priorAudit;});
             paint();
           }catch(error){failure??=error;}
         }
@@ -3653,7 +3682,7 @@ function ensembleAiResultSheets(test){
   const summary=[['Item','Value','Meaning'],['Test set records',test.ids.length,''],['Screened by the models',ids.length,''],
     ['Include',count('include'),'The models keep the record.'],['Unclear',count('human'),'The models disagreed or were unsure.'],
     ['Exclude',count('exclude'),'All three models excluded it with verified abstract evidence.'],
-    ...ensembleMethod.roles.map(role=>[ensembleNames[role]+' model',test.models?.[role]||'','']),['Drawn at',test.at||'',''],['Model screening time',test.runMs?ensembleDuration(test.runMs):'','Summed over every run of this test set.'],['Sample token',ensembleSampleToken(test),'']];
+    ...ensembleMethod.roles.map(role=>[ensembleNames[role]+' model',test.models?.[role]||'','']),['Drawn at',test.at||'',''],['Model screening time',test.runMs?ensembleDuration(test.runMs):'','Summed over every run of this test set.'],['Model tokens',ensembleUsageDetail(test.usage),'Summed over every record screened, including the stability check.'],['Sample token',ensembleSampleToken(test),'']];
   const head=['Record ID','Title','Year','DOI','AI decision','GPT','GPT reason','DeepSeek','DeepSeek reason','JEV','JEV independent','JEV check of GPT','JEV check of DeepSeek','JEV evidence from the abstract','Evidence confidence'];
   const rows=ids.map(id=>{const r=recordById.get(id)||{},result=test.results[id],raw=result.raw||{};
     return [importFileId(r)?.value||id,r.title||'',r.year||'',r.doi||'',route[result.route]||label(result.route),label(result.votes?.gpt),raw.gpt?.reason||'',label(result.votes?.deepseek),raw.deepseek?.reason||'',
@@ -3742,7 +3771,7 @@ function ensembleReportSheets(test,report){
     setting('Drawn at',t=>t.at||''),setting('Library records',t=>t.libraryTotal||''),setting('Estimated eligible proportion',t=>pct(t.prevalence)),
     setting('Calculated test set size',t=>t.planned??''),setting('Entered test set size',t=>t.requested||''),setting('Test set selection',t=>t.selection?'Uploaded by the reviewer (not random): '+t.selection.file+', '+t.ids.length+' records':'Random draw'),setting('Random seed',t=>t.seed??''),setting('Sample token',t=>ensembleSampleToken(t)),
     setting('Screening policy',t=>t.version||''),...ensembleMethod.roles.map(role=>setting(ensembleNames[role]+' model',t=>t.models?.[role]||'')),
-    setting('Model screening time',t=>t.runMs?ensembleDuration(t.runMs):''),setting('Stability check time',t=>t.repeatMs?ensembleDuration(t.repeatMs):''),
+    setting('Model screening time',t=>t.runMs?ensembleDuration(t.runMs):''),setting('Stability check time',t=>t.repeatMs?ensembleDuration(t.repeatMs):''),setting('Model tokens',t=>ensembleUsageDetail(t.usage)),
     setting('Human results uploaded',t=>t.referenceImportedAt||''),setting('Approved by the reviewer',t=>t.approved?String(t.approved.at||'').slice(0,10):''),
     setting('Prompt version',t=>prompts.indexOf(t.protocol?.prompt||'')+1),setting('Screening prompt',t=>t.protocol?.prompt||''),setting('Screening notes used',t=>t.protocol?.notes||''),
     setting('Screening criteria',t=>(t.protocol?.criteria||[]).map((c,i)=>(i+1)+'. '+c.dimension+'\nInclude: '+(c.inclusionRule||'')+'\nExclude: '+(c.exclusionRule||'')).join('\n\n'))];

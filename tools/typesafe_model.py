@@ -6,6 +6,7 @@ import re
 import urllib.request
 
 from api_model import NoRedirect, clean_key
+import usage_ledger
 
 BASE = 'https://api.typesafe.ai/v1'
 VERSION = 'typesafe-screen-v6-prompt'
@@ -46,12 +47,16 @@ def configured():
 
 
 
-def request(path, key, body=None, timeout=180):
+def request(path, key, body=None, timeout=180, ledger=True):
     req = urllib.request.Request(BASE + path,
         data=None if body is None else json.dumps(body).encode(),
         headers={'Authorization': 'Bearer ' + clean_key(key), 'Content-Type': 'application/json'})
     with urllib.request.build_opener(NoRedirect()).open(req, timeout=timeout) as response:
-        return json.loads(response.read())
+        reply = json.loads(response.read())
+    if ledger and body is not None:
+        usage_ledger.record('typesafe', reply.get('model', body.get('model')) if isinstance(reply, dict) else body.get('model'),
+                            path, reply.get('usage') if isinstance(reply, dict) else None)
+    return reply
 
 
 def models(key=None):

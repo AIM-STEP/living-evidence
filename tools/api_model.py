@@ -4,6 +4,8 @@ import os
 import urllib.request
 from urllib.parse import urlsplit
 
+import usage_ledger
+
 
 def config():
     return {k: os.environ.get('AIMSTEP_API_' + k.upper(), '').strip()
@@ -56,6 +58,8 @@ def chat(messages, timeout=600, key=None):
     # Never forward the API key to a redirect destination.
     with urllib.request.build_opener(NoRedirect()).open(req, timeout=timeout) as response:
         reply = json.loads(response.read())
+    usage_ledger.record('api', reply.get('model', c['model']) if isinstance(reply, dict) else c['model'], 'chat',
+                        reply.get('usage') if isinstance(reply, dict) else None)
     try:
         content = reply['choices'][0]['message']['content']
         if not isinstance(content, str) or not content.strip():
