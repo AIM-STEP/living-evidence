@@ -42,9 +42,12 @@ async function request(url,{fetch=root.fetch.bind(root),signal,method='GET',body
  }
 }
 function eutilsURL(path,params){const u=new URL(path,EUTILS);for(const [k,v] of Object.entries({...params,tool:TOOL}))u.searchParams.set(k,v);return u.href;}
+// Searches are sent as form posts: a long strategy in a URL is refused with HTTP 414 and no CORS headers, which the
+// browser reports as a network failure and would be retried without end.
+const form=params=>new URLSearchParams(params).toString();
 async function esearch(term,{retmax=0,...options}={}){
- const url=eutilsURL('esearch.fcgi',{db:'pubmed',term,retmax:String(retmax),retmode:'json'});
- const data=await (await request(url,{...options,ncbi:true})).json(),r=data.esearchresult;
+ const body=form({db:'pubmed',term,retmax:String(retmax),retmode:'json',tool:TOOL});
+ const data=await (await request(new URL('esearch.fcgi',EUTILS).href,{...options,ncbi:true,method:'POST',body})).json(),r=data.esearchresult;
  if(data.error||r?.ERROR||!/^\d+$/.test(String(r?.count??'')))throw Object.assign(new Error('PubMed did not accept the query: '+(r?.ERROR||data.error||'no count')),{code:'QUERY_ERROR'});
  return {count:Number(r.count),ids:(r.idlist||[]).filter(id=>/^\d+$/.test(id)),translation:r.querytranslation||'',warnings:r.warninglist||null,errors:r.errorlist||null};
 }
@@ -171,9 +174,8 @@ function epmcRecord(r){
 async function runEuropePmc(state,{saveRecords,saveState,pageSize=500,limit=Infinity,...options}){
  const saved=new Set(state.saved||[]);state.cursor=state.cursor||'*';
  while(true){
-  const u=new URL(EPMC);
-  for(const [k,v] of Object.entries({query:state.query,format:'json',resultType:'core',pageSize:String(pageSize),cursorMark:state.cursor,synonym:'false'}))u.searchParams.set(k,v);
-  const data=await (await request(u.href,options)).json();
+  const body=form({query:state.query,format:'json',resultType:'core',pageSize:String(pageSize),cursorMark:state.cursor,synonym:'false'});
+  const data=await (await request(EPMC+'POST',{...options,method:'POST',body})).json();
   if(!data.resultList||!Array.isArray(data.resultList.result))throw Object.assign(new Error('Europe PMC returned no result list.'),{code:'SERVICE_ERROR'});
   const total=Number(data.hitCount);
   if(state.total==null)state.total=total;else if(total!==state.total)state.count_changed=total;

@@ -10,6 +10,8 @@ const parseXML=xml=>{const pmids=[...String(xml).matchAll(/<PMID>(\d+)<\/PMID>/g
 const json=data=>({ok:true,status:200,json:async()=>data,text:async()=>JSON.stringify(data),headers:{get:()=>null}});
 const xml=ids=>({ok:true,status:200,text:async()=>ids.map(id=>'<PubmedArticle><PMID>'+id+'</PMID></PubmedArticle>').join(''),headers:{get:()=>null}});
 const fast={gap:0,retryDelay:1,parseXML};
+// Searches are form posts (a long strategy in a URL is refused with HTTP 414); read parameters from the body.
+const params=(url,init)=>init?.body?new URLSearchParams(init.body):new URL(url).searchParams;
 
 (async()=>{
  // Section 9, case 4: PubMed reports 10,001; one slice repeats a record, another misses one; resuming completes it.
@@ -21,7 +23,7 @@ const fast={gap:0,retryDelay:1,parseXML};
    // The first fetch of the last batch loses one record.
    if(missOne&&ids.includes('10001')){missOne=false;return xml(ids.filter(id=>id!=='10001'));}
    return xml(ids);}
-  const term=u.searchParams.get('term'),retmax=Number(u.searchParams.get('retmax'));
+  const term=params(url,init).get('term'),retmax=Number(params(url,init).get('retmax'));
   const range=term.match(/"(\d{4})\/\d\d\/\d\d"\[dp\] : "(\d{4})\/\d\d\/\d\d"\[dp\]/);
   if(!range)return json({esearchresult:{count:'10001',idlist:[]}});
   // Records 1..5000 before 1950, 5001..10001 from 1950; the second slice repeats record 5000 once.
@@ -41,7 +43,7 @@ const fast={gap:0,retryDelay:1,parseXML};
  assert(checkpoints>3,'checkpoints after every step');
  // The service is fixed; resuming fetches only what is missing and completes the source.
  const fixed=async(url,init)=>{const u=new URL(url);if(u.pathname.endsWith('efetch.fcgi'))return xml(new URLSearchParams(init.body).get('id').split(','));
-  const term=u.searchParams.get('term'),retmax=Number(u.searchParams.get('retmax')),range=term.match(/"(\d{4})\/\d\d\/\d\d"\[dp\] : "(\d{4})\/\d\d\/\d\d"\[dp\]/);
+  const term=params(url,init).get('term'),retmax=Number(params(url,init).get('retmax')),range=term.match(/"(\d{4})\/\d\d\/\d\d"\[dp\] : "(\d{4})\/\d\d\/\d\d"\[dp\]/);
   if(!range)return json({esearchresult:{count:'10001',idlist:[]}});
   const lo=Number(range[1]),hi=Number(range[2]),ids=all.filter(id=>{const y=Number(id)<=5000?1900:2000;return y>=lo&&y<=hi;});
   return json({esearchresult:{count:String(ids.length),idlist:retmax?ids.slice(0,retmax):[]}});};
@@ -68,7 +70,7 @@ const fast={gap:0,retryDelay:1,parseXML};
  assert.equal((await S.meshLookup('x',{...fast,fetch:async()=>{throw new TypeError('timeout');}})).status,'unavailable');
 
  // Validation: present, in range, found, and the block that missed a report.
- const val=async url=>{const term=new URL(url).searchParams.get('term');
+ const val=async (url,init)=>{const term=params(url,init).get('term');
   if(/^\(secukinumab\)/.test(term))return json({esearchresult:{count:'1',idlist:['11']}});
   if(/^\(arthritis\)/.test(term))return json({esearchresult:{count:'2',idlist:['11','22']}});
   if(term.startsWith('(full)'))return json({esearchresult:{count:'1',idlist:['11']}});
@@ -77,5 +79,11 @@ const fast={gap:0,retryDelay:1,parseXML};
  assert.deepEqual(checks.V1,{retrievable:true,in_range:true,found:true,missed_blocks:[]});
  assert.deepEqual(checks.V2.missed_blocks,['E2']);assert.equal(checks.V3.retrievable,false);
 
- console.log('PASS search v2 sources: 10,001-record PubMed slices, gap report and resume, Europe PMC cursor resume, MeSH outcomes, validation misses by block');
+ // A long strategy goes in the body of a form post, never in the URL (PubMed refuses long URLs with HTTP 414).
+ const long='('+Array.from({length:400},(_,i)=>'"term '+i+'"[tiab]').join(' OR ')+')';let sent;
+ await S.esearch(long,{...fast,fetch:async(url,init)=>{sent={url,init};return json({esearchresult:{count:'3',idlist:[]}});}});
+ assert.equal(sent.init.method,'POST');assert(!sent.url.includes('term='));assert.equal(new URLSearchParams(sent.init.body).get('term'),long);
+ let epmcSent;await S.runEuropePmc({query:long},{...fast,fetch:async(url,init)=>{epmcSent={url,init};return json({hitCount:0,nextCursorMark:'*',resultList:{result:[]}});}});
+ assert(/searchPOST$/.test(epmcSent.url)&&epmcSent.init.method==='POST'&&new URLSearchParams(epmcSent.init.body).get('query')===long);
+ console.log('PASS search v2 sources: 10,001-record PubMed slices, gap report and resume, Europe PMC cursor resume, MeSH outcomes, validation misses by block, long strategies sent as form posts');
 })().catch(e=>{console.error(e);process.exit(1);});

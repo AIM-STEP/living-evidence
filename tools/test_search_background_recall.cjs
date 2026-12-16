@@ -4,7 +4,7 @@ const code=html.slice(html.indexOf('function recallInputs(){'),html.indexOf('// 
 let calls=0,saves=0;
 // Search strategy v2: the check runs through the shared validation (AIMSTEPSearchSources) and reports the block that misses a report.
 const SP=require('../app/search/pipeline.js');
-const fetchFor=()=>async url=>{calls++;const term=new URL(url).searchParams.get('term');const ids=term.startsWith('(pain)')?['123']:term.startsWith('("pain"')?['123']:['123','456'];return {ok:true,status:200,json:async()=>({esearchresult:{count:String(ids.length),idlist:ids}}),headers:{get:()=>null}};};
+const fetchFor=()=>async (url,init)=>{calls++;const term=(init?.body?new URLSearchParams(init.body):new URL(url).searchParams).get('term');const ids=term.startsWith('(pain)')?['123']:term.startsWith('("pain"')?['123']:['123','456'];return {ok:true,status:200,json:async()=>({esearchresult:{count:String(ids.length),idlist:ids}}),headers:{get:()=>null}};};
 global.AIMSTEPSearchPipeline=SP;const SSreal=require('../app/search/sources.js');
 let fetchImpl=fetchFor();
 const SS={validatePubmed:(refs,q)=>SSreal.validatePubmed(refs,q,{fetch:(u,o)=>fetchImpl(u,o),gap:0,retryDelay:1})};
