@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <script src="app/project-access.js?v=20261215-project-name-1"></script>
-<script src="app/eligibility-release.js?v=20261215-criteria-release-68"></script>
-<script src="app/secure-origin.js?v=20261215-criteria-release-68"></script>
+<script src="app/eligibility-release.js?v=20261215-criteria-release-69"></script>
+<script src="app/secure-origin.js?v=20261215-criteria-release-69"></script>
 <script src="app/online-model.js?v=20261215-keep-running"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -327,6 +327,7 @@ body.tool-page:not([data-ready]) main.wrap>:not(.tool-flow){visibility:hidden}
 </div></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 <dialog id="unclear-review-dialog" class="dialog" aria-labelledby="unclear-review-title"><div class="panel-head"><h2 id="unclear-review-title">Review unclear records</h2><button class="criteria-close" type="button" id="unclear-review-close" aria-label="Close" title="Close"><span aria-hidden="true">×</span></button></div><div class="panel-body" id="unclear-review-body"></div><p class="notice error" id="unclear-review-error" role="alert" hidden></p></dialog>
+<dialog id="exclusion-check-dialog" class="dialog" aria-labelledby="exclusion-check-title"><div class="panel-head"><h2 id="exclusion-check-title">Check excluded records</h2><button class="criteria-close" type="button" data-ensemble="exclusion-check-close" aria-label="Close" title="Close"><span aria-hidden="true">×</span></button></div><div class="panel-body" id="exclusion-check-body"></div></dialog>
 <dialog id="ensemble-metric-dialog" class="dialog" aria-labelledby="ensemble-metric-title"><div class="panel-head"><h2 id="ensemble-metric-title">Missed eligible records</h2><button class="btn small" type="button" id="ensemble-metric-close" aria-label="Close">×</button></div><div class="panel-body" id="ensemble-metric-body"></div></dialog>
 <dialog id="screening-prompt-dialog" class="dialog" aria-labelledby="screening-prompt-title"><div class="panel-head"><h2 id="screening-prompt-title" data-ui-localize>Screening prompt</h2><button type="button" class="source-delete" id="close-screening-prompt" aria-label="Close screening prompt">×</button></div><div class="panel-body">
 <div class="toolbar"><button type="button" class="btn small" id="generate-screening-prompt" data-ui-localize>Generate</button><button type="button" class="btn small" id="stop-screening-prompt" hidden data-ui-localize>Stop</button><button type="button" class="btn small" id="revise-screening-prompt" title="GPT adds the reusable lessons in Screening notes to this prompt as a draft for you to review" data-ui-localize>Apply Screening notes</button><button type="button" class="btn small" id="import-screening-prompt" data-ui-localize>Import from local</button><button type="button" class="btn small" id="clear-screening-prompt" data-ui-localize>Clear</button><input id="screening-prompt-file" type="file" accept=".docx,.txt,.md,.json,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown,application/json" hidden></div>
@@ -350,7 +351,7 @@ body.tool-page:not([data-ready]) main.wrap>:not(.tool-flow){visibility:hidden}
 
 <script src="app/screening-prompt.js?v=20261211-word-import-1"></script>
 <script src="app/screening-prompt-editor.js?v=20261214-apply-notes-1"></script>
-<script src="app/eligibility-reset.js?v=20261215-criteria-release-68"></script><script src="app/eligibility-library.js?v=20261213-not-generated-1"></script><script src="app/search-criteria-editor.js?v=20261119-clear-criteria-1"></script><script src="app/screening-criteria-dialog.js?v=20261215-criteria-release-68"></script><script>
+<script src="app/eligibility-reset.js?v=20261215-criteria-release-69"></script><script src="app/eligibility-library.js?v=20261213-not-generated-1"></script><script src="app/search-criteria-editor.js?v=20261119-clear-criteria-1"></script><script src="app/screening-criteria-dialog.js?v=20261215-criteria-release-69"></script><script>
 window.AIMSTEPProjectAccess?.run(function(){
 
 'use strict';
@@ -2869,12 +2870,11 @@ function ensembleMainCountsHtml(main,actions=false){
   const note=all.length?(all.length-left)+' / '+all.length+' reviewed':'';
   const unclear=actions&&all.length?'<button class="main-count unclear" type="button" data-ensemble="unclear-open"'+(busy?' disabled':'')+' title="Review the unclear records">'+inner('Unclear',counts.unclear,note)+'</button>':
     chip('unclear','Unclear',counts.unclear,note);
-  const sample=ensembleExclusionSample(main),checked=sample.filter(id=>main.human[id]).length;
-  const excludedNote=sample.length?checked+' / '+sample.length+' checked':'';
-  // The Excluded count is always a button when there are automatic exclusions; until the check can start,
-  // clicking it says why instead of doing nothing.
-  const excluded=actions&&ensembleAutoExcluded(main).length?'<button class="main-count excluded" type="button" data-ensemble="excluded-open"'+(busy?' disabled':'')+' title="Check a 10% random sample of the automatic exclusions">'+inner('Excluded',counts.excluded,excludedNote)+'</button>':
-    chip('excluded','Excluded',counts.excluded,excludedNote);
+  // The Excluded count is always a button when there are automatic exclusions; it opens the 10% check, where the
+  // random sample is downloaded (user request, 2026-12-16). How many are checked is not shown on the button; until
+  // the check can start, clicking it says why instead of doing nothing.
+  const excluded=actions&&ensembleAutoExcluded(main).length?'<button class="main-count excluded" type="button" data-ensemble="excluded-open"'+(busy?' disabled':'')+' title="Check a 10% random sample of the automatic exclusions">'+inner('Excluded',counts.excluded)+'</button>':
+    chip('excluded','Excluded',counts.excluded);
   return '<div class="main-counts" aria-label="Main screening results">'+chip('included','Included',counts.included)+excluded+unclear+
     (actions?ensembleButton('main-excel','Download screening report (Excel)',!!busy)+ensembleButton('main-upload','Upload screening results',!!busy):'')+'</div>';
 }
@@ -3028,12 +3028,32 @@ function ensembleUpdateAuditR(main){
   const R=source.records.map(r=>r.uid).filter(id=>main.results[id]&&main.results[id].route!=='exclude'&&main.human[id]?.decision!=='no').length;
   if(R!==main.audit.R)main.audit={...main.audit,...ensembleMethod.recallAudit(main.audit.N,R)};
 }
+// The 10% check of automatic exclusions (user request, 2026-12-16): the dialog offers the random sample as an
+// Excel file with an empty Decision column; the file comes back through Upload screening results, where each
+// sampled record's Include or Exclude is saved as its check. The sample can still be reviewed here one by one.
+function renderExclusionCheck(){
+  const main=ensembleState()?.main,check=main?.exclusionCheck,body=$('exclusion-check-body');
+  if(!check){body.innerHTML='';return;}
+  const ids=ensembleExclusionSample(main),checked=ids.filter(id=>main.human[id]).length;
+  body.innerHTML='<p>'+ids.length.toLocaleString()+' records drawn at random from the '+check.population.toLocaleString()+' automatic exclusions ('+Math.round((check.share||.1)*100)+'%, random seed '+check.seed+').</p>'+
+    '<p class="hint">Enter Include or Exclude in the Decision column of the file, then upload it with Upload screening results.'+(checked?' '+checked.toLocaleString()+' of '+ids.length.toLocaleString()+' checked so far.':'')+'</p>'+
+    '<div class="toolbar">'+ensembleButton('exclusion-check-download','Download 10% random sample (Excel)',!!busy)+ensembleButton('exclusion-check-review','Review here instead',!!busy)+'</div>';
+}
+function ensembleExclusionCheckSheets(main){
+  const label=value=>ensembleLabels[value]||value||'';
+  const rows=ensembleExclusionSample(main).map(id=>{
+    const r=recordById.get(id)||{},result=main.results[id]||{},human=main.human[id];
+    const evidence=(result.evidence||[]).filter(e=>e.quote).map(e=>e.dimension+': "'+e.quote+'"').join('\n');
+    return [importFileId(r)?.value||id,r.title||'',r.year||'',r.doi||'',r.abstract||'',evidence||result.raw?.gpt?.reason||'',human?label(human.decision):'',human?.reason||''];
+  });
+  return [{name:'Exclusion check',layout:'table',rows:[['Record ID','Title','Year','DOI','Abstract','Model evidence for exclusion','Decision','Reason'],...rows]}];
+}
 // One row per record with its final decision, who made it and why.
 function ensembleMainDecisions(){
   const main=ensembleState().main,audit=ensembleAudit();
   return source.records.map(r=>{
     const id=r.uid,result=main.results[id]||{},human=main.human[id],auditVote=main.auditVotes[id],d=ensembleFinal(id,audit,main);
-    const by=human?(human.uploaded?'Uploaded screening results ('+human.uploaded+')':human.unclearReview?'Human review of an Unclear record':human.exclusionCheck?'Human check of an automatic exclusion (10% sample)':'Human review'):auditVote?'Exclusion audit':result.route==='include'?'Models':result.route==='human'?'Models (uncertain, sent to full text without review)':
+    const by=human?(human.uploaded?(human.exclusionCheck?'Human check of an automatic exclusion (10% sample, uploaded '+human.uploaded+')':'Uploaded screening results ('+human.uploaded+')'):human.unclearReview?'Human review of an Unclear record':human.exclusionCheck?'Human check of an automatic exclusion (10% sample)':'Human review'):auditVote?'Exclusion audit':result.route==='include'?'Models':result.route==='human'?'Models (uncertain, sent to full text without review)':
       audit?.conclusion==='passed'?'Models (exclusion audit passed)':'Models (all three excluded with verified abstract evidence; exclusion audit not completed)';
     const quotes=(result.evidence||[]).filter(e=>e.quote).map(e=>e.dimension+': "'+e.quote+'"').join(' | ');
     const reason=(human||auditVote)?.reason||(d==='no'?quotes||result.raw?.gpt?.reason||'':result.route==='human'&&!human?result.raw?.gpt?.reason||'':'');
@@ -3570,7 +3590,7 @@ async function importMainResults(entries,file){
     add(byKey,ensembleState().test?.referenceOriginal?.ids?.[r.uid],r.uid);
     add(byDoi,normal(r.doi),r.uid);add(byTitle,normal(r.title),r.uid);
   }
-  const wanted=new Map(),conflicts=[];let unmatched=0,unscreened=0,invalid='';
+  const wanted=new Map(),conflicts=[],sample=new Set(ensembleExclusionSample(main));let unmatched=0,unscreened=0,invalid='';
   for(const entry of entries){
     const id=entry.keys.map(key=>byKey.get(key)).find(Boolean)||byDoi.get(normal(entry.doi))||byTitle.get(normal(entry.title));
     if(!id){if(entry.keys.length||entry.doi||entry.title)unmatched++;continue;}
@@ -3579,7 +3599,9 @@ async function importMainResults(entries,file){
     if(!main.results[id]){unscreened++;continue;}
     // Only a decision that differs from the one shown is a change; unchanged rows (for example the stale Final
     // decision column beside a row moved to another sheet) do not count against it.
-    if(entry.final===ensembleMainCategory(main,id))continue;
+    // A sampled exclusion confirmed as Exclude is saved too: it counts as checked in the 10% check.
+    const sampled=sample.has(id)&&!main.human[id];
+    if(entry.final===ensembleMainCategory(main,id)&&!sampled)continue;
     const prior=wanted.get(id);
     if(prior&&prior!==entry.final)conflicts.push(recordById.get(id)?.title||id);
     wanted.set(id,entry.final);
@@ -3588,13 +3610,19 @@ async function importMainResults(entries,file){
   if(conflicts.length)throw new Error('The file gives '+conflicts.length.toLocaleString()+' '+(conflicts.length===1?'record':'records')+' two different decisions, for example "'+conflicts[0]+'". Keep one decision per record and upload again.');
   const matched=entries.length-unmatched;
   if(!matched)throw new Error('None of the records in the file match Screening source.');
-  const previous={human:main.human,audit:main.audit},human={...main.human},moved={yes:0,no:0,maybe:0};
-  for(const [id,decision] of wanted){human[id]={decision,reason:'',at:now(),uploaded:file};moved[decision]++;}
+  const previous={human:main.human,audit:main.audit},human={...main.human},moved={yes:0,no:0,maybe:0};let confirmed=0;
+  for(const [id,decision] of wanted){
+    const check=sample.has(id),same=decision===ensembleMainCategory(main,id);
+    human[id]={decision,reason:'',at:now(),uploaded:file,...(check?{exclusionCheck:true}:{})};
+    if(same)confirmed++;else moved[decision]++;
+  }
+  const changed=wanted.size-confirmed;
   if(wanted.size)await ensembleCommit(()=>{main.human=human;ensembleUpdateAuditR(main);},()=>Object.assign(main,previous));
   log('main-screening-imported',{file,changed:wanted.size,unmatched});
   const left=[[unmatched,'not found in Screening source'],[unscreened,'not yet screened by the models']].filter(([n])=>n).map(([n,why])=>n.toLocaleString()+' '+why);
-  ensembleStatus.full='Uploaded '+file+': '+(wanted.size?wanted.size.toLocaleString()+' '+(wanted.size===1?'decision':'decisions')+' changed ('+
+  ensembleStatus.full='Uploaded '+file+': '+(changed?changed.toLocaleString()+' '+(changed===1?'decision':'decisions')+' changed ('+
     [['yes','Included'],['no','Excluded'],['maybe','Unclear']].filter(([k])=>moved[k]).map(([k,label])=>moved[k].toLocaleString()+' to '+label).join(', ')+')':'no decision changed')+
+    (confirmed?'; '+confirmed.toLocaleString()+' sampled '+(confirmed===1?'exclusion':'exclusions')+' confirmed':'')+
     '.'+(left.length?' Rows left out: '+left.join('; ')+'.':'');
   render();
 }
@@ -4180,7 +4208,14 @@ async function ensembleAction(action,id){
     if(!ensembleCurrent()||!test||!globalThis.AimstepExtractionResults)return;
     download('title-abstract-pilot-ai-results-'+stamp()+'.xlsx',AimstepExtractionResults.mime,AimstepExtractionResults.workbook(ensembleAiResultSheets(test)));
     return;
-  }else if(action.startsWith('unclear-')||action==='excluded-open'){
+  }else if(action==='exclusion-check-close'){
+    const box=$('exclusion-check-dialog');if(typeof box.close==='function')box.close();else box.open=false;return;
+  }else if(action==='exclusion-check-download'){
+    if(!ensembleCurrent()||!main?.exclusionCheck||!globalThis.AimstepExtractionResults)return;
+    download('title-abstract-exclusion-check-'+stamp()+'.xlsx',AimstepExtractionResults.mime,AimstepExtractionResults.workbook(ensembleExclusionCheckSheets(main)));
+    log('main-exclusion-check-exported',{records:ensembleExclusionSample(main).length});
+    return;
+  }else if(action.startsWith('unclear-')||action==='excluded-open'||action==='exclusion-check-review'){
     if(!ensembleCurrent()||!main)return;
     if(action==='excluded-open'){
       if(!ensembleExclusionCheckReady(main)){
@@ -4196,6 +4231,13 @@ async function ensembleAction(action,id){
         await ensembleCommit(()=>{main.exclusionCheck=check;},()=>{delete main.exclusionCheck;});
         log('main-exclusion-check-drawn',{population:all.length,size});
       }
+      renderExclusionCheck();
+      const box=$('exclusion-check-dialog');
+      if(typeof box.showModal==='function'&&!box.open)box.showModal();else box.open=true;
+      return;
+    }else if(action==='exclusion-check-review'){
+      // The sample can still be reviewed one by one in the review dialog.
+      const box=$('exclusion-check-dialog');if(typeof box.close==='function')box.close();else box.open=false;
       ensembleReviewMode='excluded';action='unclear-open';
     }else if(action==='unclear-open')ensembleReviewMode='unclear';
     const dialog=$('unclear-review-dialog'),ids=ensembleReviewIds(main),step=action.slice(8);
@@ -4478,6 +4520,11 @@ function bindEnsemble(){
       }else await importEnsembleReference(await file.text());
     }
     catch(error){ensemblePilotNotice(error.message);}
+  });
+  $('exclusion-check-dialog').addEventListener('click',async event=>{
+    const button=event.target.closest('[data-ensemble]');
+    if(!button)return;
+    try{await ensembleAction(button.dataset.ensemble);}catch(error){ensembleStatus.full=error.message;render();}
   });
   const mainFile=$('main-results-file');
   mainFile.addEventListener('change',async()=>{

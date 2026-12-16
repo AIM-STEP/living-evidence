@@ -9,7 +9,7 @@ const records=[1,2,3,4,5].map(n=>({uid:'r'+n,title:'Synthetic trial '+n,doi:'10.
 const main={results:{r1:{route:'include'},r2:{route:'exclude'},r3:{route:'human'},r4:{route:'exclude'}},human:{},auditVotes:{}};
 const c={source:{records},recordById:new Map(records.map(r=>[r.uid,r])),ensembleState:()=>({main,test:{},archives:[]}),ensembleCurrent:()=>true,
   ensembleAfterRefresh:async()=>{},ensembleStatus:{},now:()=>'2026-12-16T00:00:00Z',log(){},render(){},ensembleUpdateAuditR(){},
-  ensembleCommit:async(apply)=>apply(),importFileId:r=>({value:r.provenance[0].originalId})};
+  ensembleCommit:async(apply)=>apply(),ensembleExclusionSample:m=>(m.exclusionCheck?.ids||[]).filter(id=>m.results[id]),importFileId:r=>({value:r.provenance[0].originalId})};
 vm.createContext(c);
 vm.runInContext(part('function csvRows(','\n}\n')+'\n}\n'+part('const ensembleDecisionWords=','async function importEnsembleReference(')+
   part('const ENSEMBLE_GROUP_SHEETS=','// Pilot test set chosen by the reviewer'),c);
@@ -38,9 +38,15 @@ const sheets=[{name:'Summary',rows:[['Item','Value','Meaning'],['Records screene
   assert.equal(JSON.stringify(main.human),before);
   await assert.rejects(c.importMainResults(c.ensembleReferenceEntries('Record ID,Decision\nr2,perhaps later?\nr1,banana\n'),'x.csv'),/Unrecognised screening decision "banana"/);
   await assert.rejects(c.importMainResults(c.ensembleReferenceEntries('Record ID,Decision\nzz,Include\n'),'x.csv'),/None of the records/);
+  // The downloaded 10% sample comes back: a confirmed Exclude counts as checked, an Include moves the record.
+  main.exclusionCheck={ids:['r5'],population:1,seed:1,share:.1};main.results.r5={route:'exclude'};delete main.human.r2;main.results.r2={route:'exclude'};main.exclusionCheck.ids.push('r2');
+  await c.importMainResults(c.ensembleMainUploadEntries([{name:'Exclusion check',rows:[['Record ID','Title','Year','DOI','Abstract','Model evidence for exclusion','Decision','Reason'],
+    ['105','Synthetic trial 5','','','','','Exclude',''],['102','Synthetic trial 2','','','','','Include','']]}]),'sample.xlsx');
+  assert.equal(main.human.r5.decision,'no');assert.equal(main.human.r5.exclusionCheck,true);assert.equal(main.human.r2.decision,'yes');assert.equal(main.human.r2.exclusionCheck,true);
+  assert.match(c.ensembleStatus.full,/1 decision changed \(1 to Included\); 1 sampled exclusion confirmed\./);
   assert(html.includes('<input id="main-results-file" type="file" hidden>'),'the file picker lists every file; the format is recognised from the content');
   assert(html.includes('bytes[0]===0x50&&bytes[1]===0x4B?ensembleMainUploadEntries(await xlsxSheets(bytes))'),'an Excel workbook is recognised by its ZIP signature, whatever its name');
   assert(html.includes("ensembleButton('main-upload','Upload screening results',!!busy)"),'the button sits beside Download screening report');
-  assert(html.includes("human.uploaded?'Uploaded screening results ('+human.uploaded+')'"),'the report says the decision came from the upload');
+  assert(html.includes("'Uploaded screening results ('+human.uploaded+')'"),'the report says the decision came from the upload');
   console.log('PASS main upload: moved rows and edited decisions become human decisions; unchanged rows, other sheets and conflicts save nothing');
 })().catch(e=>{console.error(e);process.exit(1);});
