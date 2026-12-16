@@ -93,7 +93,7 @@ vm.runInNewContext(code.replace(/\ninit\(\);/, `
     this.stubPrompt=saveFn=>{let text=protocol.prompt,n=1;currentScreeningPrompt=()=>({current:true,text,hash:'h'+n});
       ensembleProtocol=()=>({...protocol,prompt:text,promptHash:'h'+n});
       toast=()=>{};screeningPromptContext=()=>({signatures:{}});saveScreeningPrompt=async draft=>{saveFn(draft);text=draft.text;n++;};};
-  },registerEnsemble,ensembleRequestedSize,ensembleReportSheets,showEnsembleMetric,ensembleMetrics,screeningNotesText,renderPilotDocumentLock,ensembleLegacyNotesText,ensembleState,ensembleTestSetFile,ensembleReferenceEntries,ensembleAction,ensembleAudit,ensembleTestReport,ensembleCurrent,importEnsembleReference,ensemblePassConditions,ensembleMainSheets,ensembleExclusionCheckSheets,ensembleUnclearType,ensembleAiResultSheets,ensembleRoundHasErrors,ensembleUnclearIds,ensembleNotExcludedReasons,
+  },registerEnsemble,ensembleRequestedSize,ensembleReportSheets,showEnsembleMetric,ensembleMetrics,screeningNotesText,renderPilotDocumentLock,ensembleLegacyNotesText,ensembleState,ensembleTestSetFile,ensembleReferenceEntries,ensembleAction,ensembleAudit,ensembleTestReport,ensembleCurrent,importEnsembleReference,ensemblePassConditions,ensembleMainSheets,ensembleExclusionCheckSheets,ensembleExclusionCheckFile,ensembleExclusionSample,ensembleUnclearType,ensembleAiResultSheets,ensembleRoundHasErrors,ensembleUnclearIds,ensembleNotExcludedReasons,
     restoreLegacyResults(id){
       screeningStagesReady=()=>true;
       workspace.pilot.rounds=[{ids:[id]}];
@@ -765,7 +765,7 @@ el('ensemble-size-prevalence').value='100';
     await w.ensembleAction('unclear-no',unclearIds[1]);
     assert.equal(legacy.human[unclearIds[0]].decision,'yes');assert.equal(legacy.human[unclearIds[1]].reason,'Synthetic: not an RCT');
     assert.equal(el('main-summary').textContent,'6 included · 2 excluded · 2 unclear','Each choice moves the record at once');
-    assert.match(el('unclear-review-body').innerHTML,/Record 3 of 4[\s\S]*2 still to review/,'The next undecided record follows');
+    assert.match(el('unclear-review-body').innerHTML,/<span>2 left<\/span>/,'The next undecided record follows');assert.equal(w.ensembleUnclearCursor(),unclearIds[2]);
     assert.equal(legacy.audit.R,8,'The audit is recalculated without the excluded record (9 kept, 1 now excluded)');
     const reviewed=w.ensembleMainSheets(),byName=name=>reviewed.find(x=>x.name===name).rows;
     assert(byName('Excluded').some(row=>/Human review of an Unclear record/.test(row[4])&&row[5]==='Synthetic: not an RCT'),'The reviewer exclusion is in the report');
@@ -830,24 +830,42 @@ el('ensemble-size-prevalence').value='100';
     assert.match(el('ensemble-full-status').textContent,/opens once the models have screened every record \(9 of 10 so far\)/);assert(!legacy.exclusionCheck,'No sample is drawn yet');
     legacy.results[unscreened]=keptResult;
     await w.ensembleAction('excluded-open');
-    assert.equal(legacy.exclusionCheck.ids.length,1,'10% of 1 automatic exclusion rounds up to 1');assert.equal(legacy.exclusionCheck.population,1);
-    // The Excluded count opens a dialog with the random sample to download; the count shows no checked tally.
+    // Only the seed of the random order is kept; the sample follows the records now Excluded.
+    assert(Number.isInteger(legacy.exclusionCheck.seed)&&!legacy.exclusionCheck.ids,'The sample is not frozen');
+    assert.equal(JSON.stringify(w.ensembleExclusionSample(legacy)),JSON.stringify([excludedId]),'10% of the excluded records, rounded up, from the unreviewed exclusions');
     assert(!/checked<\/small>/.test(el('ensemble-main').innerHTML),'The Excluded button does not show how many are checked');
-    assert.match(el('exclusion-check-body').innerHTML,/1 records drawn at random from the 1 automatic exclusions \(10%, random seed \d+\)[\s\S]*data-ensemble="exclusion-check-download"[^>]*>Download 10% random sample \(Excel\)/);
+    // The dialog: the download button, then one excluded record to judge; nothing else.
+    assert(dialog.open);assert.equal(el('unclear-review-title').textContent,'Check excluded records');
+    let body=el('unclear-review-body').innerHTML;
+    assert.match(body,/^<div class="unclear-review-type"><button[^>]*data-ensemble="exclusion-check-formats"[^>]*>Download 10% sample \(1\) ▾<\/button><span>1 left<\/span><\/div>/);
+    assert.doesNotMatch(body,/main-count|exclusion audit|random seed|still to check/i,'No counts or other information');
+    assert.match(body,/data-ensemble="unclear-yes"[^>]*>Include<\/button><button[^>]*data-ensemble="unclear-no"[^>]*>Exclude/);
+    assert.equal(w.ensembleUnclearCursor(),excludedId);
+    await w.ensembleAction('exclusion-check-formats');
+    assert.equal(JSON.stringify([...el('unclear-review-body').innerHTML.matchAll(/data-ensemble="exclusion-check-download" data-ensemble-id="(\w+)"/g)].map(m=>m[1])),JSON.stringify(['xlsx','csv','ris','rayyan','bib']));
+    const csv=w.ensembleExclusionCheckFile(legacy,'csv').text,ris=w.ensembleExclusionCheckFile(legacy,'ris').text;
+    assert.match(csv,/^\uFEFF"record_id","title","abstract","year","doi","import_file_id","decision","reason"\r\n/);assert.match(ris,new RegExp('ID  - '+excludedId));
+    // Each file reads back through Upload screening results: CSV by its decision column, RIS and Rayyan by the record ID note.
+    assert.equal(w.ensembleReferenceEntries(csv.replace(/"",""$/,'"Include",""')).filter(e=>e.final==='yes').length,1);
+    assert(w.ensembleReferenceEntries(ris)[0].keys.includes(excludedId));
     const sampleSheet=w.ensembleExclusionCheckSheets(legacy)[0];
     assert.equal(JSON.stringify(sampleSheet.rows[0]),JSON.stringify(['Record ID','Title','Year','DOI','Abstract','Model evidence for exclusion','Decision','Reason']));
     assert.equal(sampleSheet.rows.length,2);assert.equal(sampleSheet.rows[1][6],'','The Decision column is left for the reviewer');
-    await w.ensembleAction('exclusion-check-review');
-    assert.match(el('unclear-review-title').textContent,/Check excluded records/);
-    assert.match(el('unclear-review-body').innerHTML,/in a 10% random sample of 1 automatic exclusions[\s\S]*1 still to check/);
-    const drawn=JSON.stringify(legacy.exclusionCheck);await w.ensembleAction('excluded-open');assert.equal(JSON.stringify(legacy.exclusionCheck),drawn,'The sample is drawn once');
-    await w.ensembleAction('exclusion-check-review');
+    // The sample grows with the Excluded count (shown with a larger share so 10 synthetic records are enough).
+    const share=legacy.exclusionCheck.share;legacy.exclusionCheck.share=.5;
+    const sizeBefore=w.ensembleExclusionSample(legacy).length,extra=Object.keys(legacy.results).find(x=>w.finalDecision(x)==='yes'&&!legacy.human[x]);
+    const savedRoute=legacy.results[extra].route;legacy.results[extra].route='exclude';
+    assert.equal(w.ensembleExclusionSample(legacy).length,Math.ceil((Object.keys(legacy.results).filter(x=>w.finalDecision(x)==='no').length)*.5));
+    assert(w.ensembleExclusionSample(legacy).length>sizeBefore||sizeBefore===Object.keys(legacy.results).length,'more exclusions, a larger sample');
+    legacy.results[extra].route=savedRoute;legacy.exclusionCheck.share=share;
+    const drawn=JSON.stringify(legacy.exclusionCheck);await w.ensembleAction('excluded-open');assert.equal(JSON.stringify(legacy.exclusionCheck),drawn,'The seed is kept');
     el('unclear-review-reason').value='Synthetic: eligible RCT';
     await w.ensembleAction('unclear-yes',excludedId);
     assert.equal(legacy.human[excludedId].exclusionCheck,true);assert.equal(w.finalDecision(excludedId),'yes','A checked exclusion judged eligible is included');
     assert.equal(Number(el('main-summary').textContent.match(/(\d+) included/)[1]),beforeIncluded+1);
+    assert.match(el('unclear-review-body').innerHTML,/All sampled records checked\./,'The next record follows; none is left');
     const checkedSheets=w.ensembleMainSheets(),checkRow=checkedSheets[0].rows.find(r=>r[0]==='Automatic exclusions checked by a human');
-    assert.match(checkRow[1],/^1 of 1 sampled \(10% of 1\)/);assert.match(checkRow[2],/^1 judged eligible/);
+    assert.match(checkRow[1],/^1 of 1 sampled \(10% of \d+ excluded\)/);assert.match(checkRow[2],/^1 judged eligible/);
     assert(checkedSheets.find(x=>x.name==='Included').rows.some(r=>/Human check of an automatic exclusion/.test(r[4])),'The checked record is listed as included');
     await w.ensembleAction('unclear-reset',excludedId);assert.equal(w.finalDecision(excludedId),'no','Undo returns it to Excluded');
     await w.ensembleAction('unclear-close');
