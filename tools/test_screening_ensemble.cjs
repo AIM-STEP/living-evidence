@@ -93,7 +93,7 @@ vm.runInNewContext(code.replace(/\ninit\(\);/, `
     this.stubPrompt=saveFn=>{let text=protocol.prompt,n=1;currentScreeningPrompt=()=>({current:true,text,hash:'h'+n});
       ensembleProtocol=()=>({...protocol,prompt:text,promptHash:'h'+n});
       toast=()=>{};screeningPromptContext=()=>({signatures:{}});saveScreeningPrompt=async draft=>{saveFn(draft);text=draft.text;n++;};};
-  },registerEnsemble,ensembleRequestedSize,ensembleReportSheets,showEnsembleMetric,ensembleMetrics,screeningNotesText,renderPilotDocumentLock,ensembleLegacyNotesText,ensembleState,ensembleTestSetFile,ensembleReferenceEntries,ensembleAction,ensembleAudit,ensembleTestReport,ensembleCurrent,importEnsembleReference,ensemblePassConditions,ensembleMainSheets,ensembleExclusionCheckSheets,ensembleAiResultSheets,ensembleRoundHasErrors,ensembleUnclearIds,ensembleNotExcludedReasons,
+  },registerEnsemble,ensembleRequestedSize,ensembleReportSheets,showEnsembleMetric,ensembleMetrics,screeningNotesText,renderPilotDocumentLock,ensembleLegacyNotesText,ensembleState,ensembleTestSetFile,ensembleReferenceEntries,ensembleAction,ensembleAudit,ensembleTestReport,ensembleCurrent,importEnsembleReference,ensemblePassConditions,ensembleMainSheets,ensembleExclusionCheckSheets,ensembleUnclearType,ensembleAiResultSheets,ensembleRoundHasErrors,ensembleUnclearIds,ensembleNotExcludedReasons,
     restoreLegacyResults(id){
       screeningStagesReady=()=>true;
       workspace.pilot.rounds=[{ids:[id]}];
@@ -740,13 +740,21 @@ el('ensemble-size-prevalence').value='100';
     assert.equal(decided.length,4,'The report marks each unclear record as sent to full text without review');
     // A reviewer decides Unclear records one by one; each choice moves the record and goes into the report.
     const dialog=el('unclear-review-dialog');dialog.showModal=function(){this.open=true;};dialog.close=function(){this.open=false;};
-    assert.match(el('ensemble-main').innerHTML,/<button class="main-count unclear" type="button" data-ensemble="unclear-open"[^>]*><strong>4<\/strong><span>Unclear<\/span><small>0 \/ 4 reviewed<\/small><\/button><button[^>]*data-ensemble="main-excel"/,'The Unclear count opens the review; Download follows it');
+    assert.match(el('ensemble-main').innerHTML,/<button class="main-count unclear" type="button" data-ensemble="unclear-open"[^>]*><strong>4<\/strong><span>Unclear<\/span><\/button><button[^>]*data-ensemble="main-excel"/,'The Unclear count shows only the number and opens the review; Download follows it');
     assert.doesNotMatch(el('ensemble-main').innerHTML,/Review unclear records \(/,'No separate review button');
+    const unclearIds=Object.keys(legacy.results).filter(id=>legacy.results[id].route==='human');
     await w.ensembleAction('unclear-open');
-    assert(dialog.open);assert.match(el('unclear-review-body').innerHTML,/Record 1 of 4 unclear records[\s\S]*4 still to review/);
+    // The dialog opens on the unclear records sorted by type, with nothing else on it.
+    assert(dialog.open);assert.equal(el('unclear-review-title').textContent,'Unclear records');
+    const types=el('unclear-review-body').innerHTML;
+    assert.match(types,/^<section class="unclear-type"><h3>[^<]+ <span>\d+<\/span><\/h3><ul>/);
+    assert.equal((types.match(/data-ensemble="unclear-show"/g)||[]).length,4,'Each unclear record is listed once');
+    assert.doesNotMatch(types,/main-count|still to review|Download/,'No counts, progress or other controls');
+    await w.ensembleAction('unclear-show',unclearIds[0]);
+    assert.match(el('unclear-review-body').innerHTML,/data-ensemble="unclear-list"[^>]*>‹ All unclear records<\/button> Record 1 of 4 · [^<]+<\/span><span>4 still to review/);
+    assert.doesNotMatch(el('unclear-review-body').innerHTML,/main-count/,'The record view has no result counts');
     assert.match(el('unclear-review-body').innerHTML,/data-ensemble="unclear-no">Exclude<\/button><span class="unclear-nav"><button[^>]*data-ensemble="unclear-prev"[^>]*disabled>‹<\/button><button[^>]*data-ensemble="unclear-next"[^>]*>›<\/button>/,'‹ › sit right of Include and Exclude');
     assert.doesNotMatch(el('unclear-review-body').innerHTML,/>Done</,'No Done button; × closes the dialog');
-    const unclearIds=Object.keys(legacy.results).filter(id=>legacy.results[id].route==='human');
     await w.ensembleAction('unclear-yes',unclearIds[0]);
     el('unclear-review-reason').value='Synthetic: not an RCT';
     await w.ensembleAction('unclear-no',unclearIds[1]);
@@ -782,7 +790,11 @@ el('ensemble-size-prevalence').value='100';
     const beforeCount=unclearCount();
     assert(w.ensembleUnclearIds(legacy).includes(auditedId),'An audit-Uncertain record is in the review list');
     await w.ensembleAction('unclear-open');
-    for(let i=0;i<10&&w.ensembleUnclearCursor()!==auditedId;i++)await w.ensembleAction('unclear-next',w.ensembleUnclearCursor());
+    assert.match(el('unclear-review-body').innerHTML,/<h3>Marked Unclear by a reviewer <span>1<\/span><\/h3>/,'An audit-Uncertain record is its own type');
+    await w.ensembleAction('unclear-show',auditedId);
+    const typeOf=(votes,invalid=[])=>w.ensembleUnclearType({human:{},auditVotes:{},results:{x:{votes,invalid}}},'x');
+    assert.equal(typeOf({gpt:'yes',deepseek:'yes',jev:'no'}),'disagree');assert.equal(typeOf({gpt:'no',deepseek:'no',jev:'no'}),'unverified');
+    assert.equal(typeOf({gpt:'maybe',deepseek:'no',jev:'no'}),'uncertain');assert.equal(typeOf({gpt:'yes',deepseek:'no',jev:'no'},['gpt']),'invalid');
     assert.match(el('unclear-review-body').innerHTML,/An earlier exclusion audit marked this record Uncertain/);
     await w.ensembleAction('unclear-no',auditedId);
     assert.equal(unclearCount(),beforeCount-1,'Deciding it removes it from Unclear');
@@ -823,7 +835,8 @@ el('ensemble-size-prevalence').value='100';
     assert(checkedSheets.find(x=>x.name==='Included').rows.some(r=>/Human check of an automatic exclusion/.test(r[4])),'The checked record is listed as included');
     await w.ensembleAction('unclear-reset',excludedId);assert.equal(w.finalDecision(excludedId),'no','Undo returns it to Excluded');
     await w.ensembleAction('unclear-close');
-    await w.ensembleAction('unclear-open');assert.match(el('unclear-review-title').textContent,/Review unclear records/,'The Unclear count opens the Unclear review again');
+    await w.ensembleAction('unclear-open');assert.equal(el('unclear-review-title').textContent,'Unclear records','The Unclear count opens the Unclear review again');
+    assert.match(el('unclear-review-body').innerHTML,/unclear-type|No unclear records/,'on the list of types');
     await w.ensembleAction('unclear-close');
     const why=w.ensembleNotExcludedReasons(blocked).join(' | ');
     assert.match(why,/JEV's independent decision was Uncertain/);assert.match(why,/No verbatim sentence/);assert.match(why,/could not confirm DeepSeek/);
