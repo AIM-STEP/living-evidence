@@ -823,7 +823,13 @@ el('ensemble-size-prevalence').value='100';
     for(const id of pendingUnclear)legacy.results[id].votes={gpt:'no',deepseek:'no',jev:'no'};
     await w.ensembleAction('unclear-open');await w.ensembleAction('unclear-type','unverified');
     assert.match(el('unclear-review-body').innerHTML,/<strong>All three excluded<\/strong><span>2 left<\/span><button[^>]*data-ensemble="unclear-batch"[^>]*>Exclude all 2<\/button>/);
+    // The confirmation is in the dialog, not a browser confirm() (which the workspace frame could suppress).
     await w.ensembleAction('unclear-batch');
+    assert(pendingUnclear.every(id=>!legacy.human[id]),'Exclude all only asks for confirmation');
+    assert.match(el('unclear-review-body').innerHTML,/class="batch-confirm"[\s\S]*data-ensemble="unclear-batch-confirm">Exclude all 2<\/button>[\s\S]*data-ensemble="unclear-batch-cancel"/);
+    await w.ensembleAction('unclear-batch-cancel');
+    assert.doesNotMatch(el('unclear-review-body').innerHTML,/batch-confirm/);assert(pendingUnclear.every(id=>!legacy.human[id]),'Cancel excludes nothing');
+    await w.ensembleAction('unclear-batch');await w.ensembleAction('unclear-batch-confirm');
     for(const id of pendingUnclear){assert.equal(legacy.human[id].decision,'no');assert.equal(legacy.human[id].batch,true);}
     assert.match(el('unclear-review-body').innerHTML,/^<div class="unclear-types">/,'Back to the type buttons once the type is done');
     assert(w.ensembleMainSheets().find(x=>x.name==='Excluded').rows.some(r=>/Human batch exclusion \(all three models excluded\)/.test(r[4])),'The batch is in the report');
