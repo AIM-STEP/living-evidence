@@ -38,6 +38,8 @@ const sheets=[{name:'Summary',rows:[['Item','Value','Meaning'],['Records screene
   assert.equal(JSON.stringify(main.human),before);
   await assert.rejects(c.importMainResults(c.ensembleReferenceEntries('Record ID,Decision\nr2,perhaps later?\nr1,banana\n'),'x.csv'),/Unrecognised screening decision "banana"/);
   await assert.rejects(c.importMainResults(c.ensembleReferenceEntries('Record ID,Decision\nzz,Include\n'),'x.csv'),/None of the records/);
+  assert(html.includes('<input id="main-results-file" type="file" hidden>'),'the file picker lists every file; the format is recognised from the content');
+  assert(html.includes('bytes[0]===0x50&&bytes[1]===0x4B?ensembleMainUploadEntries(await xlsxSheets(bytes))'),'an Excel workbook is recognised by its ZIP signature, whatever its name');
   assert(html.includes("ensembleButton('main-upload','Upload screening results',!!busy)"),'the button sits beside Download screening report');
   assert(html.includes("human.uploaded?'Uploaded screening results ('+human.uploaded+')'"),'the report says the decision came from the upload');
   console.log('PASS main upload: moved rows and edited decisions become human decisions; unchanged rows, other sheets and conflicts save nothing');

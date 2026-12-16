@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <script src="app/project-access.js?v=20261215-project-name-1"></script>
-<script src="app/eligibility-release.js?v=20261215-criteria-release-67"></script>
-<script src="app/secure-origin.js?v=20261215-criteria-release-67"></script>
+<script src="app/eligibility-release.js?v=20261215-criteria-release-68"></script>
+<script src="app/secure-origin.js?v=20261215-criteria-release-68"></script>
 <script src="app/online-model.js?v=20261215-keep-running"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -270,7 +270,7 @@ body.tool-page:not([data-ready]) main.wrap>:not(.tool-flow){visibility:hidden}
 <section class="panel">
 <div class="panel-head pilot-panel-head"><div class="pilot-title-actions"><h2 data-ui-localize>Main screening</h2><span class="main-summary" id="main-summary" hidden></span></div><div class="toolbar"><button class="btn small clear-action" id="clear-full" type="button" aria-label="Clear main screening" data-ui-localize><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V4h6v2M5 6l1 14h12l1-14M10 10v6M14 10v6"/></svg>Clear</button><button class="collapse-toggle" type="button" id="toggle-full" aria-expanded="true" aria-controls="full-body" title="Collapse Main screening"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.4 15.4 12 10.8l4.6 4.6L18 14l-6-6-6 6z"/></svg><span class="sr-only" data-ui-localize>Collapse Main screening</span></button></div></div>
 <div class="panel-body" id="full-body">
-<div id="ensemble-full-content" hidden><input id="main-results-file" type="file" accept=".xlsx,.csv,.tsv,.txt,.ris,.bib,.enw,.xml,.json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/tab-separated-values,text/plain,application/json" hidden><div id="ensemble-main"></div><p class="hint" id="ensemble-full-status" role="status"></p></div>
+<div id="ensemble-full-content" hidden><input id="main-results-file" type="file" hidden><div id="ensemble-main"></div><p class="hint" id="ensemble-full-status" role="status"></p></div>
 <p class="hint" id="legacy-full-heading" hidden>Previous Main screening results</p>
 <div id="legacy-full">
 
@@ -350,7 +350,7 @@ body.tool-page:not([data-ready]) main.wrap>:not(.tool-flow){visibility:hidden}
 
 <script src="app/screening-prompt.js?v=20261211-word-import-1"></script>
 <script src="app/screening-prompt-editor.js?v=20261214-apply-notes-1"></script>
-<script src="app/eligibility-reset.js?v=20261215-criteria-release-67"></script><script src="app/eligibility-library.js?v=20261213-not-generated-1"></script><script src="app/search-criteria-editor.js?v=20261119-clear-criteria-1"></script><script src="app/screening-criteria-dialog.js?v=20261215-criteria-release-67"></script><script>
+<script src="app/eligibility-reset.js?v=20261215-criteria-release-68"></script><script src="app/eligibility-library.js?v=20261213-not-generated-1"></script><script src="app/search-criteria-editor.js?v=20261119-clear-criteria-1"></script><script src="app/screening-criteria-dialog.js?v=20261215-criteria-release-68"></script><script>
 window.AIMSTEPProjectAccess?.run(function(){
 
 'use strict';
@@ -4486,9 +4486,12 @@ function bindEnsemble(){
     if(!file)return;
     try{
       if(busy)throw new Error('Wait until the models finish screening, then upload the results.');
-      if(/\.xls$/i.test(file.name))throw new Error('Older Excel (.xls) files cannot be read. Save the file as Excel (.xlsx) or CSV.');
-      const entries=/\.xlsx$/i.test(file.name)?ensembleMainUploadEntries(await xlsxSheets(new Uint8Array(await file.arrayBuffer())))
-        :ensembleReferenceEntries(await file.text());
+      // Any file can be chosen; its format is recognised from its content, not its name (user request, 2026-12-16):
+      // Excel workbooks (a ZIP), then CSV/TSV, RIS, BibTeX, EndNote, JSON and other text the importers read.
+      const bytes=new Uint8Array(await file.arrayBuffer());
+      if(bytes[0]===0xD0&&bytes[1]===0xCF&&bytes[2]===0x11&&bytes[3]===0xE0)throw new Error('Older Excel (.xls) files cannot be read. Save the file as Excel (.xlsx) or CSV.');
+      const entries=bytes[0]===0x50&&bytes[1]===0x4B?ensembleMainUploadEntries(await xlsxSheets(bytes))
+        :ensembleReferenceEntries(new TextDecoder().decode(bytes));
       await importMainResults(entries,file.name);
     }catch(error){ensembleStatus.full=error.message;render();}
   });
