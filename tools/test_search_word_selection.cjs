@@ -50,13 +50,14 @@ vm.runInContext(code.replace(/^const frameworkElements=/,'var frameworkElements=
  assert.match(el['word-elements'].innerHTML,/value="Outcomes"  disabled/,'Outcomes has no criterion of its own');
  ctx.state.criteriaSnapshot.rows.push({id:'X9',title:'Primary outcome',condition:'ACR20 response'});ctx.renderConcepts();
  assert.match(el['word-elements'].innerHTML,/<small>ACR20 response<\/small>[^]*?<\/label>/);assert(/value="Outcomes"  ><span>Outcomes<small>ACR20/.test(el['word-elements'].innerHTML),'a differently titled outcome criterion is matched by its kind');
- // The author's own strategy: Generate adds the limits and makes no model call, even with no element ticked.
+ // The author's own strategy: Generate keeps it for its own database, translates it for the others and adds the
+ // limits, with no model call, even with no element ticked.
  ctx.state.concepts=[];fills=0;ctx.state.databases=['pubmed','europepmc'];
- ctx.withLimits=(id,text,from)=>({text:text+' +limits('+id+')',notes:[],userStrategy:true});
+ ctx.ownStrategy=(id,text,from)=>({text:(from===id?text:'translated('+text+')')+' +limits('+id+')',notes:[],userStrategy:true});
  ctx.state.userStrategy={text:'#1 "own"[tiab]',db:'pubmed'};
  assert(ctx.canGenerate()&&!ctx.searchWordsReady());
  await ctx.generate();assert.equal(fills,0,'no model call for an author strategy');
- assert.deepEqual([ctx.state.queries.pubmed.text,ctx.state.queries.europepmc.text],['#1 "own"[tiab] +limits(pubmed)','#1 "own"[tiab] +limits(europepmc)']);
+ assert.deepEqual([ctx.state.queries.pubmed.text,ctx.state.queries.europepmc.text],['#1 "own"[tiab] +limits(pubmed)','translated(#1 "own"[tiab]) +limits(europepmc)']);
  await ctx.generate();assert.equal(ctx.state.queries.pubmed.text,'#1 "own"[tiab] +limits(pubmed)','limits are added to the original strategy, never twice');
  ctx.state.userStrategy=null;
  for(const id of ['add-concept','mw-start','mw-stop','word-element-picker','selected-words','expanded-words-panel'])assert(!html.includes('id="'+id+'"'),id+' is removed');
