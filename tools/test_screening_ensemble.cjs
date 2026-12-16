@@ -236,9 +236,13 @@ el('ensemble-size-prevalence').value='100';
   serverErrors=7;rejecting=true;
   await runPilot();
   assert.equal(serverErrors,0,'Server errors beyond the old two retries no longer stop the run');
-  assert.equal(requests,49,'Every record but the rejected one is screened');
-  assert.match(el('ensemble-pilot-status').textContent,/1 record was not screened \(Invalid TypeSafe input or response\.\)/);
-  rejecting=false;
+  assert.equal(requests,49,'Every other record is screened');
+  const refused=w.ensembleState().test.ids.find(id=>records.find(r=>r.uid===id)?.title===rejectTitle),unread=w.ensembleState().test.results[refused];
+  assert.equal(unread.route,'human','A record the models cannot read goes to Unclear instead of stopping or stalling the run');
+  assert.deepEqual(unread.invalid,['gpt','deepseek','jev']);assert.match(unread.raw.gpt.reason,/^Not screened by the models: Invalid TypeSafe input or response\./);
+  assert.equal(el('ensemble-pilot-status').textContent,'','No error once every record has a result');
+  // Cleared, it is screened normally by the next run.
+  rejecting=false;delete w.ensembleState().test.results[refused];
   await runPilot();
   assert.equal(requests,50);
   assert.equal(upload.hidden,false,'Upload appears once the test set has been screened');

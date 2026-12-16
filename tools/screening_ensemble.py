@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 import re
+import urllib.error
 import urllib.request
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -23,6 +24,17 @@ DECISION_WORDS = {**{k: k for k in DECISIONS}, 'include': 'yes', 'exclude': 'no'
 CHECKS = {'supported': 'Material factual claims are supported by the abstract',
           'error': 'At least one material claim contradicts the abstract',
           'unclear': 'At least one material claim cannot be verified'}
+
+
+# A model service that refuses one record (content moderation, input too long, malformed request) has a problem
+# with that record, not an outage: only that model's reading is marked invalid, so the record goes to Unclear for
+# the reviewer instead of failing again on every retry (user report, 2026-12-16: one record never finished).
+RECORD_REFUSALS = (400, 413, 422)
+NAMES = {'gpt': 'GPT', 'deepseek': 'DeepSeek', 'jev': 'JEV'}
+
+
+def refusal(role, error):
+    return 'The ' + NAMES.get(role, role) + ' service refused this record (HTTP %d).' % error.code
 
 
 # Server-side settings live outside the site. Environment variables take precedence over this file.
@@ -73,8 +85,13 @@ def reading(connection, prompt, record, role):
         'stream': False, 'response_format': {'type': 'json_object'}}
     request = urllib.request.Request(url, data=json.dumps(body).encode(),
                                      headers={'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json'})
-    with urllib.request.build_opener(NoRedirect()).open(request, timeout=120) as response:
-        raw = response.read()
+    try:
+        with urllib.request.build_opener(NoRedirect()).open(request, timeout=120) as response:
+            raw = response.read()
+    except urllib.error.HTTPError as e:
+        if e.code not in RECORD_REFUSALS:
+            raise
+        return {'decision': 'maybe', 'reason': refusal(role, e), 'model': model, 'invalid': True, 'usage': usage_ledger.normalize(None)}
     try:
         reply = json.loads(raw)
     except ValueError:
@@ -408,6 +425,10 @@ def handle(payload):
         result['jev'] = jev_review(jev, key, protocol, record, result['gpt'], result['deepseek'], own.result(), spent)
     except ts.ConfigurationError:
         raise
+    except urllib.error.HTTPError as e:
+        if e.code not in RECORD_REFUSALS:
+            raise
+        result['jev'] = {'decision': 'maybe', 'reason': refusal('jev', e), 'model': jev, 'invalid': True, 'criteria': []}
     except (ValueError, TypeError, KeyError, AttributeError):
         result['jev'] = {'decision': 'maybe', 'model': jev, 'invalid': True, 'criteria': []}
     # Tokens this record used, per model, with the cost where private/model-prices.json prices the model.

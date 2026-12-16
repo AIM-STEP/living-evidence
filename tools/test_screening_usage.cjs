@@ -17,7 +17,7 @@ assert.match(c.ensembleRunTimingText('full',main),/\(1000 of 1001 records priced
 assert.match(c.ensembleUsageDetail(main.usage),/^GPT: 1501500 input \(500500 cached\), 100100 output; DeepSeek: /);
 c.ensembleAddUsage(main,undefined);assert.equal(main.usage.records,1001,'a reply without usage (older server) changes nothing');
 assert.equal(c.ensembleRunTimingText('full',{runMs:1000}),'Elapsed time · 0:01','no tokens shown before any are recorded');
-assert(html.includes('const {usage,...reply}=raw;'),'usage is taken out of the reply before the result is stored');
+assert(html.includes('const {usage,unread,...reply}=raw;'),'usage is taken out of the reply before the result is stored');
 assert(html.includes("['Model tokens',ensembleUsageDetail(main.usage)"),'the Main screening report records the tokens');
 assert(html.includes("setting('Model tokens',t=>ensembleUsageDetail(t.usage))"),'the validation report records the tokens');
 console.log('PASS screening usage: tokens and cost summed per run, shown with the time and recorded in both reports');

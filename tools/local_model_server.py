@@ -571,13 +571,17 @@ class Handler(SimpleHTTPRequestHandler):
         except typesafe_model.ConfigurationError as e:
             return self._send_json(503, {'error': str(e), 'fatal': True})
         except urllib.error.HTTPError as e:
+            # The cause goes to the log (status and reason only; never the record, prompt or key).
+            self.log_message('typesafe error action=%s HTTP %s %s', payload.get('action'), e.code, e.reason)
             messages = {401: 'Invalid TypeSafe API key.', 403: 'This TypeSafe key is not permitted to access the requested model.',
                         402: 'TypeSafe credits are insufficient.', 429: 'TypeSafe rate limit or quota reached. Wait before resuming.',
                         422: 'TypeSafe rejected this request. Check the selected model and screening input.'}
             return self._send_json(502, {'error': messages.get(e.code, 'TypeSafe returned HTTP %d. Try again later.' % e.code), 'fatal': e.code in (401, 402, 403, 429)})
-        except (urllib.error.URLError, OSError):
+        except (urllib.error.URLError, OSError) as e:
+            self.log_message('typesafe error action=%s %s', payload.get('action'), type(e).__name__)
             return self._send_json(502, {'error': 'Cannot reach TypeSafe or the request timed out.'})
-        except (ValueError, TypeError, KeyError, AttributeError):
+        except (ValueError, TypeError, KeyError, AttributeError) as e:
+            self.log_message('typesafe error action=%s %s', payload.get('action'), type(e).__name__)
             return self._send_json(400, {'error': 'Invalid TypeSafe input or response. Check your key, model and criteria; no screening decision was saved.'})
 
     def end_headers(self):
