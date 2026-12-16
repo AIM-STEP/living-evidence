@@ -18,59 +18,6 @@ const sources={
  diagnosis:{label:'Cochrane Handbook for Diagnostic Test Accuracy',url:'https://www.cochrane.org/authors/handbooks-and-manuals/handbook-systematic-reviews-diagnostic-test-accuracy'}
 };
 const rootDimension=element=>element.dimension_id.split('.')[0];
-const labels={population:'population|participants?|patients?|研究人群|人群|研究对象',sample:'sample|样本',condition:'condition|疾病|病症',
- intervention:'interventions?|treatments?|干预(?:措施)?',comparator:'comparators?|comparisons?|controls?|对照(?:组)?',
- outcome:'(?:(?:primary|secondary|critical) )?outcomes?(?: of interest)?|(?:主要|次要)?结局(?:指标)?',
- study_design:'(?:study )?designs?|study types?|研究设计|研究类型',design:'designs?|study designs?|设计|研究设计',
- exposure:'exposures?|暴露(?:因素)?',concept:'concepts?|概念',context:'context|settings?|情境|场景|环境',
- phenomenon_of_interest:'phenomen(?:on|a)(?: of interest)?|关注现象|研究现象',index_test:'index tests?|待评价(?:的)?检测|待评价试验',
- reference_test:'reference (?:tests?|standards?)|参考标准|金标准',target_condition:'target conditions?|目标(?:疾病|病症)',
- evaluation:'evaluation|评价',research_type:'research types?|type of (?:study|research)|研究类型'};
-const fieldHeadings=new RegExp('(?:^|[;；\\n])\\s*(?:'+Object.values(labels).join('|')+')\\s*[:：=]','giu');
-const comparisonCue=/\b(?:versus|vs\.?\s|compar(?:e[ds]?|ing) (?:with|to))\b|与.{1,25}(?:比较|相比)/iu;
-const objectiveCue=/\b(?:to (?:assess|evaluate|determine|examine)|(?:benefits?|effects?|effectiveness|efficacy) of)\b|旨在(?:评估|评价)/iu;
-const comparisonLead=/^\s*(?:compar(?:ed|ing) (?:with|to)\b|对照(?:为|是))/iu;
-const participantScope=/\b(?:among|in|for)\s+(?:(?:older|young|hospitali[sz]ed|pregnant)\s+)?(?:adults?|children|patients?|people|infants?|participants?)\b/iu;
-const formSections=/^(?:Inclusion criteria|Exclusion criteria|Conditions and exceptions):[ \t]*(?=\r?$)/gmu;
-const formStart=/^(?:Inclusion criteria|Exclusion criteria|Conditions and exceptions):[ \t]*\r?\n/u;
-function labelRanges(text,dimension){
- const field=new RegExp('^[ \\t]*(?:'+labels[dimension]+')[ \\t]*[:：=][ \\t]*','gimu');
- return [...text.matchAll(formSections),...text.matchAll(field)].map(match=>{
-  const start=Array.from(text.slice(0,match.index)).length;
-  return {start,end:start+Array.from(match[0]).length};
- });
-}
-function maskRanges(text,ranges){
- return Array.from(text,(char,index)=>ranges.some(ref=>index>=ref.start&&index<ref.end)?' ':char).join('');
-}
-function suppliedDimension(question,elements){
- const registration=question.context.registration;
- const source=question.source_refs?.[0],original=question.original_text;
- if(!registration||!source||question.document_input_only||question.additional_source_refs?.length||question.imported_source_refs?.length)return null;
- const cited=elements.filter(e=>e.information_status!=='missing'&&e.source_refs?.length&&e.semantic_role!=='background_information');
- const [dimension,...other]=new Set(cited.map(rootDimension));
- if(!dimension||other.length||!Object.hasOwn(labels,dimension))return null;
- const formatted=formStart.test(original.trimStart());
- if(formatted&&/^Additional limits:[ \t]*\r?$/mu.test(original))return null;
- // The manual editor adds headings around the author's wording. Ignore
- // those headings for coverage and length while keeping original quote offsets.
- const headings=formatted?labelRanges(original,dimension):[];
- const body=formatted?maskRanges(original,headings):original;
- const text=body.trim();
- if(Array.from(formatted?text.replace(/\s+/gu,' '):text).length>180||(text.match(/[\p{L}\p{N}]+/gu)||[]).length>24)return null;
- const fieldLabel=new RegExp('^\\s*(?:'+labels[dimension]+')\\s*[:：=]','iu');
- const labelled=formatted||fieldLabel.test(text);
- const comparisonText=dimension==='comparator'?text.replace(fieldLabel,'').replace(comparisonLead,''):text;
- if((text.match(fieldHeadings)||[]).length>(formatted?0:1)||comparisonCue.test(comparisonText)||!labelled&&objectiveCue.test(text))return null;
- if(['population','sample'].includes(dimension)&&/\b(?:receiving|received|assigned to|treated with|randomi[sz]ed to)\b|接受.{1,15}(?:治疗|干预)/iu.test(text))return null;
- if(['intervention','comparator','exposure','outcome'].includes(dimension)&&!labelled&&participantScope.test(text))return null;
- const ranges=cited.flatMap(e=>e.source_refs).filter(ref=>ref.source_id===source.source_id&&ref.source_revision===source.source_revision);
- const remainder=maskRanges(original,[...ranges,...headings]);
- const valueOnly=formatted?remainder:remainder.replace(fieldLabel,'');
- const rest=(dimension==='comparator'?valueOnly.replace(comparisonLead,''):valueOnly).replace(/^(?:\s*(?:we\s+(?:will\s+)?)?(?:only\s+)?(?:includ(?:e|ed)|exclud(?:e|ed))\b|\s*(?:仅纳入|不纳入|纳入|排除))/iu,'')
-  .replace(/\b(?:and|or|only|among|in|the|of)\b|以及|或者|仅|和|或/giu,'');
- return ranges.length&&!/[\p{L}\p{N}]/u.test(rest)?dimension:null;
-}
 function projectProfile(registration){
  const {project_type:type,question_type:question,title}=registration;
  const network=/\bnetwork meta[\s‐‑–-]*analysis\b|网状\s*(?:meta\s*[‐‑–-]?\s*分析|荟萃分析|荟萃)|网络\s*(?:meta\s*[‐‑–-]?\s*分析|荟萃分析)/iu.test(type+' '+title);
@@ -80,14 +27,6 @@ function projectProfile(registration){
     (network&&(!question||question==='other')))return network?'network':question==='prevention'?'prevention':'intervention';
  return {etiology:'exposure',exposure_outcome:'exposure',qualitative:'qualitative',experience:'qualitative',
   diagnosis:'diagnosis',diagnostic_accuracy:'diagnosis',prevalence:'prevalence'}[question]||null;
-}
-const frameworkFor={scoping:'pcc',intervention:'picos',prevention:'picos',network:'picos',exposure:'peo',qualitative:'pico_qualitative',diagnosis:'pird',prevalence:'cocopop'};
-function registeredFramework(question,dimension){
- const profile=projectProfile(question.context.registration);
- if(profile==='exposure'&&dimension==='comparator')return 'peco';
- if(profile==='exposure'&&['design','study_design'].includes(dimension))return 'pecos';
- if(profile==='qualitative'&&['sample','design','study_design','evaluation','research_type'].includes(dimension))return 'spider';
- return frameworkFor[profile];
 }
 
 function namedIntervention(title){
@@ -163,5 +102,5 @@ function suggestions(question,frame,elements){
  const present=new Set(elements.filter(e=>e.information_status!=='missing'&&e.semantic_role!=='background_information').map(rootDimension));
  return initial.filter(id=>!present.has(id)).map(id=>slots[id]);
 }
-return {suppliedDimension,registeredFramework,suggestions};
+return {suggestions};
 });

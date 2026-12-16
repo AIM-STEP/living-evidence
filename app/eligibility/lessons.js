@@ -50,23 +50,6 @@ function errorLesson(error){
   error?.name==='EligibilityError'&&['schema','normalization','provenance','extract_elements','review_normalization','repair_candidate_wording','logic'].includes(error.step))return 'residual_validation';
  return null;
 }
-function correctedLessons(elements){
- const found=new Set();
- for(const e of elements||[]){
-  if(e.active===false||e.decision_status==='confirmed_by_user'||e.explicit_revision)continue;
-  if(e.wording_repair)found.add('source_fidelity');
-  for(const fix of e.metadata_corrections||[]){
-   if(fix.field==='disposition'&&fix.to==='exclude')found.add('exclusion_list');
-   else if(fix.field==='dimension_id'&&fix.to==='intervention'&&fix.from&&fix.from!=='intervention'&&e.disposition==='exclude')found.add('excluded_intervention');
-   else if((fix.field==='dimension_id'&&fix.to==='comparator')||(fix.field==='normalized_text'&&fix.basis==='Separate the two arms of the explicit comparison in the original source.'))found.add('comparison_arms');
-   else if(fix.field==='scope_status'&&fix.from==='unrestricted')found.add('scope_status');
-   else if(fix.field==='semantic_role'&&fix.to==='review_focus'&&e.dimension_id==='outcome')found.add('outcome_role');
-   else if(fix.field==='semantic_role'&&fix.to==='review_focus'&&e.dimension_id.startsWith('analysis_'))found.add('analysis_role');
-   else if(fix.field==='normalized_text'&&e.dimension_id.startsWith('population')&&fix.basis?.startsWith('Restore the age qualification'))found.add('age_bound');
-  }
- }
- return found;
-}
 function prompt(step,payload,counts={}){
  if(!['extract_elements','review_normalization','repair_candidate_wording'].includes(step))return '';
  const prior=errorLesson(payload.validation_feedback);
@@ -103,5 +86,5 @@ function recordRun(storage,key,labels){
  }
  if(changed)try{storage.setItem(key,JSON.stringify({version,counts}));}catch{/* Optional feedback cannot block criteria. */}
 }
-return {version,entries,errorLesson,correctedLessons,prompt,readCounts,recordRun};
+return {version,entries,errorLesson,prompt,readCounts,recordRun};
 });

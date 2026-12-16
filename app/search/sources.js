@@ -194,7 +194,7 @@ async function runEuropePmc(state,{saveRecords,saveState,pageSize=500,limit=Infi
  return state;
 }
 
-// ---------------------------------------------------------------- validation and trial searches
+// ---------------------------------------------------------------- validation
 const uidTerm=ids=>ids.map(id=>id+'[uid]').join(' OR ');
 // PMIDs for validation reports that carry only a DOI.
 async function resolvePmids(refs,options={}){
@@ -223,69 +223,7 @@ async function validatePubmed(refs,{query,limitQuery='',blocks=[]},options={}){
  for(const r of refs)if(r.pmid)out[r.id]={retrievable:present.has(r.pmid),in_range:inRange.has(r.pmid),found:found.has(r.pmid),missed_blocks:missedBy[r.pmid]||[]};
  return out;
 }
-// One side of a trial search: its count and, up to 9,999 records, every PMID.
-async function trialSide(query,options={}){
- const first=await esearch(query,options);
- if(first.count>ESEARCH_MAX)return {total:first.count,ids:[],complete:false};
- const all=first.count?await esearch(query,{...options,retmax:ESEARCH_MAX}):{ids:[]};
- return {total:first.count,ids:all.ids,complete:all.ids.length===first.count};
-}
-async function summaries(ids,options={}){
- if(!ids.length)return [];
- const records=[];
- for(let i=0;i<ids.length;i+=BATCH)records.push(...await efetch(ids.slice(i,i+BATCH),options));
- return records;
-}
 
-// ---------------------------------------------------------------- import of exports from other platforms
-function risRecords(source,nbib=false){
- const out=[];let tags={},last='';
- const add=(k,v)=>{(tags[k]||=[]).push(v);last=k;};
- const flush=()=>{
-  if(!Object.keys(tags).length)return;
-  const one=k=>tags[k]?.[0]||'',many=(...ks)=>ks.flatMap(k=>tags[k]||[]);
-  const doi=nbib?(many('AID','LID').find(x=>/\[doi\]/i.test(x))||'').replace(/\s*\[doi\].*$/i,''):one('DO');
-  const pmid=nbib?one('PMID'):(many('N1','AN').map(x=>x.match(/(?:PMID\s*[:=]\s*)?(\d{5,9})/i)?.[1]).find(Boolean)||'');
-  const date=one(nbib?'DP':'PY')||one('Y1')||one('DA');
-  out.push({title:one('TI')||one('T1'),abstract:many('AB',...(nbib?[]:['N2'])).join('\n'),authors:many(...(nbib?(tags.FAU?['FAU']:['AU']):(tags.AU?['AU']:['A1']))),
-   doi,pmid,journal:one(nbib?'JT':'JO')||one('JF')||one('T2')||one('TA'),year:(date.match(/\d{4}/)||[''])[0],date,volume:one(nbib?'VI':'VL'),issue:one(nbib?'IP':'IS'),
-   pages:one(nbib?'PG':'SP')+(one('EP')?'-'+one('EP'):''),language:one('LA'),keywords:many('KW','MH'),url:one('UR'),native_id:one('ID')||one('AN')||one('UT')});
-  tags={};last='';
- };
- for(const line of String(source).replace(/\r\n?/g,'\n').split('\n')){
-  if(nbib){const m=line.match(/^([A-Z0-9]{2,4})\s*-\s?(.*)$/);if(m){if(m[1]==='PMID'&&tags.PMID)flush();add(m[1],m[2]);}else if(!line.trim())flush();else if(last&&/^\s/.test(line))tags[last][tags[last].length-1]+=' '+line.trim();}
-  else{const m=line.match(/^([A-Z][A-Z0-9])\s{1,2}-\s?(.*)$/);if(m){if(m[1]==='TY'&&Object.keys(tags).length)flush();if(m[1]==='ER')flush();else add(m[1],m[2]);}else if(last&&line.trim())tags[last][tags[last].length-1]+=' '+line.trim();}
- }
- flush();
- return out.filter(r=>r.title||r.pmid||r.doi);
-}
-function csvRows(source){
- const rows=[];let row=[],cell='',quoted=false;const s=String(source).replace(/^﻿/,'');
- const sep=(s.split('\n')[0].match(/\t/g)||[]).length>(s.split('\n')[0].match(/,/g)||[]).length?'\t':',';
- for(let i=0;i<s.length;i++){
-  const c=s[i];
-  if(quoted){if(c==='"'&&s[i+1]==='"'){cell+='"';i++;}else if(c==='"')quoted=false;else cell+=c;continue;}
-  if(c==='"')quoted=true;else if(c===sep){row.push(cell);cell='';}else if(c==='\n'||c==='\r'){if(c==='\r'&&s[i+1]==='\n')i++;row.push(cell);rows.push(row);row=[];cell='';}else cell+=c;
- }
- if(cell||row.length){row.push(cell);rows.push(row);}
- return rows.filter(r=>r.some(x=>x.trim()));
-}
-function csvRecords(source){
- const rows=csvRows(source);if(!rows.length)return [];
- const heads=rows.shift().map(h=>h.toLowerCase().replace(/[^a-z0-9]/g,''));
- const pick=(r,...ks)=>{const i=heads.findIndex(h=>ks.includes(h));return i<0?'':String(r[i]||'').trim();};
- if(!heads.some(h=>['title','articletitle','documenttitle'].includes(h)))throw new Error('The CSV file needs a Title column.');
- return rows.map(r=>({title:pick(r,'title','articletitle','documenttitle'),abstract:pick(r,'abstract'),authors:pick(r,'authors','author','authorfullnames').split(/;\s*/).filter(Boolean),
-  doi:pick(r,'doi'),pmid:pick(r,'pmid','pubmedid'),journal:pick(r,'journal','sourcetitle','journaltitle','publicationtitle'),year:pick(r,'year','publicationyear'),
-  volume:pick(r,'volume'),issue:pick(r,'issue'),pages:pick(r,'pages'),language:pick(r,'language'),native_id:pick(r,'accessionnumber','eid','ut','id','cochraneid')})).filter(r=>r.title||r.doi||r.pmid);
-}
-function importFile(name,source){
- const ext=String(name).toLowerCase().split('.').pop();
- if(ext==='nbib'||/^PMID-\s/m.test(source))return risRecords(source,true);
- if(['ris','txt'].includes(ext)||/^TY\s{1,2}-/m.test(source))return risRecords(source,false);
- if(['csv','tsv'].includes(ext))return csvRecords(source);
- throw new Error('Use a RIS, PubMed (.nbib), CSV or TSV export.');
-}
 return {EUTILS,EPMC,BATCH,ESEARCH_MAX,request,ncbiSlot,esearch,meshLookup,pubmedRecords,efetch,pubmedSlices,runPubmed,epmcRecord,runEuropePmc,
- resolvePmids,validatePubmed,trialSide,summaries,risRecords,csvRecords,importFile};
+ resolvePmids,validatePubmed};
 });

@@ -31,10 +31,8 @@ const checked=P.checkAnswer(answer,input,{authorTerms:[{id:'AT1',element:'Psoria
 assert.deepEqual(checked.elements.map(e=>e.label),['Psoriatic arthritis','Secukinumab','Ixekizumab','Methotrexate','ACR20']);
 assert.equal(checked.dropped[0].reason,'quote_not_found_anywhere');
 assert.deepEqual(checked.elements.map(e=>e.use),['main','main','main','main','screening'],'outcomes are left to screening by default');
-assert.deepEqual(P.missingCore(input,checked.elements),[]);
 assert.equal(P.defaultUse({field:'population',label:'Adults',direction:'include'}),'screening','a demographic group alone is left to screening');
 assert.equal(P.defaultUse({field:'population',label:'Adults with gout',direction:'include'}),'main');
-assert.deepEqual(P.missingCore({criteria:[{field:'population',direction:'include'}]},[{field:'condition',use:'main'},{field:'population',use:'screening'}]),[],'a condition element covers the population');
 const term=name=>checked.terms.find(t=>t.term===name);
 assert.deepEqual(term('psoriatic arthritis').reasons,[]);
 assert.equal(term('psoriatic arthritis').source.id,'R-K1');
@@ -61,45 +59,7 @@ assert.equal(term('PsA').status,'usable','an author choice resolves the ambiguit
 term('biologic').decision={action:'discard',reason:'negated in the exclusion'};P.routeAll(project);
 assert.equal(term('biologic').status,'discarded');
 
-// Section 9, case 2: "A or B, each combined with C" gives (A OR B) AND C; a platform that cannot express C keeps a draft.
-const strategy=P.compileAll(project);
-const pubmed=strategy.platforms.pubmed;
-assert.equal(pubmed.query,'("psoriatic arthritis"[tiab] OR "Arthritis, Psoriatic"[mh] OR "psoriatic arthritides"[tiab]) AND (("secukinumab"[tiab] OR "AIN457"[tiab]) OR ("ixekizumab"[tiab])) AND ("methotrexate"[tiab])');
-assert(pubmed.query.includes('"Arthritis, Psoriatic"[mh]'));
-assert(pubmed.query.includes('"psoriatic arthritis"[tiab]')&&!pubmed.query.includes('"PsA"'),'the chosen reading replaces the ambiguous abbreviation');
-assert.equal(pubmed.runnable,true);
-assert.equal(P.compile({type:'AND',children:[{type:'OR',element_id:'E1',label:'X',terms:[{kind:'free_text',text:'Psoriatic arthritis'},{kind:'free_text',text:'psoriatic arthritis'}]}]},'pubmed',{}).query,'"Psoriatic arthritis"[tiab]','terms differing only in case are searched once');
-const ovid=strategy.platforms.ovid_medline;
-assert(ovid.lines.some(l=>l.text==='exp Arthritis, Psoriatic/'));assert(ovid.lines.some(l=>/^or\/\d+-\d+$/.test(l.text)));assert(/ and /.test(ovid.lines.at(-1).text));
-assert(strategy.platforms.embase_com.warnings.some(w=>/no verified Emtree term/.test(w)));
-const onlyHeading={...project,terms:project.terms.map(t=>t.element_id==='E4'?{...t,vocabulary:{status:'verified',type:'mesh_supplementary',label:'methotrexate'}}:t)};
-const draft=P.compile(P.buildTree(onlyHeading),'embase_com',project.scope);
-assert.equal(draft.runnable,false);assert(draft.blocked.includes('core_block_missing:E4'),'a platform that loses C may only save a draft');
-assert.equal(P.compile(P.buildTree(onlyHeading),'pubmed',project.scope).runnable,true);
-// Limits need a recorded basis; design filters follow the platform; CENTRAL takes none.
-const limited={...project,scope:{...project.scope,coverage:{start:'2010-01-01',end:'2024-12-31'},language:'english',basis:''}};
-assert.equal(P.compile(P.buildTree(limited),'pubmed',limited.scope).runnable,false);
-limited.scope.basis='Protocol section 3.2';
-const pl=P.compile(P.buildTree(limited),'pubmed',limited.scope);
-assert(pl.runnable&&pl.query.includes('"2010/01/01"[dp] : "2024/12/31"[dp]')&&pl.query.includes('english[la]'));
-assert(P.compile(P.buildTree(limited),'ovid_medline',limited.scope).lines.some(l=>/^limit \d+ to yr="2010-2024"$/.test(l.text)));
-project.elements.push({id:'E9',field:'study_design',label:'Randomized controlled trials',direction:'include',criterion_ids:[],quote:'randomized',use:'filter',use_by:'author'});
-const tree=P.buildTree(project);
-assert(P.compile(tree,'pubmed',project.scope).query.includes('randomized controlled trial[pt]'));
-assert(!P.compile(tree,'central',project.scope).query.includes('randomized controlled trial'));
-assert(P.compile(tree,'central',project.scope).warnings.some(w=>/CENTRAL holds trial reports/.test(w)));
-project.elements.pop();
-
-// Step 2 trial search: Q0 versus Q1 with one candidate added to the frozen strategy.
-const trial=P.trialQueries(project,term('AIN457').id);
-assert(!trial.q0.includes('AIN457')&&trial.q1.includes('"AIN457"[tiab]'));
-const diff=P.trialDiff({ids:['1','2'],total:2,complete:true},{ids:['1','2','3','4'],total:4,complete:true},{3:'eligible'});
-assert.deepEqual([diff.added_count,diff.eligible,diff.ineligible,diff.pending,diff.verified],[2,1,0,1,'verified']);
-assert.equal(P.trialDiff({ids:['1'],total:500,complete:false},{ids:['1'],total:520,complete:false}).verified,'unverified');
-
-// Section 9, case 3: the main and follow-up report of one trial in different sets is blocked.
-const issues=P.leakage([{id:'S1',pmid:'11',study:'FUTURE 4'}],[{id:'V1',pmid:'22',study:'future 4'},{id:'V2',pmid:'11',study:'Other'},{id:'V3',pmid:'33',study:'B'}]);
-assert.deepEqual(issues.map(i=>[i.ref,i.reason]),[['V1','same_study_in_both_sets'],['V2','same_report_in_both_sets']]);
+// Relative recall of the validation set.
 const r=P.recall([{id:'V1',pmid:'1'},{id:'V2',pmid:'2'},{id:'V3',pmid:'3'}],{V1:{retrievable:true,in_range:true,found:true},V2:{retrievable:true,in_range:true,found:false,missed_blocks:['E2']},V3:{retrievable:false}});
 assert.deepEqual([r.label,r.rows[1].reason,r.not_in_database],['1/2','missed_by:E2',1]);
 assert.equal(P.recall([],{}).label,'Relative recall not assessed');
@@ -131,21 +91,6 @@ for(const [term,ok] of [['randomized trial',true],['pain',false],['HbA1c',false]
 const tg=P.truncationGroups(['exercise','exercises','exercising','placebo','Cosentyx'].map(term=>({term,relation:term==='Cosentyx'?'brand_name':'synonym'})));
 assert.equal(JSON.stringify(tg.map(g=>[g.truncated,g.covers.length])),'[["exercis*",3],["placebo*",1]]');
 
-// De-duplication by report; reports of one study linked, not merged.
-const d=P.dedupe([{uid:'a',pmid:'1',title:'Trial A main report NCT01234567',year:'2020',provenance:[{db:'pubmed',runId:'r1'}]},
- {uid:'b',doi:'10.1/x',pmid:'1',title:'Trial A main report',year:'2020',provenance:[{db:'europepmc',runId:'r2'}]},
- {uid:'c',pmid:'2',title:'Trial A 2-year follow-up',abstract:'Registered as NCT01234567.',year:'2022',provenance:[{db:'pubmed',runId:'r1'}]}]);
-assert.equal(d.records.length,2);assert.equal(d.merged,1);assert.equal(d.records[0].provenance.length,2);assert.deepEqual(d.records[0].study_links,['c']);
-
-// Author input and the Eligibility record as input.
-const author=P.inputFromAuthor('Inclusion\nAdults with psoriatic arthritis\nRandomised trials\nExclusion\nHealthy volunteers');
-assert.deepEqual(author.criteria.map(c=>[c.direction,c.field]),[['include','population'],['include','study_design'],['exclude','other']]);
-const eli=P.inputFromEligibility({revision:3,framework:'pico',input:{question:'Q',sources:[{id:'D001',version:1,text:'Adults with PsA'}]},
- candidates:[{id:'K1',wording:'Adults with PsA',span:{source:'D001',version:1,start:0,end:15,text:'Adults with PsA'}}]},
- {effective:()=>[{criterion_id:'R-K1',field:'population',disposition:'include',text:'Adults with psoriatic arthritis',source_candidate_ids:['K1']}]});
-assert.deepEqual([eli.criteria[0].id,eli.criteria[0].quote,eli.criteria[0].source.id],['R-K1','Adults with PsA','D001']);
-assert.ok(eli.version);
-assert(P.prismaS({...project,strategy},[{platform:'pubmed',db:'pubmed',startedAt:'2026-12-15T00:00:00Z',status:'complete',total:10,downloaded:10}]).includes('Database: PubMed'));
 // Cochrane reference strategies: a term quoting a strategy line is sourced (truncation, proximity and MeSH lines
 // are read as words); one word of a proximity phrase goes to the author; a term the line does not name has no source.
 {
@@ -159,4 +104,4 @@ assert(P.prismaS({...project,strategy},[{platform:'pubmed',db:'pubmed',startedAt
  assert.deepEqual(checkedRef.terms.map(t=>[t.term,t.status,t.source.kind]),[['psoriatic','needs_author','reference'],['psoriatic oligoarthritis','usable','reference'],['Arthritis, Psoriatic','usable','reference'],['rheumatoid arthritis','pending_source','reference']]);
  assert(P.strategyNames('3 (randomi?ed adj3 trial$).tw.','randomised trials')&&!P.strategyNames(line2,'psoriasis vulgaris'));
 }
-console.log('PASS search v2 pipeline: elements, routing, vocabulary, Boolean plan, platforms, limits, filters, trial search, leakage, recall, reconciliation, late replies, de-duplication');
+console.log('PASS search v2 pipeline: elements, routing, vocabulary, recall, reconciliation, late replies, spelling variants, truncation, reference strategies');

@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <script src="app/project-access.js?v=20261215-project-name-1"></script>
-<script src="app/eligibility-release.js?v=20261215-criteria-release-77"></script>
-<script src="app/secure-origin.js?v=20261215-criteria-release-77"></script>
+<script src="app/eligibility-release.js?v=20261215-criteria-release-78"></script>
+<script src="app/secure-origin.js?v=20261215-criteria-release-78"></script>
 <script src="app/online-model.js?v=20261215-keep-running"></script>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#fff"><meta name="description" content="Define, pilot and confirm transparent eligibility criteria for a living evidence project.">
@@ -91,10 +91,10 @@
 .embedded-manual .preview-body,.embedded-manual .criteria-heading{padding-left:0;padding-right:0}
 </style>
 <link rel="stylesheet" href="app/theme.css?v=20261022-3">
-<script src="app/criteria-grounding.js?v=20261215-criteria-release-77"></script>
+<script src="app/criteria-grounding.js?v=20261215-criteria-release-78"></script>
 
 <link rel="stylesheet" href="app/tool-i18n.css?v=20261020-1">
-<script defer src="app/tool-i18n-catalog.js?v=20261215-criteria-release-77"></script>
+<script defer src="app/tool-i18n-catalog.js?v=20261215-criteria-release-78"></script>
 <script defer src="app/tool-i18n.js?v=20261020-2"></script>
 
 <link rel="stylesheet" href="app/tool-shell.css?v=20261215-keep-running">
@@ -807,17 +807,6 @@ async function refineManualCriteria(){
   }finally{
     if(run===manualRefinementNonce){manualRefinementController=null;button.disabled=false;button.textContent='Generate';$('stop-manual').hidden=true;$('stop-manual').disabled=false;stopCriteriaTiming();renderPreview();}
   }
-}
-function normalizeScopeSuggestions(items,types){
-  const seen=new Set(),suggestions=[];
-  for(const item of Array.isArray(items)?items:[]){
-    const domain=String(item?.dimension||'').trim(),text=String(item?.rule||'').trim(),reason=String(item?.reason||'').trim();
-    if(item?.priority!=='important'||!types.some(type=>type.title===domain)||!['include','exclude'].includes(item.side)||!text||text.length>500||!reason||reason.length>300||seen.has(domain))continue;
-    if(/[\u3400-\u9fff?？]|_{2,}|\[[^\]]*\]|\b(?:specify|clarify|to be defined|fill in|enter the)\b/i.test(text)||ruleIssue(text))continue;
-    seen.add(domain);suggestions.push({item:'Optional scope: '+domain+': '+text,kind:'proposal',domain,text,side:item.side,reason,provenance:'model-suggestion',status:'suggested'});
-    if(suggestions.length===2)break;
-  }
-  return suggestions;
 }
 async function generationService(){
   if(!window.AIMSTEPEligibilityBackground){
@@ -2052,7 +2041,6 @@ function pendingSuggestion(item){
 }
 const PENDING_CLARIFICATION_GUIDANCE='Optional scope suggestions may be adopted without blocking use of the generated criteria.';
 function currentPending(){return standardizedCriteria().pending}
-function persistQuietly(){if(embeddedManual||embeddedPreview)return;try{localStorage.setItem(key,JSON.stringify(state))}catch(e){}}
 function sentence(t){t=String(t||'').replace(/\s+/g,' ').trim().replace(/[.。]+$/,'');return t?t.charAt(0).toUpperCase()+t.slice(1)+'.':''}
 function generateFinalCriteria(selectedItems=null){
   const before=structuredClone(state),wasDirty=previewDirty;

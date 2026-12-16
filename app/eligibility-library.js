@@ -10,11 +10,6 @@ function incompleteCriteria(value){
  return !!(value?.activeGenerator==='machine'&&value.machineRun&&
   value.eligibilityV3Snapshot?.validation?.completeness?.eligibility?.incomplete);
 }
-function hasIncompleteCriteria(storage,id,source){
- if(source==='upload'||source==='removed')return false;
- try{return incompleteCriteria(JSON.parse(storage.getItem('aimstep-eligibility:'+id)||'null'));}
- catch{return false;}
-}
 function manualInputSignature(value){
  return JSON.stringify({framework:value.manualFramework||value.framework,reviewType:value.reviewType,
   criteria:(value.criteria||[]).map(({title,condition,uncertain,definition})=>({title,condition,uncertain,definition})),
@@ -126,6 +121,5 @@ function plan(storage,id,value,options={}){
 }
 function write(storage,values){const before=values.map(([key])=>storage.getItem(key));try{for(const [key,value]of values)value===null?storage.removeItem(key):storage.setItem(key,JSON.stringify(value));}catch(error){values.forEach(([key],index)=>{try{before[index]===null?storage.removeItem(key):storage.setItem(key,before[index]);}catch(_){}});throw error;}}
 function commit(storage,id,value,options={}){const result=plan(storage,id,value,options);write(storage,[[key(id),result.library],['aimstep-eligibility:'+id,result.state]]);return result.state;}
-function remove(storage,id,entryId,value){assertCurrent(storage,id,value);const library=read(storage,id),active=library.activeId===entryId||value.criteriaLibraryId===entryId;library.entries=library.entries.filter(entry=>entry.id!==entryId);let state=value;if(active){library.activeId=null;state={...value,criteriaLibraryId:null,criteria:[],machineCriteria:[],machineRun:null,manualRefinement:null,machineRefinement:null,finalCriteria:null,pendingDecisions:{},resolvedPending:[],visibleDescription:null,confirmed:false};if(state.protocolSource)state.protocolSource={...state.protocolSource,sharedCriteria:false};}const values=[[key(id),library]];if(active)values.push(['aimstep-eligibility:'+id,state],['aimstep-eligibility-summary:'+id,null]);write(storage,values);return {state,active};}
-const api={key,read,manualInputSignature,criteriaHandoffBlock,savedCriteriaHandoffBlock,screeningCriteriaHandoffBlock,incompleteCriteria,hasIncompleteCriteria,incompleteMessage,notGeneratedMessage,hasRules,plan,commit,remove,blankWorkspace,stripLinkedSearchCriteria,clearChanges};if(typeof module==='object'&&module.exports)module.exports=api;else root.AimstepEligibilityLibrary=api;
+const api={key,read,manualInputSignature,criteriaHandoffBlock,savedCriteriaHandoffBlock,screeningCriteriaHandoffBlock,incompleteCriteria,incompleteMessage,notGeneratedMessage,hasRules,plan,commit,blankWorkspace,stripLinkedSearchCriteria,clearChanges};if(typeof module==='object'&&module.exports)module.exports=api;else root.AimstepEligibilityLibrary=api;
 })(globalThis);

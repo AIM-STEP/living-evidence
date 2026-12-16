@@ -77,12 +77,5 @@ const fast={gap:0,retryDelay:1,parseXML};
  assert.deepEqual(checks.V1,{retrievable:true,in_range:true,found:true,missed_blocks:[]});
  assert.deepEqual(checks.V2.missed_blocks,['E2']);assert.equal(checks.V3.retrievable,false);
 
- // Imports from platforms that run outside AIM-STEP.
- const ris=S.importFile('embase.ris','TY  - JOUR\nTI  - A trial\nDO  - 10.1/x\nPY  - 2020\nAN  - 123456\nER  - \nTY  - JOUR\nTI  - Another\nER  - \n');
- assert.deepEqual(ris.map(r=>r.title),['A trial','Another']);assert.equal(ris[0].doi,'10.1/x');
- const nb=S.importFile('pubmed.nbib','PMID- 111\nTI  - First\nAB  - Text\n\nPMID- 222\nTI  - Second\n');
- assert.deepEqual(nb.map(r=>r.pmid),['111','222']);
- assert.deepEqual(S.importFile('c.csv','Title,DOI,Year\n"A, trial",10.1/y,2021\n').map(r=>[r.title,r.doi]),[['A, trial','10.1/y']]);
- assert.throws(()=>S.importFile('x.pdf',''),/RIS/);
- console.log('PASS search v2 sources: 10,001-record PubMed slices, gap report and resume, Europe PMC cursor resume, MeSH outcomes, validation misses by block, imports');
+ console.log('PASS search v2 sources: 10,001-record PubMed slices, gap report and resume, Europe PMC cursor resume, MeSH outcomes, validation misses by block');
 })().catch(e=>{console.error(e);process.exit(1);});
