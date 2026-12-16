@@ -30,7 +30,7 @@ function setup(query = '') {
     page: element(), otherPage: element(), toolset: element(), frame: element(),
     document: {title:'', body:{classList:{toggle(k,v){if(v)classes.add(k);else classes.delete(k);}}},
       getElementById(id) {return nodes[id];}, querySelectorAll() {return [];},createElement(){return element();}},
-    window: {AIMSTEPCriteriaRelease:require('../app/eligibility-release.js'),AIMSTEP_ROUTES:routeWindow.AIMSTEP_ROUTES,AIMSTEP:{t:k=>k}, scrollTo(){}},
+    window: {AIMSTEPCriteriaRelease:require('../app/eligibility-release.js'),AIMSTEP_ROUTES:routeWindow.AIMSTEP_ROUTES,AIMSTEP:{t:k=>k}, scrollTo(){}, addEventListener(){}},
     history: {state:null,pushState(state,_,url){this.state=state;this.url=url;},replaceState(state,_,url){this.state=state;this.url=String(url);}},
     renderSetupStatus(){},refreshProject(){},readContext(){return null;},
     rememberProject(id,name){env.activeProject={id,name};},
