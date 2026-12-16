@@ -80,4 +80,19 @@ async function boot(html, lang = 'en') {
   w.AIMSTEP.setLanguage('zh');assert.equal(w.AIMSTEP.t('Round 12'),'第 12 轮');
   console.log('PASS: dynamic updates, English restoration, user data, placeholders, listeners, confirmations, cross-tab and iframe synchronization');
   w.close();
+  // Messages built from parts use catalog templates; a part that is itself in the catalog is translated too.
+  const tools = await boot('<!doctype html><title>AIM-STEP | Search strategy</title><body data-ui-localize-all><header></header><main><h2>Search words</h2><p id="msg"></p><p class="record-title">Search words</p><div data-ui-preserve><p>Search words</p></div><p>Adults with psoriatic arthritis</p></main></body>', 'zh');
+  const t2 = tools.window.document;
+  assert.equal(t2.querySelector('h2').textContent, '检索词', 'pages that opt in translate headings and paragraphs');
+  assert.equal(t2.querySelector('.record-title').textContent, 'Search words', 'record text stays as written');
+  assert.equal(t2.querySelector('[data-ui-preserve] p').textContent, 'Search words');
+  assert.equal(t2.querySelectorAll('main > p')[2].textContent, 'Adults with psoriatic arthritis', 'research text not in the catalog stays');
+  t2.getElementById('msg').textContent = 'Could not sync search results: timeout';
+  await tick();
+  assert.equal(t2.getElementById('msg').textContent, '无法同步检索结果：timeout');
+  assert.equal(tools.window.AIMSTEP.t('Could not sync search results: Search strategy'), '无法同步检索结果：检索策略');
+  tools.window.AIMSTEP.setLanguage('en');
+  assert.equal(t2.getElementById('msg').textContent, 'Could not sync search results: timeout');
+  console.log('PASS: page-wide localisation, preserved research text and message templates');
+  tools.window.close();
 })().catch(error=>{console.error(error);process.exitCode=1;});
