@@ -747,11 +747,16 @@ el('ensemble-size-prevalence').value='100';
     // The dialog opens on the unclear records sorted by type, with nothing else on it.
     assert(dialog.open);assert.equal(el('unclear-review-title').textContent,'Unclear records');
     const types=el('unclear-review-body').innerHTML;
-    assert.match(types,/^<section class="unclear-type"><h3>[^<]+ <span>\d+<\/span><\/h3><ul>/);
-    assert.equal((types.match(/data-ensemble="unclear-show"/g)||[]).length,4,'Each unclear record is listed once');
-    assert.doesNotMatch(types,/main-count|still to review|Download/,'No counts, progress or other controls');
-    await w.ensembleAction('unclear-show',unclearIds[0]);
-    assert.match(el('unclear-review-body').innerHTML,/data-ensemble="unclear-list"[^>]*>‹ All unclear records<\/button> Record 1 of 4 · [^<]+<\/span><span>4 still to review/);
+    // One button per type in a fixed grid, with short names; types with nothing left are disabled.
+    assert.equal(JSON.stringify([...types.matchAll(/<span>([^<]+)<\/span><\/button>/g)].map(m=>m[1])),JSON.stringify(['Models disagree','All three excluded','Model unsure','Unreadable reply','Reviewer unsure']));
+    assert.match(types,/data-ensemble-id="uncertain" title="[^"]+"><strong>4<\/strong><span>Model unsure/,'the four synthetic records are all Model unsure');
+    assert.equal((types.match(/ disabled>/g)||[]).length,4,'empty types are disabled');
+    assert.doesNotMatch(types,/main-count|still to review|Download|Synthetic/,'No counts row, progress, titles or other controls');
+    await w.ensembleAction('unclear-type','uncertain');
+    // One complete record at a time, with the type, how many are left and no batch option for this type.
+    assert.match(el('unclear-review-body').innerHTML,/data-ensemble="unclear-list"[^>]*>‹ Types<\/button><strong>Model unsure<\/strong><span>4 left<\/span><\/div>/);
+    assert.doesNotMatch(el('unclear-review-body').innerHTML,/unclear-batch/,'Only All three excluded can be decided in one step');
+    assert.equal(w.ensembleUnclearCursor(),unclearIds[0]);
     assert.doesNotMatch(el('unclear-review-body').innerHTML,/main-count/,'The record view has no result counts');
     assert.match(el('unclear-review-body').innerHTML,/data-ensemble="unclear-no">Exclude<\/button><span class="unclear-nav"><button[^>]*data-ensemble="unclear-prev"[^>]*disabled>‹<\/button><button[^>]*data-ensemble="unclear-next"[^>]*>›<\/button>/,'‹ › sit right of Include and Exclude');
     assert.doesNotMatch(el('unclear-review-body').innerHTML,/>Done</,'No Done button; × closes the dialog');
@@ -790,7 +795,7 @@ el('ensemble-size-prevalence').value='100';
     const beforeCount=unclearCount();
     assert(w.ensembleUnclearIds(legacy).includes(auditedId),'An audit-Uncertain record is in the review list');
     await w.ensembleAction('unclear-open');
-    assert.match(el('unclear-review-body').innerHTML,/<h3>Marked Unclear by a reviewer <span>1<\/span><\/h3>/,'An audit-Uncertain record is its own type');
+    assert.match(el('unclear-review-body').innerHTML,/<strong>1<\/strong><span>Reviewer unsure<\/span>/,'An audit-Uncertain record is its own type');
     await w.ensembleAction('unclear-show',auditedId);
     const typeOf=(votes,invalid=[])=>w.ensembleUnclearType({human:{},auditVotes:{},results:{x:{votes,invalid}}},'x');
     assert.equal(typeOf({gpt:'yes',deepseek:'yes',jev:'no'}),'disagree');assert.equal(typeOf({gpt:'no',deepseek:'no',jev:'no'}),'unverified');
@@ -798,6 +803,17 @@ el('ensemble-size-prevalence').value='100';
     assert.match(el('unclear-review-body').innerHTML,/An earlier exclusion audit marked this record Uncertain/);
     await w.ensembleAction('unclear-no',auditedId);
     assert.equal(unclearCount(),beforeCount-1,'Deciding it removes it from Unclear');
+    // All three excluded can be decided in one step: the records left in that type are excluded together.
+    const pendingUnclear=w.ensembleUnclearIds(legacy).filter(id=>!legacy.human[id]&&!legacy.auditVotes[id]).slice(0,2);
+    const savedVotes=pendingUnclear.map(id=>legacy.results[id].votes);
+    for(const id of pendingUnclear)legacy.results[id].votes={gpt:'no',deepseek:'no',jev:'no'};
+    await w.ensembleAction('unclear-open');await w.ensembleAction('unclear-type','unverified');
+    assert.match(el('unclear-review-body').innerHTML,/<strong>All three excluded<\/strong><span>2 left<\/span><button[^>]*data-ensemble="unclear-batch"[^>]*>Exclude all 2<\/button>/);
+    await w.ensembleAction('unclear-batch');
+    for(const id of pendingUnclear){assert.equal(legacy.human[id].decision,'no');assert.equal(legacy.human[id].batch,true);}
+    assert.match(el('unclear-review-body').innerHTML,/^<div class="unclear-types">/,'Back to the type buttons once the type is done');
+    assert(w.ensembleMainSheets().find(x=>x.name==='Excluded').rows.some(r=>/Human batch exclusion \(all three models excluded\)/.test(r[4])),'The batch is in the report');
+    pendingUnclear.forEach((id,i)=>{delete legacy.human[id];legacy.results[id].votes=savedVotes[i];});
     // All three models voted Exclude but the record is Unclear: the unmet automatic-exclusion conditions are shown.
     const blocked={...legacy.results[unclearIds[3]],votes:{gpt:'no',deepseek:'no',jev:'no'},confidence:'medium',badQuote:false,invalid:[],
       raw:{...legacy.results[unclearIds[3]].raw,jev:{...legacy.results[unclearIds[3]].raw.jev,independent:'maybe',checks:{gpt:'supported',deepseek:'unclear'}}}};
