@@ -276,7 +276,7 @@ th{background:#f4f4f4}
 </div>
 </section>
 
-<section class="panel" id="outcome-setup"><div class="panel-head"><h2 data-ui-localize>Outcome and time point</h2><div class="toolbar"><button class="btn small" type="button" id="outcomes-from-extraction" data-ui-localize>From Extraction</button><button class="btn small" type="button" id="outcomes-from-local" data-ui-localize>Import from local</button><button class="btn small" type="button" id="stop-outcomes" hidden data-ui-localize>Stop</button><button class="btn small" type="button" id="clear-outcomes" data-ui-localize><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V4h6v2M5 6l1 14h12l1-14M10 10v6M14 10v6"/></svg>Clear</button><button class="collapse-toggle" type="button" id="toggle-outcome-setup" aria-expanded="true" aria-controls="outcome-setup-body" title="Collapse Outcome and time point"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.4 15.4 12 10.8l4.6 4.6L18 14l-6-6-6 6z"/></svg><span class="sr-only" data-ui-localize>Collapse Outcome and time point</span></button></div></div><div class="panel-body" id="outcome-setup-body"><input type="file" id="outcomes-files" accept=".xlsx,.csv,.tsv,.json,.docx,.txt,.md,.pdf" multiple hidden><p class="hint" id="outcome-intake-status" role="status" hidden></p><div class="outcome-row"><input class="input compact" id="outcome-input" aria-label="Outcome" placeholder="Outcome, e.g. ACR20" autocomplete="off"><input class="input compact" id="timepoint-input" aria-label="Time point" placeholder="Time point, e.g. 12 weeks" autocomplete="off"><button class="btn small" type="button" id="add-outcome" data-ui-localize>Add</button></div>
+<section class="panel" id="outcome-setup"><div class="panel-head"><h2>Assessment targets</h2><div class="toolbar"><button class="btn small" type="button" id="outcomes-from-extraction" data-ui-localize>From Extraction</button><button class="btn small" type="button" id="outcomes-from-local" data-ui-localize>Import from local</button><button class="btn small" type="button" id="stop-outcomes" hidden data-ui-localize>Stop</button><button class="btn small" type="button" id="clear-outcomes" data-ui-localize><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V4h6v2M5 6l1 14h12l1-14M10 10v6M14 10v6"/></svg>Clear</button><button class="collapse-toggle" type="button" id="toggle-outcome-setup" aria-expanded="true" aria-controls="outcome-setup-body" title="Collapse Assessment targets"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.4 15.4 12 10.8l4.6 4.6L18 14l-6-6-6 6z"/></svg><span class="sr-only" data-ui-localize>Collapse Assessment targets</span></button></div></div><div class="panel-body" id="outcome-setup-body"><input type="file" id="outcomes-files" accept=".xlsx,.csv,.tsv,.json,.docx,.txt,.md,.pdf" multiple hidden><p class="hint" id="outcome-intake-status" role="status" hidden></p><p class="hint" id="target-none" hidden></p><div class="outcome-row" id="target-add"></div>
 <div id="outcomes"></div></div></section>
 
 <section class="panel" id="assessment-setup"><div class="panel-head"><div class="tools-head"><h2 data-ui-localize>Assessment tools</h2><span class="tool-desc" id="tool-choice"></span><span class="toolbar tool-config" id="tool-config" hidden><button class="btn small" type="button" id="open-prompt">Prompt</button><button class="btn small" type="button" id="open-items">Items</button></span></div><div class="toolbar"><select class="select compact" id="tool-select" aria-label="Assessment tool"></select><button class="collapse-toggle" type="button" id="toggle-tools" aria-expanded="true" aria-controls="tools-body" title="Collapse Assessment tools"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.4 15.4 12 10.8l4.6 4.6L18 14l-6-6-6 6z"/></svg><span class="sr-only" data-ui-localize>Collapse Assessment tools</span></button></div></div><div class="panel-body" id="tools-body"><div class="toolbar tool-config" id="tool-config" hidden><button class="btn small" type="button" id="open-prompt">Prompt</button><button class="btn small" type="button" id="open-items">Items</button></div><div class="toolbar ai-row" hidden><button class="btn small primary" type="button" id="start-ai" data-ui-localize>Start AI pre-fill</button><button class="btn small" type="button" id="stop-ai" hidden data-ui-localize>Stop</button><label class="label" for="reviewer-name" data-ui-localize>Reviewer</label><input class="input compact" id="reviewer-name" autocomplete="name" placeholder="Your name"></div>
@@ -665,7 +665,34 @@ function save(){
 const akey=(uid,o)=>uid+'|'+o;
 const recBy=uid=>ws.records.find(r=>r.uid===uid);
 function studyOf(uid){return ws.studies[uid]||(ws.studies[uid]={design:'',designBy:'',designWhy:''})}
-function units(){const out=[];for(const r of ws.records)ws.outcomes.forEach((o,i)=>out.push({uid:r.uid,o:i,key:akey(r.uid,i)}));return out}
+/* An assessment target is one row in the parallel arrays (outcome, time point, and extra fields in
+   outcomeMeta[i].fields). Study-level tools (level C) have no target row: one assessment per study. */
+function targetAt(i){const m=ws.outcomeMeta?.[i]||{};return {outcome:ws.outcomes[i]||'',timepoint:ws.outcomeTimepoints[i]||'',...(m.fields||{})};}
+function targetSet(i,key,val){if(key==='outcome')ws.outcomes[i]=val;else if(key==='timepoint')ws.outcomeTimepoints[i]=val;else{ws.outcomeMeta[i]=ws.outcomeMeta[i]||{};ws.outcomeMeta[i].fields={...(ws.outcomeMeta[i].fields||{}),[key]:val};}}
+function targetLabelAt(tool,i){return targetLabel(tool,targetAt(i));}
+function targetComplete(tool,i){const t=targetAt(i);return targetFields(tool).every(f=>!f.req||String(t[f.key]||'').trim());}
+function currentToolObj(){return TOOLS[ws.selectedToolId]||null;}
+function units(){const tool=currentToolObj();const out=[];
+  if(tool&&!toolUsesTargets(tool)){for(const r of ws.records)out.push({uid:r.uid,o:0,key:akey(r.uid,0)});return out;}
+  for(const r of ws.records)ws.outcomes.forEach((o,i)=>out.push({uid:r.uid,o:i,key:akey(r.uid,i)}));return out;}
+const TARGET_LIST_KEYS=new Set(['outcome','indexTest','model']);// pick-or-type, to avoid near-duplicate names
+function targetFieldInput(f,val,attrs){
+  if(f.choices)return `<select class="select compact" ${attrs} aria-label="${esc(f.label)}"><option value="">${esc(f.label)}${f.req?' *':''}…</option>${f.choices.map(c=>`<option ${val===c?'selected':''}>${esc(c)}</option>`).join('')}</select>`;
+  const list=TARGET_LIST_KEYS.has(f.key)?` list="dl-${esc(f.key)}"`:'';
+  return `<input class="input compact"${list} ${attrs} aria-label="${esc(f.label)}" value="${esc(val||'')}" placeholder="${esc(f.label+(f.req?' *':'')+(f.ph?' — '+f.ph:''))}" autocomplete="off">`;
+}
+function targetDatalists(tool){const out=[];for(const f of targetFields(tool)){if(!TARGET_LIST_KEYS.has(f.key))continue;const vals=[...new Set(ws.outcomes.map((_,i)=>targetAt(i)[f.key]).filter(Boolean))];out.push(`<datalist id="dl-${esc(f.key)}">${vals.map(v=>`<option value="${esc(v)}"></option>`).join('')}</datalist>`);}return out.join('');}
+/* Render the target panel by the selected tool's level: its fields as an add-row and one row per target.
+   Study-level tools (no target fields) hide the panel and show a short note; one assessment per study. */
+function renderTargets(){
+  const tool=currentToolObj(),add=$('target-add'),list=$('outcomes'),none=$('target-none');
+  const fields=tool?targetFields(tool):[],uses=!!fields.length,hasOutcome=fields.some(f=>f.key==='outcome');
+  $('outcomes-from-extraction').hidden=!uses||!hasOutcome;$('outcomes-from-local').hidden=!uses||!hasOutcome;$('clear-outcomes').hidden=!uses;
+  add.hidden=!uses;list.hidden=!uses;none.hidden=uses;
+  if(!uses){add.innerHTML='';list.innerHTML='';none.textContent=tool?'This tool is applied once per study; no outcome or target is needed.':'Select an assessment tool to set up targets.';return;}
+  add.innerHTML=targetDatalists(tool)+fields.map(f=>targetFieldInput(f,'','data-add-field="'+esc(f.key)+'"'+(busy?' disabled':''))).join('')+`<button class="btn small" type="button" id="add-outcome"${busy?' disabled':''}>Add</button>`;
+  list.innerHTML=ws.outcomes.map((o,i)=>`<div class="outcome-row" data-outcome-row="${i}">${fields.map(f=>targetFieldInput(f,targetAt(i)[f.key],'data-row-field="'+esc(f.key)+'" data-row="'+i+'"'+(busy?' disabled':''))).join('')}<button class="chip-x" type="button" data-del-outcome="${i}" aria-label="Remove target"${busy?' disabled':''}>×</button>${ws.outcomeMeta?.[i]?.issue?`<span class="hint outcome-feedback" style="flex-basis:100%">${esc(ws.outcomeMeta[i].issue)}</span>`:''}</div>`).join('');
+}
 function assessOf(key){return ws.assess[key]||(ws.assess[key]={ai:null,mine:{},notes:{},revealed:false,resolved:{},override:{},overall:null,confirmed:null})}
 
 /* ---------------- Judgements ----------------
@@ -839,10 +866,11 @@ async function aiAssess(u,signal,corrections=[]){
   const allItems=domainsOf(tool).flatMap(d=>[...d.questions.map(q=>({id:q.id,domain:d.name,question:q.text,answers:optsOf(tool,q)})),...(guided(d)?[{id:d.id,domain:d.name,question:(d.questions.length?'Overall judgement for this domain'+(d.hint?': '+d.hint:'')+' (consider the answers above)':d.name),answers:levelsOf(tool,d)}]:[])]);
   if(tool.overallLevels&&!tool.overall)allItems.push({id:'__overall',domain:'Overall',question:tool.overallRule||'Overall appraisal',answers:tool.overallLevels});
   const ap=robActivePrompt(tool),items=allItems.filter(it=>robItemOn(tool,it.id));
-  if(!items.length)return {tool:tool.id,answers:{},model:'none',prompt:ROB_PROMPT,promptHash:'',promptVersion:ap.version,evidence:'No signalling questions selected for assessment.',outcome:ws.outcomes[u.o],timepoint:ws.outcomeTimepoints[u.o],at:now()};
+  const tgt=targetAt(u.o),tlabel=targetLabel(tool,tgt);
+  if(!items.length)return {tool:tool.id,answers:{},model:'none',prompt:ROB_PROMPT,promptHash:'',promptVersion:ap.version,evidence:'No signalling questions selected for assessment.',outcome:tgt.outcome,timepoint:tgt.timepoint,target:tgt,targetLabel:tlabel,at:now()};
   const schema={type:'object',properties:{answers:{type:'array',items:{type:'object',properties:{id:{type:'string'},answer:{type:'string'},passage:{type:'string'},quote:{type:'string'},reason:{type:'string'}},required:['id','answer','passage','quote','reason']}}},required:['answers']};
-  const prompt=JSON.stringify({task:`Assess the risk of bias of the result for the outcome "${ws.outcomes[u.o]}" at "${ws.outcomeTimepoints[u.o]}" in this study with ${tool.name} (${tool.full}). Return JSON only.`,
-    targetResult:{outcome:ws.outcomes[u.o],timepoint:ws.outcomeTimepoints[u.o],instruction:'Assess only this outcome at this time point. If not reported, state this; do not substitute another time point.'},report:{title:r.title,year:r.year,journal:r.journal},questions:items,passages,
+  const prompt=JSON.stringify({task:`Assess the risk of bias of ${tlabel?'the target "'+tlabel+'"':'this study'} with ${tool.name} (${tool.full}). Return JSON only.`,
+    assessmentTarget:toolUsesTargets(tool)?Object.fromEntries(targetFields(tool).map(f=>[f.key,tgt[f.key]||''])):{scope:'Whole study'},targetInstruction:tlabel?'Assess only this target. If it is not reported, state this; do not substitute another.':'Assess the whole study.',report:{title:r.title,year:r.year,journal:r.journal},questions:items,passages,
     pilotCorrections:corrections,correctionUse:"Use corrections as assessment guidance, never as evidence about this report. Keep the selected tool and its answer codes.",
     reminder:'Answer every question by id, using only these codes for each: '+[...new Set(items.flatMap(i=>i.answers))].join(', ')+'. NI when the passages do not say.',
     answerFormat:{answers:items.map(i=>({id:i.id,answer:i.answers.join(' | '),passage:'passage id',quote:'exact words copied from that passage, or empty',reason:'one short sentence'}))}});
@@ -855,7 +883,7 @@ async function aiAssess(u,signal,corrections=[]){
     answers[id]={answer:ans,passage:text(it.passage,20),quote:found?quote:'',quoteMissing:!!quote&&!found,reason:text(it.reason,500)};
   }
   for(const item of items)if(!answers[item.id]){const unknown=item.answers.find(x=>['NI','No information','Unclear','Do not know'].includes(x));if(!unknown)throw Error('AI omitted '+item.id+'. Retry the assessment.');answers[item.id]={answer:unknown,reason:'No answer returned by the model.',quote:'',passage:'',quoteMissing:true};}
-  return {tool:tool.id,answers,model,prompt:ROB_PROMPT,promptHash:fingerprint([ap.system,prompt]),promptVersion:ap.version,evidence:ev.method,outcome:ws.outcomes[u.o],timepoint:ws.outcomeTimepoints[u.o],at:now()};
+  return {tool:tool.id,answers,model,prompt:ROB_PROMPT,promptHash:fingerprint([ap.system,prompt]),promptVersion:ap.version,evidence:ev.method,outcome:tgt.outcome,timepoint:tgt.timepoint,target:tgt,targetLabel:tlabel,at:now()};
 }
 function toolDescription(id,d){
  const specific={nos:'For cohort and case-control studies; not a generic tool for every non-randomised design.', 'jbi-cohort':'For cohort studies, focusing on selection, confounding, follow-up and outcome measurement.', 'jbi-cs':'For case series. Individual case reports require a case-report-specific checklist.', 'robinse':'For observational studies of exposures.',quadasc:'For comparative diagnostic accuracy; considers bias in comparisons between tests.',amstar2:'For systematic reviews of healthcare interventions, including randomised and non-randomised studies.',robis:'For risk of bias in systematic reviews.',probast:'For prediction model development or evaluation, including AI models.',syrcle:'For risk of bias in animal intervention studies.',axis:'For cross-sectional studies; no overall numerical score.', 'jbi-prev':'For studies estimating prevalence.', 'casp-qual':'For qualitative research.'};
@@ -907,16 +935,20 @@ function assessmentItems(tool){return domainsOf(tool).flatMap(d=>[...d.questions
 function assessmentRows(value){const tool=TOOLS[value.tool];return tool?assessmentItems(tool).map(item=>{const a=value.answers[item.id]||{};return {path:['answers',item.id,'answer'],label:item.label,options:item.options,value:a.answer||'',quote:a.quote,passage:a.passage,reason:a.reason,quoteMissing:a.quoteMissing};}):[];}
 function validateAssessment(value){const tool=TOOLS[value.tool];if(!tool)throw Error('Unknown assessment tool.');for(const item of assessmentItems(tool)){const a=value.answers[item.id]?.answer;if(a!==undefined&&a!==''&&!item.options.includes(a))throw Error('Choose an allowed answer for '+item.id+'.');}}
 function assessmentSummary(value){const tool=TOOLS[value.tool],j=aiJudgements(tool,{ai:value});return `<p class="hint">${esc(tool.name)} · ${j.domains.map(d=>esc(d.id)+': '+esc(d.level||'Needs review')).join(' · ')}${j.none?'':' · Overall: '+esc(j.overall||'Needs review')}</p>`;}
-function flowRecords(){return units().map(u=>({...recBy(u.uid),uid:u.key,title:recBy(u.uid).title+' · '+outcomeLabel(u.o)}));}
+function flowRecords(){return units().map(u=>{const lbl=outcomeLabel(u.o);return {...recBy(u.uid),uid:u.key,title:recBy(u.uid).title+(lbl?' · '+lbl:'')};});}
 function unitFromKey(key){const [uid,o]=key.split('|');return {uid,o:+o,key};}
 function exportAssessmentFlow(part,round){
  const entries=part==='pilot'?(round?.ids||[]).map(key=>({key,value:round.entries[key]?.review?.corrected||round.entries[key]?.draft?.value,status:round.entries[key]?.review?.decision||'AI draft',note:round.entries[key]?.review?.note||''})):units().map(u=>{const x=ws.assess[u.key];return {key:u.key,value:x?.ai?{...x.ai,answers:Object.fromEntries(Object.entries(x.ai.answers).map(([id,a])=>[id,{...a,answer:finalAnswers(x)[id]||a.answer}]))}:null,status:x?.confirmed?'Confirmed':'AI draft',note:''};});
  const usable=entries.filter(e=>e.value);if(!usable.length)throw Error('No assessment results to export yet.');
- const sheets=[...new Set(usable.map(e=>e.value.tool))].map(id=>({name:TOOLS[id].name.replace(/[\\/?*:\[\]]/g,' ').slice(0,31),rows:[['Tool',TOOLS[id].name],['Stage',part==='pilot'?'Pilot assess':'Main assess'],['ID','Study','Outcome','Item','Answer','Reason','Quotation','Passage','Review','Correction'],...usable.filter(e=>e.value.tool===id).flatMap(e=>{const u=unitFromKey(e.key),r=recBy(u.uid);const tool=TOOLS[e.value.tool],j=part==='main'&&ws.assess[e.key]?judgements(tool,ws.assess[e.key]):aiJudgements(tool,{ai:e.value});const rows=assessmentRows(e.value).map(x=>[r?.sourceNumber||u.uid,r?.title||u.uid,[e.value.outcome||ws.outcomes[u.o],e.value.timepoint||ws.outcomeTimepoints[u.o]].filter(Boolean).join(' · '),x.label,x.value,x.reason,x.quote,x.passage,e.status,e.note]);for(const d of j.domains)rows.push([r?.sourceNumber||u.uid,r?.title||u.uid,[e.value.outcome||ws.outcomes[u.o],e.value.timepoint||ws.outcomeTimepoints[u.o]].filter(Boolean).join(' · '),'Domain: '+d.id,d.level||'Needs review',d.reason||'', '', '',e.status,e.note]);if(!j.none)rows.push([r?.sourceNumber||u.uid,r?.title||u.uid,[e.value.outcome||ws.outcomes[u.o],e.value.timepoint||ws.outcomeTimepoints[u.o]].filter(Boolean).join(' · '),'Overall',j.overall||'Needs review',j.overallReason||'', '', '',e.status,e.note]);if(e.value.evidence)rows.push([r?.sourceNumber||u.uid,r?.title||u.uid,[e.value.outcome||ws.outcomes[u.o],e.value.timepoint||ws.outcomeTimepoints[u.o]].filter(Boolean).join(' · '),'Evidence retrieval',e.value.evidence,'', '', '',e.status,e.note]);return rows;})]}));
+ const sheets=[...new Set(usable.map(e=>e.value.tool))].map(id=>({name:TOOLS[id].name.replace(/[\\/?*:\[\]]/g,' ').slice(0,31),rows:[['Tool',TOOLS[id].name],['Stage',part==='pilot'?'Pilot assess':'Main assess'],['ID','Study','Target','Item','Answer','Reason','Quotation','Passage','Review','Correction'],...usable.filter(e=>e.value.tool===id).flatMap(e=>{const u=unitFromKey(e.key),r=recBy(u.uid);const tool=TOOLS[e.value.tool],j=part==='main'&&ws.assess[e.key]?judgements(tool,ws.assess[e.key]):aiJudgements(tool,{ai:e.value});const rows=assessmentRows(e.value).map(x=>[r?.sourceNumber||u.uid,r?.title||u.uid,(e.value.targetLabel||targetLabelAt(TOOLS[e.value.tool],u.o)||''),x.label,x.value,x.reason,x.quote,x.passage,e.status,e.note]);for(const d of j.domains)rows.push([r?.sourceNumber||u.uid,r?.title||u.uid,(e.value.targetLabel||targetLabelAt(TOOLS[e.value.tool],u.o)||''),'Domain: '+d.id,d.level||'Needs review',d.reason||'', '', '',e.status,e.note]);if(!j.none)rows.push([r?.sourceNumber||u.uid,r?.title||u.uid,(e.value.targetLabel||targetLabelAt(TOOLS[e.value.tool],u.o)||''),'Overall',j.overall||'Needs review',j.overallReason||'', '', '',e.status,e.note]);if(e.value.evidence)rows.push([r?.sourceNumber||u.uid,r?.title||u.uid,(e.value.targetLabel||targetLabelAt(TOOLS[e.value.tool],u.o)||''),'Evidence retrieval',e.value.evidence,'', '', '',e.status,e.note]);return rows;})]}));
  download('AIM-STEP-'+part+'-assess-'+Date.now()+'.xlsx',AimstepExtractionResults.mime,AimstepExtractionResults.workbook(sheets));
 }
-function outcomeLabel(i){return [ws.outcomes[i],ws.outcomeTimepoints[i]].filter(Boolean).join(' · ');}
-function setupProblem(){if(!ws.records.length)return 'Include a study first.';if(!TOOLS[ws.selectedToolId])return 'Select an assessment tool.';if(!ws.outcomes.length||ws.outcomes.some((o,i)=>!o.trim()||!ws.outcomeTimepoints[i]?.trim()))return 'Enter an outcome and time point for every assessment result.';return '';}
+function outcomeLabel(i){return targetLabelAt(currentToolObj(),i);}
+function setupProblem(){const tool=currentToolObj();if(!ws.records.length)return 'Include a study first.';if(!tool)return 'Select an assessment tool.';
+  if(!toolUsesTargets(tool))return '';
+  if(!ws.outcomes.length)return 'Add at least one '+(toolLevel(tool)==='D'?'index test':toolLevel(tool)==='E'?'model':'outcome')+' to assess.';
+  for(let i=0;i<ws.outcomes.length;i++)if(!targetComplete(tool,i))return 'Complete the required fields for every assessment target.';
+  return '';}
 function setupConfigured(){return !setupProblem();}
 function mountAssessmentWorkflow(){assessmentWorkflow=AimstepRobWorkflow.mount({state:()=>ws,records:flowRecords,record:key=>flowRecords().find(r=>r.uid===key),study:key=>({ai:ws.assess[key]?.ai,done:ws.assess[key]?.confirmed}),rows:assessmentRows,summary:assessmentSummary,validate:validateAssessment,
  configured:setupConfigured,prerequisite:()=>{const problem=setupProblem();if(problem||!setupConfigured())throw Error(problem||'Complete the outcome, time point and tool selection first.');},
@@ -931,8 +963,8 @@ const badge=(l,tool,d)=>l?`<span class="lvl ${lvlClass(l,tool,d)}">${esc(l)}</sp
 function render(){safely(renderSource);safely(renderStudies);safely(renderAssess);if(assessmentWorkflow)safely(()=>assessmentWorkflow.render())}
 function renderSource(){
   const n=ws.records.length,u=units(),done=u.filter(x=>statusOf(x)==='done').length,withText=ws.records.filter(r=>r.fullText).length;
-  $('src-stats').innerHTML=[[n,'Studies to assess'],[withText,'With full text'],[u.length,'Results to assess'],[done,'Confirmed']].map(([v,l])=>`<div><strong>${v}</strong><span>${l}</span></div>`).join('');
-  $('outcomes').innerHTML=ws.outcomes.map((o,i)=>`<div class="outcome-row" data-outcome-row="${i}"><input class="input compact" aria-label="Outcome ${i+1}" data-outcome-name="${i}" value="${esc(o)}"><input class="input compact" aria-label="Time point ${i+1}" data-outcome-time="${i}" value="${esc(ws.outcomeTimepoints[i]||'')}" placeholder="Required time point"><button class="chip-x" type="button" data-del-outcome="${i}" aria-label="Remove outcome">×</button>${ws.outcomeMeta?.[i]?.issue?`<span class="hint outcome-feedback" style="flex-basis:100%">${esc(ws.outcomeMeta[i].issue)}</span>`:""}</div>`).join('');
+  $('src-stats').innerHTML=[[n,'Studies to assess'],[withText,'With full text'],[u.length,'Assessments'],[done,'Confirmed']].map(([v,l])=>`<div><strong>${v}</strong><span>${l}</span></div>`).join('');
+  renderTargets();
   const ids=[...new Set(['robust','rob2','rob2c','rob2x','rob1',...DESIGNS.flatMap(d=>toolsOf(d.id))])];
   $('tool-select').innerHTML=ids.map(id=>`<option value="${esc(id)}" ${ws.selectedToolId===id?'selected':''}>${esc(TOOLS[id].name)}</option>`).join('');
   $('tool-select').disabled=!!busy;
@@ -941,7 +973,7 @@ function renderSource(){
   const tool=chosen&&TOOLS[chosen];
   $('tool-choice').innerHTML='';
   renderToolConfig(tool||null);
-  $('import-ft').disabled=!!busy||syncingStudies;for(const id of ['outcomes-from-extraction','outcomes-from-local','clear-outcomes','add-outcome'])$(id).disabled=!!busy;for(const el of $('outcomes').querySelectorAll('input,button'))el.disabled=!!busy;$('stop-outcomes').hidden=busy!=='outcome-intake';
+  $('import-ft').disabled=!!busy||syncingStudies;for(const id of ['outcomes-from-extraction','outcomes-from-local','clear-outcomes'])$(id).disabled=!!busy;for(const el of $('outcome-setup-body').querySelectorAll('.outcome-row input,.outcome-row button,.outcome-row select'))el.disabled=!!busy;$('stop-outcomes').hidden=busy!=='outcome-intake';
   $('start-ai').disabled=!!busy||!n;$('stop-ai').hidden=busy!=='ai';$('start-ai').hidden=busy==='ai';
 }
 const sourceDetailsOpen=new Set(),sourceDetailsInitialized=new Set();
@@ -998,8 +1030,10 @@ function renderAssess(){
   if(!r||!tool){box.hidden=true;return}
   box.hidden=false;
   const j=judgements(tool,x),aj=x.revealed?aiJudgements(tool,x):null,conf=x.revealed?conflicts(tool,x):[],st=statusOf({uid,o:+o,key:current});
-  $('assess-title').textContent=`${firstAuthor(r)} ${r.year||''} · ${outcomeLabel(+o)}`;
-  $('assess-sub').innerHTML=`${esc(r.title||'')}<br><b>${esc(tool.name)}</b> · ${esc(tool.full)} · <span class="st-label">${STATUS[st]}</span>${r.fullText?` · <button class="link-btn" type="button" data-reader="${esc(uid)}">Read full text</button>`:''}`;
+  $('assess-title').textContent=`${firstAuthor(r)} ${r.year||''}`+(outcomeLabel(+o)?` · ${outcomeLabel(+o)}`:'');
+  const copyTargets=units().filter(u2=>u2.uid===uid&&u2.o!==+o);
+  const copyCtl=(toolUsesTargets(tool)&&copyTargets.length&&Object.keys(x.mine).length&&!busy)?` · <span class="copy-target">Copy answers to <select class="select compact" id="copy-target-sel">${copyTargets.map(u2=>`<option value="${u2.o}">${esc(targetLabelAt(tool,u2.o)||('Target '+(u2.o+1)))}</option>`).join('')}</select> <button class="btn small" type="button" id="copy-target-go">Copy</button></span>`:'';
+  $('assess-sub').innerHTML=`${esc(r.title||'')}<br><b>${esc(tool.name)}</b> · ${esc(tool.full)} · <span class="st-label">${STATUS[st]}</span>${r.fullText?` · <button class="link-btn" type="button" data-reader="${esc(uid)}">Read full text</button>`:''}${copyCtl}`;
   const qRow=(d,q)=>{
     const a=finalAnswers(x),app=applicable(q,a),mine=x.mine[q.id],ai=x.ai?.answers?.[q.id],isConf=conf.includes(q.id),res=x.resolved[q.id];
     const btns=optsOf(tool,q).map(op=>`<button type="button" class="ans${mine===op?' on':''}" data-ans="${q.id}" data-v="${op}" title="${ANSWER_LABEL[op]||op}"${!app||x.confirmed?' disabled':''}>${op}</button>`).join('');
@@ -1026,7 +1060,7 @@ function renderAssess(){
 /* ---------------- Events ---------------- */
 function outcomeStatus(message){$('outcome-intake-status').textContent=message;$('outcome-intake-status').hidden=!message;}
 async function persistOutcomeChange(change){await saveChain.catch(()=>{});const previous=structuredClone(ws);try{change();await putProject(store,{id:scope,state:ws,updatedAt:now()});}catch(e){ws=previous;throw e;}render();}
-async function appendOutcomes(rows,source){const indices=[];await persistOutcomeChange(()=>{for(const row of AimstepRobOutcomeSources.normalize(rows)){const existing=ws.outcomes.findIndex((o,i)=>o.toLowerCase().trim()===row.outcome.toLowerCase().trim()&&(ws.outcomeTimepoints[i]||'').toLowerCase().trim()===row.timepoint.toLowerCase().trim());if(existing>=0){indices.push(existing);continue;}const i=ws.outcomes.length;ws.outcomes.push(row.outcome);ws.outcomeTimepoints[i]=row.timepoint;ws.outcomeMeta[i]={source:row.source||source,issue:row.issue||AimstepRobOutcomeSources.issues(row),addedAt:now(),model:row.model||''};indices.push(i);}});return indices;}
+async function appendOutcomes(rows,source){const indices=[];await persistOutcomeChange(()=>{for(const row of AimstepRobOutcomeSources.normalize(rows)){const existing=ws.outcomes.findIndex((o,i)=>o.toLowerCase().trim()===row.outcome.toLowerCase().trim()&&(ws.outcomeTimepoints[i]||'').toLowerCase().trim()===row.timepoint.toLowerCase().trim());if(existing>=0){indices.push(existing);continue;}const i=ws.outcomes.length;ws.outcomes.push(row.outcome);ws.outcomeTimepoints[i]=row.timepoint;ws.outcomeMeta[i]={source:row.source||source,issue:row.issue||'',addedAt:now(),model:row.model||''};indices.push(i);}});return indices;}
 async function intakeOutcomes(kind,files=[]){
  if(busy||syncingStudies)return;if($('toggle-outcome-setup').getAttribute('aria-expanded')==='false')$('toggle-outcome-setup').click();busy='outcome-intake';outcomeAbort=new AbortController();const signal=outcomeAbort.signal;renderSource();$('assessment-setup').inert=true;$('assess').inert=true;
  const model=pilotModelJSON,progress=(i,total)=>outcomeStatus('AI checking '+Math.min(i+1,total)+' of '+total+'…');let indices=[],readingIssues=[];
@@ -1057,7 +1091,7 @@ function bind(){
   $('clear-outcomes').addEventListener('click',async()=>{
     if(busy||syncingStudies||!confirm('Clear all outcomes and time points? Related pilot and main assessments will also be reset. Studies to assess and PDFs will be kept.'))return;
     busy='clear-outcomes';renderSource();
-    try{await persistOutcomeChange(()=>{log('outcomes-cleared',{outcomes:ws.outcomes,timepoints:ws.outcomeTimepoints,metadata:ws.outcomeMeta,previousAssessments:ws.assess,previousWorkflow:ws.robFlow});ws.outcomes=[];ws.outcomeTimepoints=[];ws.outcomeMeta=[];ws.outcomeImports=[];ws.assess={};ws.assessmentSetupSignature=null;ws.robFlow={rounds:[],selected:0,approved:null,main:{done:{},errors:{}}};current=null;});$('outcome-input').value='';$('timepoint-input').value='';outcomeStatus('');}
+    try{await persistOutcomeChange(()=>{log('outcomes-cleared',{outcomes:ws.outcomes,timepoints:ws.outcomeTimepoints,metadata:ws.outcomeMeta,previousAssessments:ws.assess,previousWorkflow:ws.robFlow});ws.outcomes=[];ws.outcomeTimepoints=[];ws.outcomeMeta=[];ws.outcomeImports=[];ws.assess={};ws.assessmentSetupSignature=null;ws.robFlow={rounds:[],selected:0,approved:null,main:{done:{},errors:{}}};current=null;});outcomeStatus('');}
     catch(e){outcomeStatus('Could not clear outcomes: '+e.message);}
     finally{busy='';render();}
   });
@@ -1068,15 +1102,21 @@ function bind(){
   $('study-table').addEventListener('click',e=>{const remove=e.target.closest('[data-delete-study]');if(remove){deleteIncludedStudy(remove.dataset.deleteStudy);return;}const pdf=e.target.closest('[data-original-pdf]');if(pdf){openReader(pdf.dataset.originalPdf,true);return;}const t=e.target.closest('[data-source-toggle]');if(!t)return;const id=t.dataset.sourceRecord,kind=t.dataset.sourceToggle,key=id+'|'+kind,open=sourceDetailsOpen.has(key);sourceDetailsOpen.delete(id+'|fulltext');sourceDetailsOpen.delete(id+'|abstract');if(!open)sourceDetailsOpen.add(key);renderStudies();});
 
 
-  $('add-outcome').addEventListener('click',()=>{const v=$('outcome-input').value.trim(),t=$('timepoint-input').value.trim();if(!v||!t){toast('Enter both an outcome and a time point.');return;}if(!ws.outcomes.some((o,i)=>o===v&&ws.outcomeTimepoints[i]===t)){ws.outcomes.push(v);ws.outcomeTimepoints[ws.outcomes.length-1]=t;ws.outcomeMeta[ws.outcomes.length-1]={source:'Manual',issue:''};log('outcome-added',{outcome:v,timepoint:t});save();render();}$('outcome-input').value='';$('timepoint-input').value='';});
-  for(const id of ['outcome-input','timepoint-input'])$(id).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('add-outcome').click();}});
-  $('outcomes').addEventListener('change',e=>{const input=e.target;if(!input.matches('[data-outcome-name],[data-outcome-time]'))return;const i=Number(input.dataset.outcomeName??input.dataset.outcomeTime),target=input.hasAttribute('data-outcome-name')?ws.outcomes:ws.outcomeTimepoints;if(target[i]===input.value.trim())return;for(const u of units().filter(u=>u.o===i)){if(ws.assess[u.key]){log('result-configuration-changed',{key:u.key,outcome:ws.outcomes[i],timepoint:ws.outcomeTimepoints[i],previousAssessment:ws.assess[u.key]});delete ws.assess[u.key];}}target[i]=input.value.trim();ws.outcomeMeta[i]={...ws.outcomeMeta[i],issue:AimstepRobOutcomeSources.issues({timepoint:ws.outcomeTimepoints[i]})};current=null;save();render();});
+  $('outcome-setup-body').addEventListener('click',e=>{if(!e.target.closest('#add-outcome'))return;const tool=currentToolObj();if(!tool||busy)return;const fields=targetFields(tool),vals={};for(const f of fields){const el=$('target-add').querySelector('[data-add-field="'+f.key+'"]');vals[f.key]=(el?.value||'').trim();}
+    const missing=fields.filter(f=>f.req&&!vals[f.key]);if(missing.length){toast('Enter: '+missing.map(f=>f.label).join(', '));return;}
+    const norm=x=>String(x||'').toLowerCase().trim(),dup=ws.outcomes.some((o,i)=>{const t=targetAt(i);return fields.every(f=>norm(t[f.key])===norm(vals[f.key]));});
+    if(dup){toast('That target already exists.');return;}
+    const i=ws.outcomes.length,extra={};for(const f of fields)if(f.key!=='outcome'&&f.key!=='timepoint')extra[f.key]=vals[f.key]||'';
+    ws.outcomes.push(vals.outcome||'');ws.outcomeTimepoints.push(vals.timepoint||'');ws.outcomeMeta.push({source:'Manual',issue:'',fields:extra});
+    log('target-added',{target:vals});save();render();});
+  $('target-add').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('add-outcome')?.click();}});
+  $('outcomes').addEventListener('change',e=>{const input=e.target.closest('[data-row-field]');if(!input)return;const i=+input.dataset.row,key=input.dataset.rowField,val=input.value.trim();if(String(targetAt(i)[key]||'')===val)return;for(const u of units().filter(u=>u.o===i)){if(ws.assess[u.key]){log('target-configuration-changed',{key:u.key,previousAssessment:ws.assess[u.key]});delete ws.assess[u.key];}}targetSet(i,key,val);current=null;save();render();});
   $('outcomes').addEventListener('click',e=>{const b=e.target.closest('[data-del-outcome]');if(!b)return;const i=+b.dataset.delOutcome;
     const used=units().filter(u=>u.o===i&&ws.assess[u.key]&&Object.keys(ws.assess[u.key].mine).length).length;
-    if(used&&!confirm(`Remove "${ws.outcomes[i]}" and its ${used} started assessment${used===1?'':'s'}?`))return;
+    if(used&&!confirm(`Remove "${targetLabelAt(currentToolObj(),i)||ws.outcomes[i]}" and its ${used} started assessment${used===1?'':'s'}?`))return;
     // re-key the assessments of later outcomes
     const next={};for(const [k,v] of Object.entries(ws.assess)){const [uid,o]=k.split('|');if(+o===i)continue;next[akey(uid,+o>i?+o-1:+o)]=v}
-    ws.assess=next;log('outcome-removed',{outcome:ws.outcomes[i]});ws.outcomes.splice(i,1);ws.outcomeTimepoints.splice(i,1);ws.outcomeMeta.splice(i,1);current=null;save();render()});
+    ws.assess=next;log('target-removed',{target:targetAt(i)});ws.outcomes.splice(i,1);ws.outcomeTimepoints.splice(i,1);ws.outcomeMeta.splice(i,1);current=null;save();render()});
   function saveSetup(){save();render();}
   const copyToButton=(btn,textVal)=>{const done=()=>{const o=btn.textContent;btn.textContent='Copied';setTimeout(()=>{btn.textContent=o},1500)};navigator.clipboard?.writeText(textVal).then(done).catch(()=>{try{const ta=document.createElement('textarea');ta.value=textVal;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();done()}catch(_){}})};
   // Prompt dialog: edit / upload / copy / paste the system instruction for the selected tool.
@@ -1092,6 +1132,7 @@ function bind(){
   $('items-done').addEventListener('click',()=>$('items-dialog').close());
   $('items-dialog').addEventListener('change',e=>{const tool=TOOLS[ws.selectedToolId];if(!tool)return;const item=e.target.closest('[data-item]'),domAll=e.target.closest('[data-dom-all]');if(item)robSetItem(tool,item.dataset.item,e.target.checked);else if(domAll){for(const id of domAll.dataset.domAll.split(','))robSetItem(tool,id,e.target.checked);}else return;saveSetup();fillItemsDialog(tool);});
   $('tool-select').addEventListener('change',async e=>{const value=e.target.value;if(busy||!TOOLS[value]||ws.selectedToolId===value){e.target.value=ws.selectedToolId||'';return;}const previous=structuredClone(ws);try{await saveChain.catch(()=>{});log('assessment-tool-selected',{from:ws.selectedToolId,to:value,previousAssessments:ws.assess});ws.selectedToolId=value;ws.assess={};ws.assessmentSetupSignature=null;ws.robFlow??={rounds:[],selected:0,approved:null,main:{done:{},errors:{}}};ws.robFlow.approved=null;ws.robFlow.main={done:{},errors:{}};current=null;await putProject(store,{id:scope,state:ws,updatedAt:now()});render();}catch(e){ws=previous;render();showNotice('source-notice','Could not save tool selection: '+e.message,'error');}});
+  $('assess').addEventListener('click',e=>{if(e.target.id!=='copy-target-go'||!current||busy)return;const sel=$('copy-target-sel');if(!sel)return;const [uid]=current.split('|'),key2=akey(uid,sel.value),src=ws.assess[current];if(!src)return;const dst=assessOf(key2);if(dst.confirmed&&!confirm('Overwrite the existing assessment for that target?'))return;dst.mine={...src.mine};dst.notes={...src.notes};dst.override=structuredClone(src.override||{});dst.resolved={};dst.revealed=!!src.revealed;dst.reviewedManually=true;dst.confirmed=null;log('assessment-copied',{from:current,to:key2});current=key2;save();render();renderAssess();$('assess').scrollIntoView({block:'start',behavior:'smooth'});toast('Copied. Edit the items that differ, then confirm.');});
   $('assess').addEventListener('click',async e=>{
     const x=current&&assessOf(current);if(!x)return;
     const ans=e.target.closest('[data-ans]'),res=e.target.closest('[data-res]'),ov=e.target.closest('[data-override]'),rd=e.target.closest('[data-reader]');
@@ -1316,6 +1357,45 @@ const SYRCLE={id:'syrcle',name:'SYRCLE',full:'SYRCLE risk of bias tool for anima
   overallRule:'SYRCLE recommends against a summary score.',
   domains:items('Q',['Was the allocation sequence adequately generated and applied? (selection bias)','Were the groups similar at baseline or were they adjusted for confounders in the analysis? (selection bias)','Was the allocation adequately concealed? (selection bias)','Were the animals randomly housed during the experiment? (performance bias)','Were the caregivers and/or investigators blinded from knowledge which intervention each animal received? (performance bias)','Were animals selected at random for outcome assessment? (detection bias)','Was the outcome assessor blinded? (detection bias)','Were incomplete outcome data adequately addressed? (attrition bias)','Are reports of the study free of selective outcome reporting? (reporting bias)','Was the study apparently free of other problems that could result in high risk of bias? (other)'])};
 Object.assign(TOOLS,{rob1:ROB1,robust:ROBUST,robinsi1:ROBINSI1,quadas2:QUADAS2,probast19:PROBAST19,amstar2:AMSTAR2,nos:NOS,'jbi-cohort':JBI_COHORT,'jbi-cs':JBI_CS,'jbi-xs':JBI_XS,'jbi-prev':JBI_PREV,'jbi-qual':JBI_QUAL,'casp-qual':CASP,axis:AXIS,syrcle:SYRCLE});
+
+/* ---------------- Assessment-target configuration (what each tool is applied to) ----------------
+   Each tool declares a level that decides which target fields the reviewer fills:
+     A result-level · B outcome-level · C study-level (no target) · D diagnostic test · E prediction model.
+   New tools only add a row here; the interface reads the level and field list, nothing is hard-coded per tool. */
+const TOOL_CONFIG={
+  robust:{level:'A'},rob2:{level:'A',extras:['effect']},rob2c:{level:'A',extras:['effect']},rob2x:{level:'A',extras:['effect']},rob1:{level:'B'},
+  robinsi:{level:'A',extras:['effect']},robinsi1:{level:'A',extras:['effect']},robinse:{level:'A',extras:['exposure']},
+  'jbi-cohort':{level:'B'},nos:{level:'B'},quadas3:{level:'D'},quadas2:{level:'D'},quadasc:{level:'D',extras:['indexCompared']},
+  probast:{level:'E',extras:['assessTypeEval']},probast19:{level:'E',extras:['assessTypeVal']},
+  robis:{level:'C'},amstar2:{level:'C'},'jbi-xs':{level:'B'},axis:{level:'C'},'jbi-prev':{level:'C'},'jbi-cs':{level:'C'},'casp-qual':{level:'C'},'jbi-qual':{level:'C'},syrcle:{level:'B'}};
+for(const [id,t] of Object.entries(TOOLS)){const c=TOOL_CONFIG[id]||{level:'A'};t.level=c.level;t.extras=c.extras||[];}
+// Field definitions per level; `req` marks a required field (blank blocks completion but allows a draft).
+const LEVEL_FIELDS={
+  A:[{key:'outcome',label:'Outcome',req:true,ph:'e.g. ACR50'},{key:'timepoint',label:'Time point',req:false,ph:'e.g. Week 24'},{key:'result',label:'Result',req:false,ph:'e.g. RR 1.85 (1.42 to 2.41)'}],
+  B:[{key:'outcome',label:'Outcome',req:true,ph:'e.g. ACR50'},{key:'timepoint',label:'Time point',req:false,ph:'e.g. Week 24'}],
+  C:[],
+  D:[{key:'indexTest',label:'Index test',req:true,ph:'e.g. Anti-CCP antibody'},{key:'targetCondition',label:'Target condition',req:true,ph:'e.g. Rheumatoid arthritis'},{key:'referenceStandard',label:'Reference standard',req:false,ph:'e.g. ACR/EULAR criteria'}],
+  E:[{key:'model',label:'Model',req:true,ph:'e.g. Model 2, external validation'},{key:'outcome',label:'Outcome',req:true,ph:'e.g. Mortality'}]};
+const EXTRA_FIELDS={
+  effect:{key:'effect',label:'Effect of interest',req:true,choices:['Assignment','Adherence']},
+  exposure:{key:'exposure',label:'Exposure',req:true,ph:'e.g. Smoking'},
+  assessTypeEval:{key:'assessmentType',label:'Assessment type',req:true,choices:['Development','Evaluation']},
+  assessTypeVal:{key:'assessmentType',label:'Assessment type',req:true,choices:['Development','Validation']}};
+function toolLevel(tool){return (tool&&tool.level)||'A';}
+// The ordered target fields a tool shows: level fields (index-test label adapts for comparative accuracy) plus any extras.
+function targetFields(tool){
+  const L=toolLevel(tool);const base=(LEVEL_FIELDS[L]||[]).map(f=>({...f})),extras=(tool&&tool.extras)||[];
+  if(L==='D'&&extras.includes('indexCompared')&&base[0])base[0]={...base[0],label:'Index tests compared',ph:'e.g. Test A vs Test B (two or more)'};
+  for(const e of extras)if(EXTRA_FIELDS[e])base.push({...EXTRA_FIELDS[e]});
+  return base;
+}
+function toolUsesTargets(tool){return targetFields(tool).length>0;}
+// A short label for one target, by the tool's level (used in lists, titles and exports).
+function targetLabel(tool,t){
+  if(!t)return '';
+  const parts=targetFields(tool).filter(f=>f.key!=='result').map(f=>t[f.key]).filter(Boolean);
+  return parts.join(' · ');
+}
 init();
 })();
 

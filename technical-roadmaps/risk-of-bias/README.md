@@ -56,3 +56,17 @@ Claude Docs artifact 5X4tkR1UpQMgR14uEYra5S）。该 PDF/Doc 为权威来源，�
 - 增补 10 — “Included studies” 面板更名为 “Studies to assess”。
 - 修复 — rob-workflow 渲染调用未定义的全局 bar() 导致 “bar is not defined”、整个工作区打不开；
   已守卫该调用，并把这类原始错误文字从前台移除（改为记录到控制台 + 通用提示）。
+
+## 增补（用户 2026-12-17，续4）— 评估对象由工具决定（可配置字段）
+按用户提供的方案，把固定的 Outcome+Time point 改为由工具层级（A–E）决定的字段：
+- A 结果级：Outcome(必填)、Time point(选填)、Result(选填)；RoB 2/ROBINS-I 加 Effect of interest；ROBINS-E 加 Exposure。
+- B 结局级：Outcome(必填，按用户决定)、Time point(选填)。
+- C 研究级：不显示字段，整研究一条评估。
+- D 诊断：Index test(必填)、Target condition(必填)、Reference standard(选填)；QUADAS-C 为 Index tests compared。
+- E 预测模型：Model(必填)、Outcome(必填)、Assessment type(dev/eval 或 dev/validation)。
+实现：工具带 level+extras 配置表（新增工具只改表）；一个“目标”= 现有数组一行，额外字段存 outcomeMeta[i].fields；
+units/label/setup/signature/AI 提示/导出均按层级；时间点改选填；必填为空只挡“完成”不挡草稿；
+Outcome/Index test/Model 用 datalist 可选可新增（去重）；同研究同工具同目标不可重复；可把一条评估复制到另一目标（只改差异条目）。
+C 级（ROBIS/AMSTAR 2/AXIS/JBI/CASP 等）不再要求结局——解决“并非所有评估都用结局/时间点”。
+阶段 4 的“按结局分组红绿灯图”在本工具不适用（图表此前已移除）；导出每条评估一行并带 Target 列。
+用户决策：B 级默认要求选结局；四阶段做完一次性上线（release 94）。
