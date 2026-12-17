@@ -320,6 +320,7 @@ th{background:#f4f4f4}
 <script src="app/rob-workflow.js?v=20261120-workflow-time-1"></script>
 <script src="app/extraction-form-import.js?v=4"></script>
 <script src="app/rob-outcome-sources.js?v=1"></script>
+<script src="app/rob-tool-prompts.js?v=20261215-criteria-release-98"></script>
 <script>
 window.AIMSTEPProjectAccess?.run(function(){
 
@@ -903,7 +904,7 @@ function robSetItem(tool,id,on){ws.itemSel??={};ws.itemSel[tool.id]??={};if(on==
 /* The domains in effect: every core domain, plus any optional domain the reviewer has selected. */
 function domainsOf(tool){return tool.domains.filter(d=>!d.optional||robItemOn(tool,d.id));}
 /* Version strings stay backend-only (stored on the assessment, written to the export); the UI shows neither. */
-function robActivePrompt(tool){const ov=ws.promptOverride?.[tool.id];return ov&&ov.system?{system:ov.system,version:ov.version||(tool.name+'-user'),uploaded:true,filename:ov.filename||''}:{system:robSystem,version:tool.name+'-v0',uploaded:false,filename:''};}
+function robActivePrompt(tool){const ov=ws.promptOverride?.[tool.id];if(ov&&ov.system)return {system:ov.system,version:ov.version||(tool.name+'-user'),uploaded:true,filename:ov.filename||''};const generated=typeof window!=='undefined'&&window.AimstepRobToolPrompts&&window.AimstepRobToolPrompts[tool.id];return {system:generated||robSystem,version:tool.name+(generated?'-v1':'-v0'),uploaded:false,filename:''};}
 function robItemCount(tool){let all=0,on=0;const tick=id=>{all++;if(robItemOn(tool,id))on++};for(const d of tool.domains){d.questions.forEach(q=>tick(q.id));if(guided(d))tick(d.id);}if(tool.overallLevels&&!tool.overall)tick('__overall');return {all,on};}
 /* Two buttons on the page (Prompt, Items); each opens a dialog. */
 function renderToolConfig(tool){

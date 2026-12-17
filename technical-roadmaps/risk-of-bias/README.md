@@ -80,3 +80,6 @@ C 级（ROBIS/AMSTAR 2/AXIS/JBI/CASP 等）不再要求结局——解决“并�
   S3 判断计算/导出（来源列、是否抽查、JEV 置信度列）。
   S4 移除 Pilot 面板；Main 用新流程；保留手动逐条评估区。
 全文外发 OpenAI/DeepSeek/TypeSafe 已获用户授权；方法学记录须注明所用模型与版本。
+
+## 通用版 Prompt（基于官方文档生成，release 98）
+基于用户上传的 24 份工具官方文档（AIM-STEP/偏倚风险与质量评价工具/），为每个工具生成一份忠实于文档的“通用版”系统 prompt，存于 app/rob-tool-prompts.js（window.AimstepRobToolPrompts，24 个工具 id→prompt）。选中某工具时，robActivePrompt 默认直接调用该工具的通用版 prompt 并在 Prompt 弹框呈现（版本标记 <tool>-v1，仅后台记录，不前台显示）；用户上传的自定义 prompt 优先级更高；无通用版时回退到通用 v0。每份 prompt 含：工具全称/版本、适用研究类型、领域与判断逻辑、工具自身答案码（逐字取自文档）、总体/汇总规则、以及统一的证据/NI/逐字引文规则；未在文档中出现的规则未臆造（如 NOS/PROBAST 无总体阈值时明确说明、AXIS 未标注反向计分故未断言）。这是“专家初版”，尚未经 GEPA 优化。
