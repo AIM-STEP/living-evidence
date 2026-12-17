@@ -320,7 +320,7 @@ th{background:#f4f4f4}
 <script src="app/rob-workflow.js?v=20261120-workflow-time-1"></script>
 <script src="app/extraction-form-import.js?v=4"></script>
 <script src="app/rob-outcome-sources.js?v=1"></script>
-<script src="app/rob-tool-prompts.js?v=20261215-criteria-release-100"></script>
+<script src="app/rob-tool-prompts.js?v=20261215-criteria-release-101"></script>
 <script>
 window.AIMSTEPProjectAccess?.run(function(){
 
@@ -883,7 +883,9 @@ async function aiAssess(u,signal,corrections=[]){
     const quote=text(it.quote,600).trim(),found=!!quote&&corpus.includes(squash(quote));
     answers[id]={answer:ans,passage:text(it.passage,20),quote:found?quote:'',quoteMissing:!!quote&&!found,reason:text(it.reason,500)};
   }
-  for(const item of items)if(!answers[item.id]){const unknown=item.answers.find(x=>['NI','No information','Unclear','Do not know'].includes(x));if(!unknown)throw Error('AI omitted '+item.id+'. Retry the assessment.');answers[item.id]={answer:unknown,reason:'No answer returned by the model.',quote:'',passage:'',quoteMissing:true};}
+  // A model may omit an item. If the tool has a neutral code (NI/Unclear/Can't tell/…) use it; otherwise
+  // leave the item unanswered and flagged for manual review — never abort the whole assessment.
+  for(const item of items)if(!answers[item.id]){const unknown=item.answers.find(x=>/^(ni|no information|unclear|do ?n['o]?t know|can['o]?t tell|not reported|insufficient information|no answer)$/i.test(String(x).trim()));answers[item.id]=unknown?{answer:unknown,reason:'No answer returned by the model.',quote:'',passage:'',quoteMissing:true}:{answer:'',reason:'Not answered by the model; answer this item manually.',quote:'',passage:'',quoteMissing:true,omitted:true};}
   return {tool:tool.id,answers,model,prompt:ROB_PROMPT,promptHash:fingerprint([ap.system,prompt]),promptVersion:ap.version,evidence:ev.method,outcome:tgt.outcome,timepoint:tgt.timepoint,target:tgt,targetLabel:tlabel,at:now()};
 }
 function toolDescription(id,d){
