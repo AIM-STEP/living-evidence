@@ -282,7 +282,7 @@ th{background:#f4f4f4}
 <section class="panel" id="outcome-setup"><div class="panel-head"><h2 data-ui-localize>Outcome and time point</h2><div class="toolbar"><button class="btn small" type="button" id="outcomes-from-extraction" data-ui-localize>From Extraction</button><button class="btn small" type="button" id="outcomes-from-local" data-ui-localize>Import from local</button><button class="btn small" type="button" id="stop-outcomes" hidden data-ui-localize>Stop</button><button class="btn small" type="button" id="clear-outcomes" data-ui-localize><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V4h6v2M5 6l1 14h12l1-14M10 10v6M14 10v6"/></svg>Clear</button><button class="collapse-toggle" type="button" id="toggle-outcome-setup" aria-expanded="true" aria-controls="outcome-setup-body" title="Collapse Outcome and time point"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.4 15.4 12 10.8l4.6 4.6L18 14l-6-6-6 6z"/></svg><span class="sr-only" data-ui-localize>Collapse Outcome and time point</span></button></div></div><div class="panel-body" id="outcome-setup-body"><input type="file" id="outcomes-files" accept=".xlsx,.csv,.tsv,.json,.docx,.txt,.md,.pdf" multiple hidden><p class="hint" id="outcome-intake-status" role="status" hidden></p><div class="outcome-row"><input class="input compact" id="outcome-input" aria-label="Outcome" placeholder="Outcome, e.g. ACR20" autocomplete="off"><input class="input compact" id="timepoint-input" aria-label="Time point" placeholder="Time point, e.g. 12 weeks" autocomplete="off"><button class="btn small" type="button" id="add-outcome" data-ui-localize>Add</button></div>
 <div id="outcomes"></div></div></section>
 
-<section class="panel" id="assessment-setup"><div class="panel-head"><div class="tools-head"><h2 data-ui-localize>Assessment tools</h2><span class="tool-desc" id="tool-choice"></span></div><div class="toolbar"><select class="select compact" id="tool-select" aria-label="Assessment tool"></select><button class="collapse-toggle" type="button" id="toggle-tools" aria-expanded="true" aria-controls="tools-body" title="Collapse Assessment tools"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.4 15.4 12 10.8l4.6 4.6L18 14l-6-6-6 6z"/></svg><span class="sr-only" data-ui-localize>Collapse Assessment tools</span></button></div></div><div class="panel-body" id="tools-body"><details class="prompt-panel" id="tool-prompt" open hidden></details><div class="toolbar ai-row" hidden><button class="btn small primary" type="button" id="start-ai" data-ui-localize>Start AI pre-fill</button><button class="btn small" type="button" id="stop-ai" hidden data-ui-localize>Stop</button><label class="label" for="reviewer-name" data-ui-localize>Reviewer</label><input class="input compact" id="reviewer-name" autocomplete="name" placeholder="Your name"></div>
+<section class="panel" id="assessment-setup"><div class="panel-head"><div class="tools-head"><h2 data-ui-localize>Assessment tools</h2><span class="tool-desc" id="tool-choice"></span></div><div class="toolbar"><select class="select compact" id="tool-select" aria-label="Assessment tool"></select><button class="collapse-toggle" type="button" id="toggle-tools" aria-expanded="true" aria-controls="tools-body" title="Collapse Assessment tools"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.4 15.4 12 10.8l4.6 4.6L18 14l-6-6-6 6z"/></svg><span class="sr-only" data-ui-localize>Collapse Assessment tools</span></button></div></div><div class="panel-body" id="tools-body"><details class="prompt-panel" id="tool-prompt" open hidden></details><details class="prompt-panel" id="tool-items" open hidden></details><div class="toolbar ai-row" hidden><button class="btn small primary" type="button" id="start-ai" data-ui-localize>Start AI pre-fill</button><button class="btn small" type="button" id="stop-ai" hidden data-ui-localize>Stop</button><label class="label" for="reviewer-name" data-ui-localize>Reviewer</label><input class="input compact" id="reviewer-name" autocomplete="name" placeholder="Your name"></div>
 <div class="team-track full-track" id="ai-progress" hidden><span style="width:0%"></span></div><div class="hint" id="ai-now"></div>
 
 </div></section>
@@ -867,15 +867,30 @@ function toolDescription(id,d){
    are left for manual review). The system instruction can be replaced by an uploaded prompt,
    saved per tool as a new version ("<tool>-user1"); the default is never overwritten.
    The panel follows the selected tool and re-renders on every tool change. */
-let promptCopyText='';
+let promptCopyText='',itemsCopyText='';
 function robItemOn(toolId,id){return !(ws.itemSkip&&ws.itemSkip[toolId]&&ws.itemSkip[toolId][id]);}
 function robToggleItem(toolId,id,skip){ws.itemSkip??={};ws.itemSkip[toolId]??={};if(skip)ws.itemSkip[toolId][id]=true;else delete ws.itemSkip[toolId][id];}
 function robActivePrompt(tool){const ov=ws.promptOverride?.[tool.id];return ov&&ov.system?{system:ov.system,version:ov.version||(tool.name+'-user'),uploaded:true,filename:ov.filename||'',badge:'Uploaded prompt'}:{system:robSystem,version:tool.name+'-v0',uploaded:false,filename:'',badge:'Expert draft v0 · not GEPA-optimised'};}
+function robItemCount(tool){let all=0,on=0;const tick=id=>{all++;if(robItemOn(tool.id,id))on++};for(const d of tool.domains){d.questions.forEach(q=>tick(q.id));if(guided(d))tick(d.id);}if(tool.overallLevels&&!tool.overall)tick('__overall');return {all,on};}
+/* The selected tool's assessment prompt: the system instruction only (upload/copy/reset here). */
 function renderPromptPanel(tool){
   const panel=$('tool-prompt');if(!panel)return;
   if(!tool){panel.hidden=true;panel.innerHTML='';promptCopyText='';return;}
   panel.hidden=false;
   const ap=robActivePrompt(tool);
+  panel.innerHTML=`<summary>Assessment prompt <span class="pp-ver">${esc(ap.version)}</span><span class="pp-badge">${esc(ap.badge)}</span>`+
+    `<span class="pp-actions"><button type="button" class="pp-copy" data-pp-copy>Copy</button><button type="button" class="pp-copy" data-pp-upload>Upload prompt</button>${ap.uploaded?'<button type="button" class="pp-copy" data-pp-reset>Reset to default</button>':''}</span></summary>`+
+    `<input type="file" id="pp-file" accept=".txt,.md,.text,.json" hidden>`+
+    `<div class="pp-body">`+
+    `<div class="pp-block"><h4>System instruction <span class="pp-sub">shared by all models${ap.uploaded?' · uploaded: '+esc(ap.filename):''}</span></h4><p class="pp-text">${esc(ap.system)}</p></div>`+
+    `</div>`;
+  promptCopyText=ap.system;
+}
+/* The selected tool's signalling questions, with a checkbox per item (per-domain select-all). */
+function renderItemsPanel(tool){
+  const panel=$('tool-items');if(!panel)return;
+  if(!tool){panel.hidden=true;panel.innerHTML='';itemsCopyText='';return;}
+  panel.hidden=false;
   const row=(id,label,codes)=>`<label class="pp-q"><input type="checkbox" data-item="${esc(id)}" ${robItemOn(tool.id,id)?'checked':''}><span><span class="pp-id">${esc(id)}</span>: ${esc(label)} <span class="pp-codes">[${codes.map(esc).join(' / ')}]</span></span></label>`;
   const domBlocks=tool.domains.map(d=>{
     const ids=[...d.questions.map(q=>q.id),...(guided(d)?[d.id]:[])];
@@ -884,18 +899,16 @@ function renderPromptPanel(tool){
     return `<div class="pp-dom"><label class="pp-domhead"><input type="checkbox" data-dom-all="${esc(ids.join(','))}" ${allOn?'checked':''}><b>${esc(d.name)}</b></label>${rows}</div>`;
   }).join('');
   const overallItem=(tool.overallLevels&&!tool.overall)?`<div class="pp-dom">${row('__overall','Overall appraisal'+(tool.overallRule?' — '+tool.overallRule:''),tool.overallLevels)}</div>`:'';
-  panel.innerHTML=`<summary>Assessment prompt <span class="pp-ver">${esc(ap.version)}</span><span class="pp-badge">${esc(ap.badge)}</span>`+
-    `<span class="pp-actions"><button type="button" class="pp-copy" data-pp-copy>Copy</button><button type="button" class="pp-copy" data-pp-upload>Upload prompt</button>${ap.uploaded?'<button type="button" class="pp-copy" data-pp-reset>Reset to default</button>':''}</span></summary>`+
-    `<input type="file" id="pp-file" accept=".txt,.md,.text,.json" hidden>`+
-    `<div class="pp-body">`+
-    `<div class="pp-block"><h4>System instruction <span class="pp-sub">shared by all models${ap.uploaded?' · uploaded: '+esc(ap.filename):''}</span></h4><p class="pp-text">${esc(ap.system)}</p></div>`+
-    `<div class="pp-block"><h4>Signalling questions <span class="pp-sub">tick the items to assess; unticked items are left for manual review</span></h4>${domBlocks}${overallItem}</div>`+
-    `</div>`;
+  const c=robItemCount(tool);
+  panel.innerHTML=`<summary>Signalling questions <span class="pp-ver">${c.on} of ${c.all} selected</span>`+
+    `<span class="pp-actions"><button type="button" class="pp-copy" data-items-copy>Copy</button></span></summary>`+
+    `<div class="pp-body"><p class="pp-sub" style="margin:0">Tick the items to assess; unticked items are skipped by the AI and left for manual review.</p>`+
+    `<div class="pp-block">${domBlocks}${overallItem}</div></div>`;
   const mark=id=>robItemOn(tool.id,id)?'[x] ':'[ ] ';
-  const lines=['[System instruction]',ap.system,'','[Signalling questions]'];
+  const lines=[];
   for(const d of tool.domains){lines.push('# '+d.name);for(const q of d.questions)lines.push(mark(q.id)+q.id+': '+q.text+'  ['+optsOf(tool,q).join(' / ')+']');if(guided(d))lines.push(mark(d.id)+d.id+': Domain judgement  ['+levelsOf(tool,d).join(' / ')+']');}
   if(tool.overallLevels&&!tool.overall)lines.push('# Overall',mark('__overall')+'__overall: Overall appraisal  ['+tool.overallLevels.join(' / ')+']');
-  promptCopyText=lines.join('\n');
+  itemsCopyText=lines.join('\n');
 }
 function assessmentItems(tool){return tool.domains.flatMap(d=>[...d.questions.map(q=>({id:q.id,label:d.name+' · '+q.id+': '+q.text,options:optsOf(tool,q)})),...(guided(d)?[{id:d.id,label:d.name,options:levelsOf(tool,d)}]:[])]).concat(tool.overallLevels&&!tool.overall?[{id:'__overall',label:'Overall appraisal',options:tool.overallLevels}]:[]);}
 function assessmentRows(value){const tool=TOOLS[value.tool];return tool?assessmentItems(tool).map(item=>{const a=value.answers[item.id]||{};return {path:['answers',item.id,'answer'],label:item.label,options:item.options,value:a.answer||'',quote:a.quote,passage:a.passage,reason:a.reason,quoteMissing:a.quoteMissing};}):[];}
@@ -934,7 +947,7 @@ function renderSource(){
   if(chosen)$('tool-select').value=chosen;
   const tool=chosen&&TOOLS[chosen];
   $('tool-choice').innerHTML=tool?`<strong>${esc(tool.full)}</strong> — ${esc(toolDescription(chosen,DESIGNS.find(d=>d.tools.includes(chosen))))}`:'';
-  renderPromptPanel(tool||null);
+  renderPromptPanel(tool||null);renderItemsPanel(tool||null);
   $('import-ft').disabled=!!busy||syncingStudies;for(const id of ['outcomes-from-extraction','outcomes-from-local','clear-outcomes','add-outcome'])$(id).disabled=!!busy;for(const el of $('outcomes').querySelectorAll('input,button'))el.disabled=!!busy;$('stop-outcomes').hidden=busy!=='outcome-intake';
   $('start-ai').disabled=!!busy||!n;$('stop-ai').hidden=busy!=='ai';$('start-ai').hidden=busy==='ai';
 }
@@ -1072,13 +1085,15 @@ function bind(){
     const next={};for(const [k,v] of Object.entries(ws.assess)){const [uid,o]=k.split('|');if(+o===i)continue;next[akey(uid,+o>i?+o-1:+o)]=v}
     ws.assess=next;log('outcome-removed',{outcome:ws.outcomes[i]});ws.outcomes.splice(i,1);ws.outcomeTimepoints.splice(i,1);ws.outcomeMeta.splice(i,1);current=null;save();render()});
   function saveSetup(){save();render();}
-  $('tool-prompt').addEventListener('click',e=>{
-    const copy=e.target.closest('[data-pp-copy]'),up=e.target.closest('[data-pp-upload]'),reset=e.target.closest('[data-pp-reset]');
+  const copyToButton=(btn,textVal)=>{const done=()=>{const o=btn.textContent;btn.textContent='Copied';setTimeout(()=>{btn.textContent=o},1500)};navigator.clipboard?.writeText(textVal).then(done).catch(()=>{try{const ta=document.createElement('textarea');ta.value=textVal;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();done()}catch(_){}})};
+  $('tools-body').addEventListener('click',e=>{
+    const copy=e.target.closest('[data-pp-copy]'),itemsCopy=e.target.closest('[data-items-copy]'),up=e.target.closest('[data-pp-upload]'),reset=e.target.closest('[data-pp-reset]');
     if(up){e.preventDefault();$('pp-file')?.click();return;}
     if(reset){e.preventDefault();if(ws.promptOverride){delete ws.promptOverride[ws.selectedToolId];log('prompt-reset',{tool:ws.selectedToolId});saveSetup();}return;}
-    if(copy&&!up){e.preventDefault();const done=()=>{const o=copy.textContent;copy.textContent='Copied';setTimeout(()=>{copy.textContent=o},1500)};navigator.clipboard?.writeText(promptCopyText).then(done).catch(()=>{try{const ta=document.createElement('textarea');ta.value=promptCopyText;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();done()}catch(_){}})}
+    if(copy){e.preventDefault();copyToButton(copy,promptCopyText);return;}
+    if(itemsCopy){e.preventDefault();copyToButton(itemsCopy,itemsCopyText);return;}
   });
-  $('tool-prompt').addEventListener('change',async e=>{
+  $('tools-body').addEventListener('change',async e=>{
     const tool=TOOLS[ws.selectedToolId];if(!tool)return;
     if(e.target.id==='pp-file'){const file=e.target.files&&e.target.files[0];if(!file)return;try{const t=text((await file.text()).trim(),20000);if(!t)throw Error('The file is empty.');ws.promptOverride??={};ws.promptOverride[ws.selectedToolId]={system:t,version:tool.name+'-user1',filename:text(file.name,120),at:now()};log('prompt-upload',{tool:ws.selectedToolId,filename:file.name});saveSetup();}catch(err){showNotice('source-notice','Could not read the prompt file: '+err.message,'error');}return;}
     const item=e.target.closest('[data-item]'),domAll=e.target.closest('[data-dom-all]');
