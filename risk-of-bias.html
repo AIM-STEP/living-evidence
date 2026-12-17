@@ -1157,7 +1157,7 @@ function bind(){
   const refresh=()=>{clearTimeout(refreshTimer);if(!document.hidden)refreshTimer=setTimeout(()=>importStudies().catch(e=>showNotice('source-notice','Could not refresh included studies: '+e.message,'error')),1200);};
   window.addEventListener('focus',refresh);window.addEventListener('storage',refresh);document.addEventListener('visibilitychange',refresh);
   collapsible('toggle-source','source-body','Studies to assess','source');
-  collapsible('toggle-outcome-setup','outcome-setup-body','Outcome and time point','outcomes');
+  collapsible('toggle-outcome-setup','outcome-setup-body','Assessment targets','outcomes');
   collapsible('toggle-tools','tools-body','Assessment tools','tools');
 }
 let readerObjectUrl=null;
