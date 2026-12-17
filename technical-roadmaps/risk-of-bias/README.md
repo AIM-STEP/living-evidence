@@ -46,3 +46,13 @@ Claude Docs artifact 5X4tkR1UpQMgR14uEYra5S）。该 PDF/Doc 为权威来源，�
 ## 增补（用户 2026-12-17，续2）
 - 增补 7 — 面板改为两个按钮 + 弹框：页面上只放 “Prompt” 和 “Items” 两个按钮；Prompt 弹框内可编辑/上传/复制/粘贴系统指令，Items 弹框内勾选要评估的条目。版本号/徽标（如 “RoB 2-v0”“Expert draft v0 · not GEPA-optimised”）与 “shared by all models” 等提示语不在前台显示，仅保留在后台（存储/导出）。
 - 阶段 1b UI：已改为按钮+弹框并上线（release 92）。
+
+## 增补（用户 2026-12-17，续3）
+- 增补 8 — ROBUST-RCT 非核心条目：除 6 个核心条目外，提供 8 个可选（非核心）条目供
+  使用者在 Items 弹框勾选（默认不选），逐字采自 Wang Y 等 BMJ 2025;388:e081199 Table 3
+  （O1–O8）。未选的可选项不进入评估/判断/导出。工具描述文字（“core items…”“— Applies
+  to…”）移到后台，前台不显示。
+- 增补 9 — 两个按钮（Prompt、Items）移到 “Assessment tools” 标题处；版本/徽标/提示语不前台显示。
+- 增补 10 — “Included studies” 面板更名为 “Studies to assess”。
+- 修复 — rob-workflow 渲染调用未定义的全局 bar() 导致 “bar is not defined”、整个工作区打不开；
+  已守卫该调用，并把这类原始错误文字从前台移除（改为记录到控制台 + 通用提示）。
