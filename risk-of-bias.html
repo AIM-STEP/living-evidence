@@ -222,7 +222,8 @@ th{background:#f4f4f4}
 .prompt-panel[open]>summary::before{content:"▾"}
 .prompt-panel .pp-ver{font-weight:400;font-size:11px;color:var(--muted)}
 .prompt-panel .pp-badge{font-weight:600;font-size:10.5px;padding:1px 7px;border-radius:999px;border:1px solid #e0c48a;background:#fcf4e2;color:#8a6a1a}
-.prompt-panel .pp-copy{margin-left:auto;font:600 12px/1 inherit;border:1px solid #d6dbe6;background:#fff;color:#33435c;border-radius:6px;padding:5px 11px;cursor:pointer}
+.prompt-panel .pp-actions{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+.prompt-panel .pp-copy{font:600 12px/1 inherit;border:1px solid #d6dbe6;background:#fff;color:#33435c;border-radius:6px;padding:5px 11px;cursor:pointer}
 .prompt-panel .pp-copy:hover{border-color:#9dadf5;color:var(--plum)}
 .prompt-panel .pp-body{padding:0 13px 13px;display:grid;gap:12px}
 .prompt-panel .pp-block{border:1px solid #e6e8ef;border-radius:8px;background:#fff;overflow:hidden}
@@ -231,11 +232,12 @@ th{background:#f4f4f4}
 .prompt-panel .pp-text{margin:0;padding:10px 11px;font:12px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:#2a2f3a}
 .prompt-panel .pp-dom{padding:8px 11px;border-top:1px solid #eef0f5}
 .prompt-panel .pp-dom:first-child{border-top:0}
-.prompt-panel .pp-dom b{display:block;font-size:12px;color:var(--ink);margin-bottom:4px}
-.prompt-panel .pp-q{font-size:12px;line-height:1.5;color:#3a4150;margin:3px 0}
+.prompt-panel .pp-domhead{display:flex;gap:7px;align-items:center;margin-bottom:5px;cursor:pointer}
+.prompt-panel .pp-domhead b{font-size:12px;color:var(--ink)}
+.prompt-panel .pp-q{display:flex;gap:7px;align-items:flex-start;font-size:12px;line-height:1.5;color:#3a4150;margin:3px 0 3px 2px;cursor:pointer}
+.prompt-panel .pp-q input,.prompt-panel .pp-domhead input{margin:3px 0 0;flex:none;accent-color:#4d6bfe}
 .prompt-panel .pp-q .pp-id{font-weight:600;color:var(--plum)}
 .prompt-panel .pp-q .pp-codes{color:var(--muted);font-size:11px}
-.prompt-panel .pp-pending{color:var(--muted);font-style:italic;padding:10px 11px;margin:0;font-size:12px}
 
 </style>
 <link rel="stylesheet" href="app/theme.css?v=20261022-3">
@@ -651,7 +653,7 @@ const direction=a=>['Y','PY','SY','WY','DY'].includes(a)?'yes':['N','PN','SN','W
    outcome result (Cochrane Handbook 8.2.2: risk of bias is result-specific). */
 let ws=null,store=null,docStore=null,handoff=null,controller=null,busy='',current=null,saveChain=Promise.resolve();
 const docCache=new Map();let assessmentWorkflow=null,outcomeAbort=null;
-const defaults=()=>({version:1,toolChoice:{},records:[],criteriaSig:'',handoffAt:'',outcomes:[],outcomeTimepoints:[],outcomeMeta:[],outcomeImports:[],studies:{},assess:{},audit:[]});
+const defaults=()=>({version:1,toolChoice:{},records:[],criteriaSig:'',handoffAt:'',outcomes:[],outcomeTimepoints:[],outcomeMeta:[],outcomeImports:[],studies:{},assess:{},audit:[],itemSkip:{},promptOverride:{}});
 function log(action,detail={}){ws.audit.push({at:now(),action,...detail});if(ws.audit.length>5000)ws.audit.splice(0,ws.audit.length-5000)}
 function getKey(db,key){return new Promise((resolve,reject)=>{const tx=db.transaction('projects','readonly'),req=tx.objectStore('projects').get(key);req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error)})}
 async function loadDoc(uid){if(docCache.has(uid))return docCache.get(uid);if(!docStore)return null;const d=await getKey(docStore,scope+'|'+uid);if(d)docCache.set(uid,d);return d}
@@ -834,15 +836,17 @@ async function aiAssess(u,signal,corrections=[]){
   const ev=await domainEvidence(doc,tool,signal),ids=[...new Set(Object.values(ev.by).flat())];
   const abstract=doc.chunks.filter(c=>/abstract/i.test(c.section||'')).slice(0,2).map(c=>c.id);
   const passages=[...new Set([...abstract,...ids])].map(id=>doc.chunks.find(c=>c.id===id)).filter(Boolean).map(c=>({id:c.id,section:c.section,page:c.page,text:c.text}));
-  const items=tool.domains.flatMap(d=>[...d.questions.map(q=>({id:q.id,domain:d.name,question:q.text,answers:optsOf(tool,q)})),...(guided(d)?[{id:d.id,domain:d.name,question:'Overall judgement for this domain'+(d.hint?': '+d.hint:'')+(d.questions.length?' (consider the answers above)':''),answers:levelsOf(tool,d)}]:[])]);
-  if(tool.overallLevels&&!tool.overall)items.push({id:'__overall',domain:'Overall',question:tool.overallRule||'Overall appraisal',answers:tool.overallLevels});
+  const allItems=tool.domains.flatMap(d=>[...d.questions.map(q=>({id:q.id,domain:d.name,question:q.text,answers:optsOf(tool,q)})),...(guided(d)?[{id:d.id,domain:d.name,question:'Overall judgement for this domain'+(d.hint?': '+d.hint:'')+(d.questions.length?' (consider the answers above)':''),answers:levelsOf(tool,d)}]:[])]);
+  if(tool.overallLevels&&!tool.overall)allItems.push({id:'__overall',domain:'Overall',question:tool.overallRule||'Overall appraisal',answers:tool.overallLevels});
+  const ap=robActivePrompt(tool),items=allItems.filter(it=>robItemOn(tool.id,it.id));
+  if(!items.length)return {tool:tool.id,answers:{},model:'none',prompt:ROB_PROMPT,promptHash:'',promptVersion:ap.version,evidence:'No signalling questions selected for assessment.',outcome:ws.outcomes[u.o],timepoint:ws.outcomeTimepoints[u.o],at:now()};
   const schema={type:'object',properties:{answers:{type:'array',items:{type:'object',properties:{id:{type:'string'},answer:{type:'string'},passage:{type:'string'},quote:{type:'string'},reason:{type:'string'}},required:['id','answer','passage','quote','reason']}}},required:['answers']};
   const prompt=JSON.stringify({task:`Assess the risk of bias of the result for the outcome "${ws.outcomes[u.o]}" at "${ws.outcomeTimepoints[u.o]}" in this study with ${tool.name} (${tool.full}). Return JSON only.`,
     targetResult:{outcome:ws.outcomes[u.o],timepoint:ws.outcomeTimepoints[u.o],instruction:'Assess only this outcome at this time point. If not reported, state this; do not substitute another time point.'},report:{title:r.title,year:r.year,journal:r.journal},questions:items,passages,
     pilotCorrections:corrections,correctionUse:"Use corrections as assessment guidance, never as evidence about this report. Keep the selected tool and its answer codes.",
     reminder:'Answer every question by id, using only these codes for each: '+[...new Set(items.flatMap(i=>i.answers))].join(', ')+'. NI when the passages do not say.',
     answerFormat:{answers:items.map(i=>({id:i.id,answer:i.answers.join(' | '),passage:'passage id',quote:'exact words copied from that passage, or empty',reason:'one short sentence'}))}});
-  const {value,model}=await pilotModelJSON([{role:'system',content:robSystem},{role:'user',content:prompt}],schema,signal);
+  const {value,model}=await pilotModelJSON([{role:'system',content:ap.system},{role:'user',content:prompt}],schema,signal);
   const corpus=squash(doc.fullText),answers={};
   for(const it of Array.isArray(value?.answers)?value.answers:[]){
     const id=String(it?.id||'').trim(),item=items.find(i=>i.id===id);if(!item)continue;
@@ -851,41 +855,51 @@ async function aiAssess(u,signal,corrections=[]){
     answers[id]={answer:ans,passage:text(it.passage,20),quote:found?quote:'',quoteMissing:!!quote&&!found,reason:text(it.reason,500)};
   }
   for(const item of items)if(!answers[item.id]){const unknown=item.answers.find(x=>['NI','No information','Unclear','Do not know'].includes(x));if(!unknown)throw Error('AI omitted '+item.id+'. Retry the assessment.');answers[item.id]={answer:unknown,reason:'No answer returned by the model.',quote:'',passage:'',quoteMissing:true};}
-  return {tool:tool.id,answers,model,prompt:ROB_PROMPT,promptHash:fingerprint([robSystem,prompt]),evidence:ev.method,outcome:ws.outcomes[u.o],timepoint:ws.outcomeTimepoints[u.o],at:now()};
+  return {tool:tool.id,answers,model,prompt:ROB_PROMPT,promptHash:fingerprint([ap.system,prompt]),promptVersion:ap.version,evidence:ev.method,outcome:ws.outcomes[u.o],timepoint:ws.outcomeTimepoints[u.o],at:now()};
 }
 function toolDescription(id,d){
  const specific={nos:'For cohort and case-control studies; not a generic tool for every non-randomised design.', 'jbi-cohort':'For cohort studies, focusing on selection, confounding, follow-up and outcome measurement.', 'jbi-cs':'For case series. Individual case reports require a case-report-specific checklist.', 'robinse':'For observational studies of exposures.',quadasc:'For comparative diagnostic accuracy; considers bias in comparisons between tests.',amstar2:'For systematic reviews of healthcare interventions, including randomised and non-randomised studies.',robis:'For risk of bias in systematic reviews.',probast:'For prediction model development or evaluation, including AI models.',syrcle:'For risk of bias in animal intervention studies.',axis:'For cross-sectional studies; no overall numerical score.', 'jbi-prev':'For studies estimating prevalence.', 'casp-qual':'For qualitative research.'};
  return specific[id]||('Applies to '+d.label.toLowerCase()+'.');
 }
-/* Prompt display (plan §3.1): the prompt and items the selected tool will use, read-only.
-   Three blocks: shared system instruction, per-item instructions by domain, JEV adjudication
-   (pending until the three-model backend is connected). Version marked "专家初版 v0" until GEPA-optimised. */
+/* Prompt display (plan §3.1): the prompt and signalling questions the selected tool will use.
+   Two blocks: the shared system instruction and the per-item instructions by domain.
+   Each item has a checkbox so the reviewer picks which items the AI assesses (unticked items
+   are left for manual review). The system instruction can be replaced by an uploaded prompt,
+   saved per tool as a new version ("<tool>-user1"); the default is never overwritten.
+   The panel follows the selected tool and re-renders on every tool change. */
 let promptCopyText='';
+function robItemOn(toolId,id){return !(ws.itemSkip&&ws.itemSkip[toolId]&&ws.itemSkip[toolId][id]);}
+function robToggleItem(toolId,id,skip){ws.itemSkip??={};ws.itemSkip[toolId]??={};if(skip)ws.itemSkip[toolId][id]=true;else delete ws.itemSkip[toolId][id];}
+function robActivePrompt(tool){const ov=ws.promptOverride?.[tool.id];return ov&&ov.system?{system:ov.system,version:ov.version||(tool.name+'-user'),uploaded:true,filename:ov.filename||'',badge:'Uploaded prompt'}:{system:robSystem,version:tool.name+'-v0',uploaded:false,filename:'',badge:'Expert draft v0 · not GEPA-optimised'};}
 function renderPromptPanel(tool){
   const panel=$('tool-prompt');if(!panel)return;
   if(!tool){panel.hidden=true;panel.innerHTML='';promptCopyText='';return;}
   panel.hidden=false;
+  const ap=robActivePrompt(tool);
+  const row=(id,label,codes)=>`<label class="pp-q"><input type="checkbox" data-item="${esc(id)}" ${robItemOn(tool.id,id)?'checked':''}><span><span class="pp-id">${esc(id)}</span>: ${esc(label)} <span class="pp-codes">[${codes.map(esc).join(' / ')}]</span></span></label>`;
   const domBlocks=tool.domains.map(d=>{
-    const qs=d.questions.map(q=>`<p class="pp-q"><span class="pp-id">${esc(q.id)}</span>: ${esc(q.text)} <span class="pp-codes">[${optsOf(tool,q).map(esc).join(' / ')}]</span></p>`).join('');
-    const judged=guided(d)?`<p class="pp-q"><span class="pp-id">${esc(d.id)}</span>: Overall judgement for this domain${d.hint?' — '+esc(d.hint):''} <span class="pp-codes">[${levelsOf(tool,d).map(esc).join(' / ')}]</span></p>`:'';
-    return `<div class="pp-dom"><b>${esc(d.name)}</b>${qs}${judged}</div>`;
+    const ids=[...d.questions.map(q=>q.id),...(guided(d)?[d.id]:[])];
+    const rows=d.questions.map(q=>row(q.id,q.text,optsOf(tool,q))).join('')+(guided(d)?row(d.id,'Domain judgement'+(d.hint?' — '+d.hint:''),levelsOf(tool,d)):'');
+    const allOn=ids.every(id=>robItemOn(tool.id,id));
+    return `<div class="pp-dom"><label class="pp-domhead"><input type="checkbox" data-dom-all="${esc(ids.join(','))}" ${allOn?'checked':''}><b>${esc(d.name)}</b></label>${rows}</div>`;
   }).join('');
-  const overallItem=(tool.overallLevels&&!tool.overall)?`<div class="pp-dom"><b>Overall</b><p class="pp-q"><span class="pp-id">__overall</span>: ${esc(tool.overallRule||'Overall appraisal')} <span class="pp-codes">[${tool.overallLevels.map(esc).join(' / ')}]</span></p></div>`:'';
-  panel.innerHTML=`<summary>评估提示词 (prompt) <span class="pp-ver">${esc(tool.name)}-v0</span><span class="pp-badge">专家初版 v0 · 未经 GEPA 优化</span><button type="button" class="pp-copy" data-pp-copy>复制</button></summary>`+
+  const overallItem=(tool.overallLevels&&!tool.overall)?`<div class="pp-dom">${row('__overall','Overall appraisal'+(tool.overallRule?' — '+tool.overallRule:''),tool.overallLevels)}</div>`:'';
+  panel.innerHTML=`<summary>Assessment prompt <span class="pp-ver">${esc(ap.version)}</span><span class="pp-badge">${esc(ap.badge)}</span>`+
+    `<span class="pp-actions"><button type="button" class="pp-copy" data-pp-copy>Copy</button><button type="button" class="pp-copy" data-pp-upload>Upload prompt</button>${ap.uploaded?'<button type="button" class="pp-copy" data-pp-reset>Reset to default</button>':''}</span></summary>`+
+    `<input type="file" id="pp-file" accept=".txt,.md,.text,.json" hidden>`+
     `<div class="pp-body">`+
-    `<div class="pp-block"><h4>系统指令 <span class="pp-sub">三个模型共用</span></h4><p class="pp-text">${esc(robSystem)}</p></div>`+
-    `<div class="pp-block"><h4>条目指令 <span class="pp-sub">按领域分组，答案码在方括号内</span></h4>${domBlocks}${overallItem}</div>`+
-    `<div class="pp-block"><h4>JEV 裁定指令 <span class="pp-sub">三模型评估接入后启用</span></h4><p class="pp-pending">三模型评估尚未接入；当前为本地模型单次预填。接入后此处显示 JEV 的逐条裁定指令及版本。</p></div>`+
+    `<div class="pp-block"><h4>System instruction <span class="pp-sub">shared by all models${ap.uploaded?' · uploaded: '+esc(ap.filename):''}</span></h4><p class="pp-text">${esc(ap.system)}</p></div>`+
+    `<div class="pp-block"><h4>Signalling questions <span class="pp-sub">tick the items to assess; unticked items are left for manual review</span></h4>${domBlocks}${overallItem}</div>`+
     `</div>`;
-  const lines=['【系统指令】',robSystem,'','【条目指令】'];
-  for(const d of tool.domains){lines.push('# '+d.name);for(const q of d.questions)lines.push(q.id+': '+q.text+'  ['+optsOf(tool,q).join(' / ')+']');if(guided(d))lines.push(d.id+': Overall judgement for this domain'+(d.hint?' — '+d.hint:'')+'  ['+levelsOf(tool,d).join(' / ')+']');}
-  if(tool.overallLevels&&!tool.overall)lines.push('# Overall','__overall: '+(tool.overallRule||'Overall appraisal')+'  ['+tool.overallLevels.join(' / ')+']');
-  lines.push('','【JEV 裁定指令】','三模型评估接入后启用。');
+  const mark=id=>robItemOn(tool.id,id)?'[x] ':'[ ] ';
+  const lines=['[System instruction]',ap.system,'','[Signalling questions]'];
+  for(const d of tool.domains){lines.push('# '+d.name);for(const q of d.questions)lines.push(mark(q.id)+q.id+': '+q.text+'  ['+optsOf(tool,q).join(' / ')+']');if(guided(d))lines.push(mark(d.id)+d.id+': Domain judgement  ['+levelsOf(tool,d).join(' / ')+']');}
+  if(tool.overallLevels&&!tool.overall)lines.push('# Overall',mark('__overall')+'__overall: Overall appraisal  ['+tool.overallLevels.join(' / ')+']');
   promptCopyText=lines.join('\n');
 }
 function assessmentItems(tool){return tool.domains.flatMap(d=>[...d.questions.map(q=>({id:q.id,label:d.name+' · '+q.id+': '+q.text,options:optsOf(tool,q)})),...(guided(d)?[{id:d.id,label:d.name,options:levelsOf(tool,d)}]:[])]).concat(tool.overallLevels&&!tool.overall?[{id:'__overall',label:'Overall appraisal',options:tool.overallLevels}]:[]);}
 function assessmentRows(value){const tool=TOOLS[value.tool];return tool?assessmentItems(tool).map(item=>{const a=value.answers[item.id]||{};return {path:['answers',item.id,'answer'],label:item.label,options:item.options,value:a.answer||'',quote:a.quote,passage:a.passage,reason:a.reason,quoteMissing:a.quoteMissing};}):[];}
-function validateAssessment(value){const tool=TOOLS[value.tool];if(!tool)throw Error('Unknown assessment tool.');for(const item of assessmentItems(tool)){if(!item.options.includes(value.answers[item.id]?.answer))throw Error('Choose an allowed answer for '+item.id+'.');}}
+function validateAssessment(value){const tool=TOOLS[value.tool];if(!tool)throw Error('Unknown assessment tool.');for(const item of assessmentItems(tool)){const a=value.answers[item.id]?.answer;if(a!==undefined&&a!==''&&!item.options.includes(a))throw Error('Choose an allowed answer for '+item.id+'.');}}
 function assessmentSummary(value){const tool=TOOLS[value.tool],j=aiJudgements(tool,{ai:value});return `<p class="hint">${esc(tool.name)} · ${j.domains.map(d=>esc(d.id)+': '+esc(d.level||'Needs review')).join(' · ')}${j.none?'':' · Overall: '+esc(j.overall||'Needs review')}</p>`;}
 function flowRecords(){return units().map(u=>({...recBy(u.uid),uid:u.key,title:recBy(u.uid).title+' · '+outcomeLabel(u.o)}));}
 function unitFromKey(key){const [uid,o]=key.split('|');return {uid,o:+o,key};}
@@ -1057,7 +1071,20 @@ function bind(){
     // re-key the assessments of later outcomes
     const next={};for(const [k,v] of Object.entries(ws.assess)){const [uid,o]=k.split('|');if(+o===i)continue;next[akey(uid,+o>i?+o-1:+o)]=v}
     ws.assess=next;log('outcome-removed',{outcome:ws.outcomes[i]});ws.outcomes.splice(i,1);ws.outcomeTimepoints.splice(i,1);ws.outcomeMeta.splice(i,1);current=null;save();render()});
-  $('tool-prompt').addEventListener('click',e=>{const b=e.target.closest('[data-pp-copy]');if(!b)return;e.preventDefault();const done=()=>{const o=b.textContent;b.textContent='已复制';setTimeout(()=>{b.textContent=o},1500)};navigator.clipboard?.writeText(promptCopyText).then(done).catch(()=>{try{const ta=document.createElement('textarea');ta.value=promptCopyText;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();done()}catch(_){}})});
+  function saveSetup(){save();render();}
+  $('tool-prompt').addEventListener('click',e=>{
+    const copy=e.target.closest('[data-pp-copy]'),up=e.target.closest('[data-pp-upload]'),reset=e.target.closest('[data-pp-reset]');
+    if(up){e.preventDefault();$('pp-file')?.click();return;}
+    if(reset){e.preventDefault();if(ws.promptOverride){delete ws.promptOverride[ws.selectedToolId];log('prompt-reset',{tool:ws.selectedToolId});saveSetup();}return;}
+    if(copy&&!up){e.preventDefault();const done=()=>{const o=copy.textContent;copy.textContent='Copied';setTimeout(()=>{copy.textContent=o},1500)};navigator.clipboard?.writeText(promptCopyText).then(done).catch(()=>{try{const ta=document.createElement('textarea');ta.value=promptCopyText;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();done()}catch(_){}})}
+  });
+  $('tool-prompt').addEventListener('change',async e=>{
+    const tool=TOOLS[ws.selectedToolId];if(!tool)return;
+    if(e.target.id==='pp-file'){const file=e.target.files&&e.target.files[0];if(!file)return;try{const t=text((await file.text()).trim(),20000);if(!t)throw Error('The file is empty.');ws.promptOverride??={};ws.promptOverride[ws.selectedToolId]={system:t,version:tool.name+'-user1',filename:text(file.name,120),at:now()};log('prompt-upload',{tool:ws.selectedToolId,filename:file.name});saveSetup();}catch(err){showNotice('source-notice','Could not read the prompt file: '+err.message,'error');}return;}
+    const item=e.target.closest('[data-item]'),domAll=e.target.closest('[data-dom-all]');
+    if(item){robToggleItem(ws.selectedToolId,item.dataset.item,!e.target.checked);saveSetup();return;}
+    if(domAll){for(const id of domAll.dataset.domAll.split(','))robToggleItem(ws.selectedToolId,id,!e.target.checked);saveSetup();return;}
+  });
   $('tool-select').addEventListener('change',async e=>{const value=e.target.value;if(busy||!TOOLS[value]||ws.selectedToolId===value){e.target.value=ws.selectedToolId||'';return;}const previous=structuredClone(ws);try{await saveChain.catch(()=>{});log('assessment-tool-selected',{from:ws.selectedToolId,to:value,previousAssessments:ws.assess});ws.selectedToolId=value;ws.assess={};ws.assessmentSetupSignature=null;ws.robFlow??={rounds:[],selected:0,approved:null,main:{done:{},errors:{}}};ws.robFlow.approved=null;ws.robFlow.main={done:{},errors:{}};current=null;await putProject(store,{id:scope,state:ws,updatedAt:now()});render();}catch(e){ws=previous;render();showNotice('source-notice','Could not save tool selection: '+e.message,'error');}});
   $('assess').addEventListener('click',async e=>{
     const x=current&&assessOf(current);if(!x)return;
