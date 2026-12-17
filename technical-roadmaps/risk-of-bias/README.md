@@ -42,3 +42,7 @@ Claude Docs artifact 5X4tkR1UpQMgR14uEYra5S）。该 PDF/Doc 为权威来源，�
 - 阶段 1b（条目勾选 + 自定义 Prompt 上传，纯前端）：已完成并上线（release 90）。
 - 阶段 2+（三模型评估/冲突分流/JEV 置信度/导出/验证，复用筛选后端）：待做。
 - GEPA 阶段（增补 6）：待做。
+
+## 增补（用户 2026-12-17，续2）
+- 增补 7 — 面板改为两个按钮 + 弹框：页面上只放 “Prompt” 和 “Items” 两个按钮；Prompt 弹框内可编辑/上传/复制/粘贴系统指令，Items 弹框内勾选要评估的条目。版本号/徽标（如 “RoB 2-v0”“Expert draft v0 · not GEPA-optimised”）与 “shared by all models” 等提示语不在前台显示，仅保留在后台（存储/导出）。
+- 阶段 1b UI：已改为按钮+弹框并上线（release 92）。
