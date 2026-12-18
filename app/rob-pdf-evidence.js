@@ -4,7 +4,8 @@
    CSS: highlight rectangles are placed from each text item's own transform. */
 (function(root){
 'use strict';
-const squash=s=>String(s==null?'':s).toLowerCase().replace(/\s+/g,' ').trim();
+// NFKC matches how the stored chunk text was normalised (extraction-sources.readPdf), so long passages still match.
+const squash=s=>String(s==null?'':s).normalize('NFKC').toLowerCase().replace(/\s+/g,' ').trim();
 let libPromise=null;
 function loadLib(){
   if(libPromise)return libPromise;
@@ -54,13 +55,17 @@ async function render(container,pdfBlob,pageRegions,opts){
       // Normalised page string with a byte-range for each item, so an evidence passage can be located and
       // mapped back to the items (and their rectangles) that make it up.
       let str='';const map=[];
-      for(const it of items){const norm=squash(it.str);if(!norm){str+=' ';continue;}const start=str.length;str+=norm+' ';map.push({it,start,end:start+norm.length});}
+      for(const it of items){const norm=squash(it.str);if(!norm){str+=' ';continue;}const start=str.length;str+=norm+' ';map.push({it,start,end:start+norm.length,norm});}
       for(const region of regions){
-        const needle=squash(region.text);if(needle.length<12)continue;
-        const at=str.indexOf(needle);if(at<0)continue;const end=at+needle.length;
+        const needle=squash(region.text);if(needle.length<10)continue;
+        // Prefer an exact span of the passage; if the long string does not match verbatim, fall back to the
+        // substantive word-items that occur inside the passage, so a highlight still appears.
+        const at=str.indexOf(needle),end=at+needle.length;
         let first=true;
         for(const m of map){
-          if(m.end<=at||m.start>=end)continue;
+          const inRange=at>=0&&!(m.end<=at||m.start>=end);
+          const inChunk=at<0&&m.norm.length>=14&&needle.includes(m.norm);
+          if(!inRange&&!inChunk)continue;
           const rect=itemRect(lib,m.it,viewport);
           const hl=document.createElement('div');hl.className='pdfev-hl';
           hl.style.left=rect.left+'px';hl.style.top=rect.top+'px';hl.style.width=rect.width+'px';hl.style.height=rect.height+'px';
