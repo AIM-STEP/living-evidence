@@ -309,7 +309,7 @@ th{background:#f4f4f4}
 </div>
 </section>
 
-<section class="panel" id="outcome-setup"><div class="panel-head"><h2>Assessment targets</h2><div class="toolbar"><button class="btn small" type="button" id="outcomes-from-extraction" data-ui-localize>From Extraction</button><button class="btn small" type="button" id="outcomes-from-local" data-ui-localize>Import from local</button><button class="btn small" type="button" id="outcomes-template" data-ui-localize title="Download an Excel template (title, outcome, follow time) to fill in and upload with Import from local"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 15v5h14v-5"/></svg>Template</button><button class="btn small" type="button" id="stop-outcomes" hidden data-ui-localize>Stop</button><button class="btn small" type="button" id="clear-outcomes" data-ui-localize><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V4h6v2M5 6l1 14h12l1-14M10 10v6M14 10v6"/></svg>Clear</button><button class="collapse-toggle" type="button" id="toggle-outcome-setup" aria-expanded="true" aria-controls="outcome-setup-body" title="Collapse Assessment targets"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.4 15.4 12 10.8l4.6 4.6L18 14l-6-6-6 6z"/></svg><span class="sr-only" data-ui-localize>Collapse Assessment targets</span></button></div></div><div class="panel-body" id="outcome-setup-body"><input type="file" id="outcomes-files" accept=".xlsx,.csv,.tsv,.json,.docx,.txt,.md,.pdf" multiple hidden><p class="hint" id="outcome-intake-status" role="status" hidden></p><p class="hint" id="target-none" hidden></p><div class="outcome-row" id="target-add"></div>
+<section class="panel" id="outcome-setup"><div class="panel-head"><h2>Assessment targets</h2><div class="toolbar"><button class="btn small" type="button" id="outcomes-from-extraction" data-ui-localize>From Extraction</button><button class="btn small" type="button" id="outcomes-from-local" data-ui-localize>Import from local</button><button class="btn small" type="button" id="outcomes-template" data-ui-localize title="Download an Excel template with this tool's Assessment targets columns to fill in and upload with Import from local">Template</button><button class="btn small" type="button" id="stop-outcomes" hidden data-ui-localize>Stop</button><button class="btn small" type="button" id="clear-outcomes" data-ui-localize><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V4h6v2M5 6l1 14h12l1-14M10 10v6M14 10v6"/></svg>Clear</button><button class="collapse-toggle" type="button" id="toggle-outcome-setup" aria-expanded="true" aria-controls="outcome-setup-body" title="Collapse Assessment targets"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.4 15.4 12 10.8l4.6 4.6L18 14l-6-6-6 6z"/></svg><span class="sr-only" data-ui-localize>Collapse Assessment targets</span></button></div></div><div class="panel-body" id="outcome-setup-body"><input type="file" id="outcomes-files" accept=".xlsx,.csv,.tsv,.json,.docx,.txt,.md,.pdf" multiple hidden><p class="hint" id="outcome-intake-status" role="status" hidden></p><p class="hint" id="target-none" hidden></p><div class="outcome-row" id="target-add"></div>
 <div id="outcomes"></div></div></section>
 
 <section class="panel" id="assessment-setup"><div class="panel-head"><div class="tools-head"><h2 data-ui-localize>Assessment tools</h2><span class="tool-desc" id="tool-choice"></span><span class="toolbar tool-config" id="tool-config" hidden><button class="btn small" type="button" id="open-prompt">Assess prompt</button><button class="btn small" type="button" id="open-notes">Assess notes</button><button class="btn small" type="button" id="open-items">Items</button></span></div><div class="toolbar"><select class="select compact" id="tool-select" aria-label="Assessment tool"></select><button class="collapse-toggle" type="button" id="toggle-tools" aria-expanded="true" aria-controls="tools-body" title="Collapse Assessment tools"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.4 15.4 12 10.8l4.6 4.6L18 14l-6-6-6 6z"/></svg><span class="sr-only" data-ui-localize>Collapse Assessment tools</span></button></div></div><div class="panel-body" id="tools-body"><div class="toolbar tool-config" id="tool-config" hidden><button class="btn small" type="button" id="open-prompt">Assess prompt</button><button class="btn small" type="button" id="open-notes">Assess notes</button><button class="btn small" type="button" id="open-items">Items</button></div><div class="toolbar ai-row" hidden><button class="btn small primary" type="button" id="start-ai" data-ui-localize>Start AI pre-fill</button><button class="btn small" type="button" id="stop-ai" hidden data-ui-localize>Stop</button><label class="label" for="reviewer-name" data-ui-localize>Reviewer</label><input class="input compact" id="reviewer-name" autocomplete="name" placeholder="Your name"></div>
@@ -351,11 +351,11 @@ th{background:#f4f4f4}
 <script src="app/study-links.js?v=study-links-v1"></script>
 <script src="app/extraction-sources.js?v=1"></script>
 <script src="app/extraction-results.js?v=20261116-study-links"></script>
-<script src="app/rob-workflow.js?v=20261218-criteria-release-117"></script>
+<script src="app/rob-workflow.js?v=20261218-criteria-release-118"></script>
 <script src="app/extraction-form-import.js?v=4"></script>
 <script src="app/rob-outcome-sources.js?v=3"></script>
-<script src="app/rob-tool-prompts.js?v=20261215-criteria-release-117"></script>
-<script src="app/rob-pdf-evidence.js?v=20261218-criteria-release-117"></script>
+<script src="app/rob-tool-prompts.js?v=20261215-criteria-release-118"></script>
+<script src="app/rob-pdf-evidence.js?v=20261218-criteria-release-118"></script>
 <script>
 window.AIMSTEPProjectAccess?.run(function(){
 
@@ -1233,10 +1233,11 @@ function bind(){
     const COLNAME={outcome:'outcome',timepoint:'follow time',indexTest:'index test',targetCondition:'target condition',referenceStandard:'reference standard',model:'model',effect:'effect of interest',exposure:'exposure',assessmentType:'assessment type'};
     const fields=targetFields(tool),col=f=>COLNAME[f.key]||f.label.toLowerCase();
     const sample=f=>f.choices?f.choices[0]:String(f.ph||'').replace(/^e\.g\.\s*/i,'');
-    const rows=fields.length?[['title',...fields.map(col)],['Example — delete or replace this row',...fields.map(sample)]]:[['title'],['Example study — delete or replace this row']];
+    const cols=fields.length?['title',...fields.map(col)]:['title'];
+    const rows=fields.length?[cols,['Example — delete or replace this row',...fields.map(sample)]]:[['title'],['Example study — delete or replace this row']];
     const safe=tool.name.replace(/[^\w.-]+/g,'-');
     try{download('AIM-STEP-'+safe+'-targets-template.xlsx',AimstepExtractionResults.mime,AimstepExtractionResults.workbook([{name:'Assessment targets',rows}]));
-      toast(fields.length?'Template downloaded. Fill the columns, then Import from local.':'Template downloaded (study list). This tool is assessed once per study — no targets to import.');}
+      toast(fields.length?(tool.name+' template downloaded with columns: '+cols.join(', ')+'. Fill them, then Import from local.'):(tool.name+' template downloaded (study list: title). This tool is assessed once per study — no targets to import.'));}
     catch(e){showNotice('source-notice','Could not create the template: '+e.message,'error');}
   });
   $('outcomes-files').addEventListener('change',()=>{const files=[...$('outcomes-files').files];if(files.length)intakeOutcomes('local',files);});
