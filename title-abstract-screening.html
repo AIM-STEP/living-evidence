@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <script src="app/project-access.js?v=20261215-project-name-1"></script>
-<script src="app/eligibility-release.js?v=20261215-criteria-release-118"></script>
-<script src="app/secure-origin.js?v=20261215-criteria-release-118"></script>
+<script src="app/eligibility-release.js?v=20261215-criteria-release-119"></script>
+<script src="app/secure-origin.js?v=20261215-criteria-release-119"></script>
 <script src="app/online-model.js?v=20261215-keep-running"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -201,8 +201,8 @@ body.tool-page:not([data-ready]) main.wrap>:not(.tool-flow){visibility:hidden}
 <link rel="stylesheet" href="app/theme.css?v=20261022-3">
 
 <link rel="stylesheet" href="app/tool-i18n.css?v=20261020-1">
-<script defer src="app/tool-i18n-catalog.js?v=20261215-criteria-release-118"></script>
-<script defer src="app/tool-i18n.js?v=20261215-criteria-release-118"></script>
+<script defer src="app/tool-i18n-catalog.js?v=20261215-criteria-release-119"></script>
+<script defer src="app/tool-i18n.js?v=20261215-criteria-release-119"></script>
 
 <link rel="stylesheet" href="app/tool-shell.css?v=20261215-keep-running">
 <script defer src="app/tool-shell.js?v=20261215-perf-1"></script>
@@ -210,7 +210,7 @@ body.tool-page:not([data-ready]) main.wrap>:not(.tool-flow){visibility:hidden}
 <script src="app/progress-display.js?v=20261120-workflow-time-1"></script>
   <link rel="icon" type="image/svg+xml" href="assets/achieve-pig-favicon.svg?v=20261022-11">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=20261022-11">
-<link rel="stylesheet" href="app/tool-compact.css?v=20261215-criteria-release-118">
+<link rel="stylesheet" href="app/tool-compact.css?v=20261215-criteria-release-119">
 </head>
 <body class="tool-page tool-title-abstract-screening tool-compact" data-ui-localize-all>
 <header class="header">
@@ -351,7 +351,7 @@ body.tool-page:not([data-ready]) main.wrap>:not(.tool-flow){visibility:hidden}
 
 <script src="app/screening-prompt.js?v=20261211-word-import-1"></script>
 <script src="app/screening-prompt-editor.js?v=20261214-apply-notes-1"></script>
-<script src="app/eligibility-reset.js?v=20261215-criteria-release-118"></script><script src="app/eligibility-library.js?v=20261213-not-generated-1"></script><script src="app/search-criteria-editor.js?v=20261119-clear-criteria-1"></script><script src="app/screening-criteria-dialog.js?v=20261215-criteria-release-118"></script><script>
+<script src="app/eligibility-reset.js?v=20261215-criteria-release-119"></script><script src="app/eligibility-library.js?v=20261213-not-generated-1"></script><script src="app/search-criteria-editor.js?v=20261119-clear-criteria-1"></script><script src="app/screening-criteria-dialog.js?v=20261215-criteria-release-119"></script><script>
 window.AIMSTEPProjectAccess?.run(function(){
 
 'use strict';
@@ -4221,7 +4221,8 @@ async function ensembleAction(action,id){
   }else if(action==='approve-pilot'){
     const validation=ensembleCurrent()?ensembleTestReport(test):null;
     if(!validation||validation.passed||test.approved)return;
-    if(!confirm('Approve this pilot although it did not meet the pass criterion?\n\nMain screening will open and use this round\'s prompt, criteria, Screening notes and models. The approval is recorded with the results in the validation and Main screening reports. You can undo it until Main screening starts.'))return;
+    // No confirm() dialog: it is suppressed in the embedded workspace. Approval is reversible — Undo is offered
+    // until Main screening starts — and is recorded in the validation and Main screening reports.
     await ensembleCommit(()=>{test.approved={at:now(),criterionMet:false};},()=>{delete test.approved;});
   }else if(action==='unapprove-pilot'){
     if(!test?.approved||main)return;
@@ -4229,7 +4230,8 @@ async function ensembleAction(action,id){
     await ensembleCommit(()=>{delete test.approved;},()=>{test.approved=approved;});
   }else if(action==='skip-pilot'){
     if(test?.skipped||ensembleMainOpen(test)||!ensembleCanDraw())return;
-    if(!confirm('Skip pilot screening and go straight to Main screening?\n\nThe three-model screening will not be validated against human screening first. Automatically excluded records are still checked by the random exclusion audit in Main screening, and the skip is recorded in the Main screening report. You can undo this until Main screening starts.'))return;
+    // No confirm() dialog: it is suppressed in the embedded workspace (the click would silently do nothing).
+    // Skip is reversible — Undo skip is offered until Main screening starts — and is recorded in the Main report.
     const previous=structuredClone(state),archives=[...(state?.archives||[])];
     if(test)archives.push({test,main:state.main||null});
     const skipped={skipped:true,at:now(),restoresArchived:!!test,sourceSig:source.sourceSig,version:ensembleMethod.version,models:null,protocol:null,protocolSig:null,
