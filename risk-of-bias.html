@@ -353,11 +353,11 @@ th{background:#f4f4f4}
 <script src="app/study-links.js?v=study-links-v1"></script>
 <script src="app/extraction-sources.js?v=1"></script>
 <script src="app/extraction-results.js?v=20261116-study-links"></script>
-<script src="app/rob-workflow.js?v=20261218-criteria-release-109"></script>
+<script src="app/rob-workflow.js?v=20261218-criteria-release-110"></script>
 <script src="app/extraction-form-import.js?v=4"></script>
 <script src="app/rob-outcome-sources.js?v=1"></script>
-<script src="app/rob-tool-prompts.js?v=20261215-criteria-release-109"></script>
-<script src="app/rob-pdf-evidence.js?v=20261218-criteria-release-109"></script>
+<script src="app/rob-tool-prompts.js?v=20261215-criteria-release-110"></script>
+<script src="app/rob-pdf-evidence.js?v=20261218-criteria-release-110"></script>
 <script>
 window.AIMSTEPProjectAccess?.run(function(){
 
@@ -1564,7 +1564,7 @@ const TOOL_CONFIG={
 for(const [id,t] of Object.entries(TOOLS)){const c=TOOL_CONFIG[id]||{level:'A'};t.level=c.level;t.extras=c.extras||[];}
 // Field definitions per level; `req` marks a required field (blank blocks completion but allows a draft).
 const LEVEL_FIELDS={
-  A:[{key:'outcome',label:'Outcome',req:true,ph:'e.g. ACR50'},{key:'timepoint',label:'Time point',req:false,ph:'e.g. Week 24'},{key:'result',label:'Result',req:false,ph:'e.g. RR 1.85 (1.42 to 2.41)'}],
+  A:[{key:'outcome',label:'Outcome',req:true,ph:'e.g. ACR50'},{key:'timepoint',label:'Time point',req:false,ph:'e.g. Week 24'}],
   B:[{key:'outcome',label:'Outcome',req:true,ph:'e.g. ACR50'},{key:'timepoint',label:'Time point',req:false,ph:'e.g. Week 24'}],
   C:[],
   D:[{key:'indexTest',label:'Index test',req:true,ph:'e.g. Anti-CCP antibody'},{key:'targetCondition',label:'Target condition',req:true,ph:'e.g. Rheumatoid arthritis'},{key:'referenceStandard',label:'Reference standard',req:false,ph:'e.g. ACR/EULAR criteria'}],
