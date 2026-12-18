@@ -353,11 +353,11 @@ th{background:#f4f4f4}
 <script src="app/study-links.js?v=study-links-v1"></script>
 <script src="app/extraction-sources.js?v=1"></script>
 <script src="app/extraction-results.js?v=20261116-study-links"></script>
-<script src="app/rob-workflow.js?v=20261218-criteria-release-112"></script>
+<script src="app/rob-workflow.js?v=20261218-criteria-release-113"></script>
 <script src="app/extraction-form-import.js?v=4"></script>
 <script src="app/rob-outcome-sources.js?v=1"></script>
-<script src="app/rob-tool-prompts.js?v=20261215-criteria-release-112"></script>
-<script src="app/rob-pdf-evidence.js?v=20261218-criteria-release-112"></script>
+<script src="app/rob-tool-prompts.js?v=20261215-criteria-release-113"></script>
+<script src="app/rob-pdf-evidence.js?v=20261218-criteria-release-113"></script>
 <script>
 window.AIMSTEPProjectAccess?.run(function(){
 
@@ -1081,7 +1081,7 @@ function mountAssessmentWorkflow(){assessmentWorkflow=AimstepRobWorkflow.mount({
  apply:(key,draft)=>{const x=assessOf(key);if(x.confirmed)return;const previous=finalAnswers(x);x.ai=draft.value;x.mine=Object.fromEntries(Object.entries(draft.value.answers).map(([id,a])=>[id,x.reviewedManually?previous[id]||a.answer:a.answer]));x.revealed=true;x.resolved={};x.confirmed=null;},
  persist:async()=>{await saveChain.catch(()=>{});await putProject(store,{id:scope,state:ws,updatedAt:now()});},
  lock:value=>{busy=value;$('assessment-setup').inert=!!value;$('outcome-setup').inert=!!value;$('assess').inert=!!value;renderSource();renderStudies();},busy:()=>!!busy,changed:render,
- pdf:key=>openReader(unitFromKey(key).uid),review:key=>{current=key;renderAssess();$('assess').scrollIntoView({block:'start',behavior:'smooth'});},exportResults:exportAssessmentFlow});}
+ pdf:key=>openReader(key),review:key=>{current=key;renderAssess();$('assess').scrollIntoView({block:'start',behavior:'smooth'});},exportResults:exportAssessmentFlow});}
 
 /* ---------------- Rendering ---------------- */
 const badge=(l,tool,d)=>l?`<span class="lvl ${lvlClass(l,tool,d)}">${esc(l)}</span>`:'<span class="lvl none">—</span>';
@@ -1158,7 +1158,7 @@ function renderAssess(){
   $('assess-title').textContent=`${firstAuthor(r)} ${r.year||''}`+(outcomeLabel(+o)?` · ${outcomeLabel(+o)}`:'');
   const copyTargets=units().filter(u2=>u2.uid===uid&&u2.o!==+o);
   const copyCtl=(toolUsesTargets(tool)&&copyTargets.length&&Object.keys(x.mine).length&&!busy)?` · <span class="copy-target">Copy answers to <select class="select compact" id="copy-target-sel">${copyTargets.map(u2=>`<option value="${u2.o}">${esc(targetLabelAt(tool,u2.o)||('Target '+(u2.o+1)))}</option>`).join('')}</select> <button class="btn small" type="button" id="copy-target-go">Copy</button></span>`:'';
-  $('assess-sub').innerHTML=`${esc(r.title||'')}<br><b>${esc(tool.name)}</b> · ${esc(tool.full)} · <span class="st-label">${STATUS[st]}</span>${r.fullText?` · <button class="link-btn" type="button" data-reader="${esc(uid)}">Read full text</button>`:''}${copyCtl}`;
+  $('assess-sub').innerHTML=`${esc(r.title||'')}<br><b>${esc(tool.name)}</b> · ${esc(tool.full)} · <span class="st-label">${STATUS[st]}</span>${r.fullText?` · <button class="link-btn" type="button" data-reader="${esc(current)}">Read full text</button>`:''}${copyCtl}`;
   const qRow=(d,q)=>{
     const a=finalAnswers(x),app=applicable(q,a),mine=x.mine[q.id],ai=x.ai?.answers?.[q.id],isConf=conf.includes(q.id),res=x.resolved[q.id];
     const btns=optsOf(tool,q).map(op=>`<button type="button" class="ans${mine===op?' on':''}" data-ans="${q.id}" data-v="${op}" title="${ANSWER_LABEL[op]||op}"${!app||x.confirmed?' disabled':''}>${esc(ANSWER_LABEL[op]||op)}</button>`).join('');
@@ -1307,10 +1307,14 @@ function bind(){
 let readerObjectUrl=null,readerDoc=null;
 // The AI assessment to annotate the full text with: the one open for review if it is this study, else a pilot
 // draft for this study, else any main assessment for it.
-function aiEvidenceFor(uid){
-  if(current&&current.split('|')[0]===uid&&ws.assess[current]?.ai)return ws.assess[current].ai;
-  for(const round of ws.robFlow?.rounds||[]){const e=round.entries?.[uid];if(e?.review?.corrected?.answers)return e.review.corrected;if(e?.draft?.value?.answers)return e.draft.value;}
-  for(const [key,x] of Object.entries(ws.assess||{}))if(key.split('|')[0]===uid&&x.ai)return x.ai;
+function aiEvidenceFor(key){
+  const uid=unitFromKey(key).uid;
+  // Exact unit key: a main assessment (ws.assess) or a pilot draft/correction keyed by the same unit.
+  if(ws.assess[key]?.ai)return ws.assess[key].ai;
+  for(const round of ws.robFlow?.rounds||[]){const e=round.entries?.[key];if(e?.review?.corrected?.answers)return e.review.corrected;if(e?.draft?.value?.answers)return e.draft.value;}
+  // Fallback by record uid (reader opened with a bare uid, or another target of the same study).
+  for(const round of ws.robFlow?.rounds||[])for(const [ek,e] of Object.entries(round.entries||{}))if(unitFromKey(ek).uid===uid){if(e?.review?.corrected?.answers)return e.review.corrected;if(e?.draft?.value?.answers)return e.draft.value;}
+  for(const [k,x] of Object.entries(ws.assess||{}))if(unitFromKey(k).uid===uid&&x.ai)return x.ai;
   return null;
 }
 // Which passages each domain's assessment relied on, and the AI answer for every item in that domain, so the
@@ -1335,14 +1339,15 @@ function evidenceRegions(ai,doc){
     regions.push({k,page:c.page,anns});if(!pageRegions.has(c.page))pageRegions.set(c.page,[]);pageRegions.get(c.page).push({k,text:c.text,tooltip});}
   return {regions,pageRegions};
 }
-async function openReader(uid,original=false){
+async function openReader(key,original=false){
+  const uid=unitFromKey(key).uid;
   const doc=await loadDoc(uid),r=recBy(uid);if(!doc){toast('The full text is not stored in this browser.');return}
   readerDoc=doc;
   if(readerAbort)readerAbort.abort();readerAbort=new AbortController();
   if(readerObjectUrl){URL.revokeObjectURL(readerObjectUrl);readerObjectUrl=null;}
   $('reader-pdf-frame').hidden=true;$('reader-pdf-frame').removeAttribute('src');$('reader-body').hidden=false;
   $('reader-title').textContent=r.title||'Full text';
-  const ai=aiEvidenceFor(uid),{regions,pageRegions}=evidenceRegions(ai,doc);
+  const ai=aiEvidenceFor(key),{regions,pageRegions}=evidenceRegions(ai,doc);
   // Plain browser PDF viewer (no highlights), e.g. for printing.
   if(original&&doc.pdf){readerObjectUrl=URL.createObjectURL(doc.pdf);$('reader-body').hidden=true;$('reader-pdf-frame').hidden=false;$('reader-pdf-frame').src=readerObjectUrl;$('reader-open-pdf').hidden=true;$('reader').showModal();return;}
   const sideItems=rg=>rg.anns.map(a=>`<div class="ev-dom"><b>${esc(a.domain)}</b>${a.items.map(it=>`<div class="ev-ans"><span class="ev-id">${esc(it.id)}</span> <b>${esc(ANSWER_LABEL[it.answer]||it.answer||'—')}</b>${it.reason?`<span class="ev-reason">${esc(it.reason)}</span>`:''}</div>`).join('')}</div>`).join('');
