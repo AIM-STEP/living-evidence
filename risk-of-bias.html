@@ -190,6 +190,7 @@ th{background:#f4f4f4}
 .pdfev-side{flex:0 0 240px;max-width:260px;align-self:stretch;max-height:72vh;overflow:auto;font-size:12px}
 .pdfev-side .pdfev-jump{display:block;width:100%;text-align:left;background:#f6f7fb;border:1px solid var(--line);border-radius:6px;padding:7px 9px;margin:0 0 8px;cursor:pointer;font:inherit;font-size:11.5px}
 .pdfev-side .pdfev-jump:hover{border-color:var(--plum);background:var(--pale)}
+.pdfev-side .pdfev-jump.sel{border-color:var(--plum);background:var(--pale);box-shadow:0 0 0 2px var(--plum) inset}
 .pdfev-side .pdfev-jump .ev-dom{margin:3px 0 0}.pdfev-side .pdfev-jump .ev-dom>b{color:var(--plum)}
 @media(max-width:760px){.pdfev-wrap{flex-direction:column}.pdfev-side{flex:1 1 100%;max-width:none;max-height:none}.pdfev-doc{max-height:60vh;width:100%}}
 .assign-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:8px;align-items:center;margin:8px 0;font-size:12px}.ft-reason{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:700;margin:-4px 0 6px}
@@ -353,11 +354,11 @@ th{background:#f4f4f4}
 <script src="app/study-links.js?v=study-links-v1"></script>
 <script src="app/extraction-sources.js?v=1"></script>
 <script src="app/extraction-results.js?v=20261116-study-links"></script>
-<script src="app/rob-workflow.js?v=20261218-criteria-release-114"></script>
+<script src="app/rob-workflow.js?v=20261218-criteria-release-115"></script>
 <script src="app/extraction-form-import.js?v=4"></script>
-<script src="app/rob-outcome-sources.js?v=2"></script>
-<script src="app/rob-tool-prompts.js?v=20261215-criteria-release-114"></script>
-<script src="app/rob-pdf-evidence.js?v=20261218-criteria-release-114"></script>
+<script src="app/rob-outcome-sources.js?v=3"></script>
+<script src="app/rob-tool-prompts.js?v=20261215-criteria-release-115"></script>
+<script src="app/rob-pdf-evidence.js?v=20261218-criteria-release-115"></script>
 <script>
 window.AIMSTEPProjectAccess?.run(function(){
 
@@ -774,7 +775,7 @@ function targetDatalists(tool){const out=[];for(const f of targetFields(tool)){i
 function renderTargets(){
   const tool=currentToolObj(),add=$('target-add'),list=$('outcomes'),none=$('target-none');
   const fields=tool?targetFields(tool):[],uses=!!fields.length,hasOutcome=fields.some(f=>f.key==='outcome');
-  $('outcomes-from-extraction').hidden=!uses||!hasOutcome;$('outcomes-from-local').hidden=!uses||!hasOutcome;$('clear-outcomes').hidden=!uses;
+  $('outcomes-from-extraction').hidden=!uses||!hasOutcome;$('outcomes-from-local').hidden=!uses;$('outcomes-template').hidden=!tool;$('clear-outcomes').hidden=!uses;
   add.hidden=!uses;list.hidden=!uses;none.hidden=uses;
   if(!uses){add.innerHTML='';list.innerHTML='';none.textContent=tool?'This tool is applied once per study; no outcome or target is needed.':'Select an assessment tool to set up targets.';return;}
   add.innerHTML=targetDatalists(tool)+fields.map(f=>targetFieldInput(f,'','data-add-field="'+esc(f.key)+'"'+(busy?' disabled':''))).join('')+`<button class="btn small" type="button" id="add-outcome"${busy?' disabled':''}>Add</button>`;
@@ -1186,24 +1187,41 @@ function renderAssess(){
 function outcomeStatus(message){$('outcome-intake-status').textContent=message;$('outcome-intake-status').hidden=!message;}
 async function persistOutcomeChange(change){await saveChain.catch(()=>{});const previous=structuredClone(ws);try{change();await putProject(store,{id:scope,state:ws,updatedAt:now()});}catch(e){ws=previous;throw e;}render();}
 async function appendOutcomes(rows,source){const indices=[];await persistOutcomeChange(()=>{for(const row of AimstepRobOutcomeSources.normalize(rows)){const existing=ws.outcomes.findIndex((o,i)=>o.toLowerCase().trim()===row.outcome.toLowerCase().trim()&&(ws.outcomeTimepoints[i]||'').toLowerCase().trim()===row.timepoint.toLowerCase().trim());if(existing>=0){indices.push(existing);continue;}const i=ws.outcomes.length;ws.outcomes.push(row.outcome);ws.outcomeTimepoints[i]=row.timepoint;ws.outcomeMeta[i]={source:row.source||source,issue:row.issue||'',addedAt:now(),model:row.model||''};indices.push(i);}});return indices;}
+// Append tool-aware targets parsed from an uploaded template (outcome/time point into the arrays, other tool
+// fields into outcomeMeta[i].fields). Deduplicates against existing targets by the tool's fields.
+async function appendTargets(targets,fields,source){const indices=[];await persistOutcomeChange(()=>{for(const t of targets){const v=t.values||{};
+  const norm=x=>String(x||'').toLowerCase().trim();
+  const dup=ws.outcomes.findIndex((o,i)=>{const cur=targetAt(i);return fields.every(f=>norm(cur[f.key])===norm(v[f.key]));});
+  if(dup>=0){indices.push(dup);continue;}
+  const i=ws.outcomes.length,extra={};for(const f of fields)if(f.key!=='outcome'&&f.key!=='timepoint')extra[f.key]=v[f.key]||'';
+  ws.outcomes.push(v.outcome||'');ws.outcomeTimepoints[i]=v.timepoint||'';ws.outcomeMeta[i]={source:'Template import'+(source?' ('+source+')':''),issue:'',addedAt:now(),fields:extra};indices.push(i);}});return indices;}
 async function intakeOutcomes(kind,files=[]){
  if(busy||syncingStudies)return;if($('toggle-outcome-setup').getAttribute('aria-expanded')==='false')$('toggle-outcome-setup').click();busy='outcome-intake';outcomeAbort=new AbortController();const signal=outcomeAbort.signal;renderSource();$('assessment-setup').inert=true;$('assess').inert=true;
- const model=pilotModelJSON,progress=(i,total)=>outcomeStatus('AI checking '+Math.min(i+1,total)+' of '+total+'…');let indices=[],readingIssues=[];
+ const model=pilotModelJSON,progress=(i,total)=>outcomeStatus('AI checking '+Math.min(i+1,total)+' of '+total+'…');let indices=[],readingIssues=[];const structured=new Set();
  try{
   if(kind==='extraction'){
    outcomeStatus('Reading Extraction results…');const db=await openDB('aimstep-extraction');let previous;try{previous=(await getProject(db))?.state;}finally{db.close();}
    const sources=AimstepRobOutcomeSources.extractionSources(previous);if(!sources.length)throw Error('No extracted outcome results are available in this project. Complete data extraction first, or import/add outcomes.');
    const rows=await AimstepRobOutcomeSources.extract(sources,model,signal,progress);if(signal.aborted)return;if(!rows.length)throw Error('No supported outcome/time-point pairs were identified. Review Extraction results or add them manually.');indices=await appendOutcomes(rows,'Extraction');
   }else if(kind==='local'){
-   const raw=[];for(const file of files){if(signal.aborted)break;outcomeStatus('Reading '+file.name+'…');try{const ext=file.name.split('.').pop().toLowerCase(),sourceText=ext==='pdf'?(await AimstepExtractionSources.readPdf(file)).doc.fullText:await AimstepExtractionFormImport.sourceText(file);if(!sourceText.trim())throw Error('No readable text found.');let rows=[];try{rows=AimstepRobOutcomeSources.parse(sourceText,ext,AimstepExtractionFormImport.csv);}catch(e){readingIssues.push(file.name+': '+e.message);}
-     await persistOutcomeChange(()=>ws.outcomeImports.push({name:file.name,text:sourceText,at:now()}));if(rows.length)indices.push(...await appendOutcomes(rows,file.name));else raw.push({name:file.name,text:sourceText});
+   const tool=currentToolObj(),tf=tool&&toolUsesTargets(tool)?targetFields(tool):[];
+   const raw=[];for(const file of files){if(signal.aborted)break;outcomeStatus('Reading '+file.name+'…');try{const ext=file.name.split('.').pop().toLowerCase(),sourceText=ext==='pdf'?(await AimstepExtractionSources.readPdf(file)).doc.fullText:await AimstepExtractionFormImport.sourceText(file);if(!sourceText.trim())throw Error('No readable text found.');
+     await persistOutcomeChange(()=>ws.outcomeImports.push({name:file.name,text:sourceText,at:now()}));
+     // A filled per-tool template (structured): map each tool field by its column header and import directly, no AI.
+     if(tf.length&&['xlsx','csv','tsv'].includes(ext)){let targets=[];try{targets=AimstepRobOutcomeSources.parseTargets(AimstepRobOutcomeSources.rows2d(sourceText,ext,AimstepExtractionFormImport.csv),tf);}catch(_){}
+       if(targets.length){const idx=await appendTargets(targets,tf,file.name);idx.forEach(i=>structured.add(i));indices.push(...idx);continue;}}
+     let rows=[];try{rows=AimstepRobOutcomeSources.parse(sourceText,ext,AimstepExtractionFormImport.csv);}catch(e){readingIssues.push(file.name+': '+e.message);}
+     if(rows.length)indices.push(...await appendOutcomes(rows,file.name));else raw.push({name:file.name,text:sourceText});
     }catch(e){readingIssues.push(file.name+': '+e.message);}}
    if(signal.aborted)return;if(raw.length){const rows=await AimstepRobOutcomeSources.extract(raw,model,signal,progress);if(signal.aborted)return;indices.push(...await appendOutcomes(rows,'Local import'));}
-   if(!indices.length)throw Error(readingIssues.join(' ')||'No outcomes were identified. Edit the source file or add outcomes manually.');
+   if(!indices.length)throw Error(readingIssues.join(' ')||'No targets were identified. Edit the source file or add targets manually.');
   }else indices=ws.outcomes.map((_,i)=>i);
-  indices=[...new Set(indices)];if(!indices.length)throw Error('Add an outcome before checking.');
-  const rows=indices.map(i=>({outcome:ws.outcomes[i],timepoint:ws.outcomeTimepoints[i]}));const notes=await AimstepRobOutcomeSources.check(rows,model,signal,progress);if(signal.aborted)return;
-  await persistOutcomeChange(()=>indices.forEach((index,j)=>{ws.outcomeMeta[index]={...ws.outcomeMeta[index],issue:notes[j],checkedAt:now()};}));outcomeStatus((notes.some(Boolean)?'AI check complete. Edit the highlighted outcome or time point below.':'AI check complete. Outcomes and time points are editable below.')+(readingIssues.length?' '+readingIssues.join(' '):''));
+  indices=[...new Set(indices)];if(!indices.length)throw Error('Add a target before checking.');
+  // AI checks only outcome/time-point targets that were not imported from a structured template.
+  const checkIdx=indices.filter(i=>!structured.has(i)&&ws.outcomes[i]);
+  if(checkIdx.length){const rows=checkIdx.map(i=>({outcome:ws.outcomes[i],timepoint:ws.outcomeTimepoints[i]}));const notes=await AimstepRobOutcomeSources.check(rows,model,signal,progress);if(signal.aborted)return;
+   await persistOutcomeChange(()=>checkIdx.forEach((index,j)=>{ws.outcomeMeta[index]={...ws.outcomeMeta[index],issue:notes[j],checkedAt:now()};}));}
+  outcomeStatus((structured.size?'Import complete. Targets are editable below.':'Targets are editable below.')+(readingIssues.length?' '+readingIssues.join(' '):''));
  }catch(e){if(!signal.aborted)outcomeStatus('AI check incomplete: '+e.message+' Any imported rows are kept and can be edited.');}
  finally{if(signal.aborted)outcomeStatus('Stopped. Imported outcomes are kept.');outcomeAbort=null;busy='';$('assessment-setup').inert=false;$('assess').inert=false;$('outcomes-files').value='';render();}
 }
@@ -1211,11 +1229,17 @@ function reviewer(){return ($('reviewer-name').value||'').trim()}
 function bind(){
   $('outcomes-from-extraction').addEventListener('click',()=>intakeOutcomes('extraction'));
   $('outcomes-from-local').addEventListener('click',()=>{if(!busy)$('outcomes-files').click();});
-  // Downloadable Excel template for Assessment targets: title, outcome, follow time. Fill it in, then use
-  // Import from local. The title column is for the reviewer's reference; intake reads outcome and follow time.
+  // Downloadable Excel template whose columns follow the selected tool's Assessment targets (title plus each
+  // target field). Fill it in and use Import from local. Study-level tools get a title-only study list.
   $('outcomes-template').addEventListener('click',()=>{
-    const rows=[['title','outcome','follow time'],['Example — delete or replace this row','ACR50','Week 24']];
-    try{download('AIM-STEP-assessment-targets-template.xlsx',AimstepExtractionResults.mime,AimstepExtractionResults.workbook([{name:'Assessment targets',rows}]));toast('Template downloaded. Fill in outcome and follow time, then Import from local.');}
+    const tool=currentToolObj();if(!tool){toast('Select an assessment tool first.');return;}
+    const COLNAME={outcome:'outcome',timepoint:'follow time',indexTest:'index test',targetCondition:'target condition',referenceStandard:'reference standard',model:'model',effect:'effect of interest',exposure:'exposure',assessmentType:'assessment type'};
+    const fields=targetFields(tool),col=f=>COLNAME[f.key]||f.label.toLowerCase();
+    const sample=f=>f.choices?f.choices[0]:String(f.ph||'').replace(/^e\.g\.\s*/i,'');
+    const rows=fields.length?[['title',...fields.map(col)],['Example — delete or replace this row',...fields.map(sample)]]:[['title'],['Example study — delete or replace this row']];
+    const safe=tool.name.replace(/[^\w.-]+/g,'-');
+    try{download('AIM-STEP-'+safe+'-targets-template.xlsx',AimstepExtractionResults.mime,AimstepExtractionResults.workbook([{name:'Assessment targets',rows}]));
+      toast(fields.length?'Template downloaded. Fill the columns, then Import from local.':'Template downloaded (study list). This tool is assessed once per study — no targets to import.');}
     catch(e){showNotice('source-notice','Could not create the template: '+e.message,'error');}
   });
   $('outcomes-files').addEventListener('change',()=>{const files=[...$('outcomes-files').files];if(files.length)intakeOutcomes('local',files);});
@@ -1303,7 +1327,7 @@ function bind(){
   $('close-reader').addEventListener('click',()=>$('reader').close());
   $('reader-open-pdf').addEventListener('click',()=>{if(!readerDoc?.pdf)return;if(readerObjectUrl)URL.revokeObjectURL(readerObjectUrl);readerObjectUrl=URL.createObjectURL(readerDoc.pdf);$('reader-body').hidden=true;$('reader-pdf-frame').hidden=false;$('reader-pdf-frame').src=readerObjectUrl;$('reader-open-pdf').hidden=true;});
   $('reader').addEventListener('close',()=>{if(readerAbort)readerAbort.abort();if(readerObjectUrl)URL.revokeObjectURL(readerObjectUrl);readerObjectUrl=null;$('reader-pdf-frame').removeAttribute('src');});
-  $('reader-body').addEventListener('click',e=>{const j=e.target.closest('[data-jump]');if(j)flashRegion(+j.dataset.jump);});
+  $('reader-body').addEventListener('click',e=>{const j=e.target.closest('[data-jump]');if(j){const k=+j.dataset.jump;selectRegion(k);flashRegion(k);}});
   let refreshTimer;
   const refresh=()=>{clearTimeout(refreshTimer);if(!document.hidden)refreshTimer=setTimeout(()=>importStudies().catch(e=>showNotice('source-notice','Could not refresh included studies: '+e.message,'error')),1200);};
   window.addEventListener('focus',refresh);window.addEventListener('storage',refresh);document.addEventListener('visibilitychange',refresh);
@@ -1338,6 +1362,8 @@ function evidenceAnnotations(ai){
 }
 let readerAbort=null;
 function flashRegion(k){const el=$('pdfev-doc')?.querySelector('[data-ev="'+k+'"]');if(!el)return;el.scrollIntoView({block:'center',behavior:'smooth'});el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash');}
+// Clicking a highlight on the PDF reveals that passage's AI judgement in the side panel (selected + scrolled into view).
+function selectRegion(k){const side=$('pdfev-side');if(!side)return;let target=null;side.querySelectorAll('.pdfev-jump').forEach(b=>{const on=+b.dataset.jump===k;b.classList.toggle('sel',on);if(on)target=b;});if(target)target.scrollIntoView({block:'nearest',behavior:'smooth'});}
 // Regions = the passages the AI relied on, each with the domain(s) and item answers to show beside the PDF.
 function evidenceRegions(ai,doc){
   const byChunk=evidenceAnnotations(ai),regions=[],pageRegions=new Map();
@@ -1361,10 +1387,10 @@ async function openReader(key,original=false){
   // Original PDF with highlighted evidence + a side panel of AI judgements.
   if(doc.pdf&&window.AimstepRobPdfEvidence){
     $('reader-open-pdf').hidden=false;
-    const side=ai?(regions.length?`<p class="hint">AI evidence — click an entry to jump to the highlight on the PDF.</p>${regions.map(rg=>`<button type="button" class="pdfev-jump" data-jump="${rg.k}"><span class="muted">p.${rg.page}</span>${sideItems(rg)}</button>`).join('')}`:'<p class="hint">No evidence passages were recorded for this assessment — run a fresh assessment to see them.</p>'):'<p class="hint">No AI assessment to annotate for this study yet.</p>';
+    const side=ai?(regions.length?`<p class="hint">Click a highlight on the PDF to see its AI judgement here; or click an entry to jump to its highlight.</p>${regions.map(rg=>`<button type="button" class="pdfev-jump" data-jump="${rg.k}"><span class="muted">p.${rg.page}</span>${sideItems(rg)}</button>`).join('')}`:'<p class="hint">No evidence passages were recorded for this assessment — run a fresh assessment to see them.</p>'):'<p class="hint">No AI assessment to annotate for this study yet.</p>';
     $('reader-body').innerHTML=`<div class="pdfev-wrap"><div class="pdfev-doc" id="pdfev-doc"><p class="hint">Rendering the original PDF…</p></div><aside class="pdfev-side" id="pdfev-side">${side}</aside></div>`;
     $('reader').showModal();
-    try{await AimstepRobPdfEvidence.render($('pdfev-doc'),doc.pdf,pageRegions,{onClick:flashRegion,signal:readerAbort.signal});}
+    try{await AimstepRobPdfEvidence.render($('pdfev-doc'),doc.pdf,pageRegions,{onClick:selectRegion,signal:readerAbort.signal});}
     catch(e){if(!readerAbort.signal.aborted)$('pdfev-doc').innerHTML='<p class="notice error">Could not render the PDF for highlighting. Use Plain PDF above, or the text view. '+esc(e.message||'')+'</p>';}
     return;
   }
