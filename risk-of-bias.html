@@ -292,12 +292,13 @@ th{background:#f4f4f4}
 <section class="panel" id="outcome-setup"><div class="panel-head"><h2>Assessment targets</h2><div class="toolbar"><button class="btn small" type="button" id="outcomes-from-extraction" data-ui-localize>From Extraction</button><button class="btn small" type="button" id="outcomes-from-local" data-ui-localize>Import from local</button><button class="btn small" type="button" id="stop-outcomes" hidden data-ui-localize>Stop</button><button class="btn small" type="button" id="clear-outcomes" data-ui-localize><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V4h6v2M5 6l1 14h12l1-14M10 10v6M14 10v6"/></svg>Clear</button><button class="collapse-toggle" type="button" id="toggle-outcome-setup" aria-expanded="true" aria-controls="outcome-setup-body" title="Collapse Assessment targets"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.4 15.4 12 10.8l4.6 4.6L18 14l-6-6-6 6z"/></svg><span class="sr-only" data-ui-localize>Collapse Assessment targets</span></button></div></div><div class="panel-body" id="outcome-setup-body"><input type="file" id="outcomes-files" accept=".xlsx,.csv,.tsv,.json,.docx,.txt,.md,.pdf" multiple hidden><p class="hint" id="outcome-intake-status" role="status" hidden></p><p class="hint" id="target-none" hidden></p><div class="outcome-row" id="target-add"></div>
 <div id="outcomes"></div></div></section>
 
-<section class="panel" id="assessment-setup"><div class="panel-head"><div class="tools-head"><h2 data-ui-localize>Assessment tools</h2><span class="tool-desc" id="tool-choice"></span><span class="toolbar tool-config" id="tool-config" hidden><button class="btn small" type="button" id="open-prompt">Prompt</button><button class="btn small" type="button" id="open-items">Items</button></span></div><div class="toolbar"><select class="select compact" id="tool-select" aria-label="Assessment tool"></select><button class="collapse-toggle" type="button" id="toggle-tools" aria-expanded="true" aria-controls="tools-body" title="Collapse Assessment tools"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.4 15.4 12 10.8l4.6 4.6L18 14l-6-6-6 6z"/></svg><span class="sr-only" data-ui-localize>Collapse Assessment tools</span></button></div></div><div class="panel-body" id="tools-body"><div class="toolbar tool-config" id="tool-config" hidden><button class="btn small" type="button" id="open-prompt">Prompt</button><button class="btn small" type="button" id="open-items">Items</button></div><div class="toolbar ai-row" hidden><button class="btn small primary" type="button" id="start-ai" data-ui-localize>Start AI pre-fill</button><button class="btn small" type="button" id="stop-ai" hidden data-ui-localize>Stop</button><label class="label" for="reviewer-name" data-ui-localize>Reviewer</label><input class="input compact" id="reviewer-name" autocomplete="name" placeholder="Your name"></div>
+<section class="panel" id="assessment-setup"><div class="panel-head"><div class="tools-head"><h2 data-ui-localize>Assessment tools</h2><span class="tool-desc" id="tool-choice"></span><span class="toolbar tool-config" id="tool-config" hidden><button class="btn small" type="button" id="open-prompt">Prompt</button><button class="btn small" type="button" id="open-notes">Notes</button><button class="btn small" type="button" id="open-items">Items</button></span></div><div class="toolbar"><select class="select compact" id="tool-select" aria-label="Assessment tool"></select><button class="collapse-toggle" type="button" id="toggle-tools" aria-expanded="true" aria-controls="tools-body" title="Collapse Assessment tools"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.4 15.4 12 10.8l4.6 4.6L18 14l-6-6-6 6z"/></svg><span class="sr-only" data-ui-localize>Collapse Assessment tools</span></button></div></div><div class="panel-body" id="tools-body"><div class="toolbar tool-config" id="tool-config" hidden><button class="btn small" type="button" id="open-prompt">Prompt</button><button class="btn small" type="button" id="open-notes">Notes</button><button class="btn small" type="button" id="open-items">Items</button></div><div class="toolbar ai-row" hidden><button class="btn small primary" type="button" id="start-ai" data-ui-localize>Start AI pre-fill</button><button class="btn small" type="button" id="stop-ai" hidden data-ui-localize>Stop</button><label class="label" for="reviewer-name" data-ui-localize>Reviewer</label><input class="input compact" id="reviewer-name" autocomplete="name" placeholder="Your name"></div>
 <div class="team-track full-track" id="ai-progress" hidden><span style="width:0%"></span></div><div class="hint" id="ai-now"></div>
 
 </div>
 <dialog id="prompt-dialog" class="cfg-dialog"><form method="dialog" class="cfg-head"><h3>Prompt</h3><button value="cancel" class="cfg-x" aria-label="Close">×</button></form><div class="cfg-body"><div class="cfg-actions"><button class="btn small" type="button" id="prompt-upload">Upload</button><button class="btn small" type="button" id="prompt-copy">Copy</button><span class="cfg-ver" id="prompt-ver"></span></div><input type="file" id="pp-file" accept=".txt,.md,.text,.json" hidden><textarea class="cfg-textarea" id="prompt-text" spellcheck="false"></textarea></div><div class="cfg-foot"><button class="btn small" type="button" id="prompt-reset">Reset to default</button><span class="cfg-spacer"></span><button class="btn small" type="button" id="prompt-cancel">Cancel</button><button class="btn small primary" type="button" id="prompt-save">Save</button></div></dialog>
 <dialog id="items-dialog" class="cfg-dialog"><form method="dialog" class="cfg-head"><h3>Items</h3><button value="cancel" class="cfg-x" aria-label="Close">×</button></form><div class="cfg-body" id="items-dialog-body"></div><div class="cfg-foot"><span class="cfg-ver" id="items-count"></span><span class="cfg-spacer"></span><button class="btn small primary" type="button" id="items-done">Done</button></div></dialog>
+<dialog id="notes-dialog" class="cfg-dialog"><form method="dialog" class="cfg-head"><h3>Notes</h3><button value="cancel" class="cfg-x" aria-label="Close">×</button></form><div class="cfg-body"><p class="hint" id="notes-help">Lessons from the reviewer-checked pilot, summarised by GPT, used to make later assessments with this tool more accurate. Generate from the approved pilot, edit as needed, then save. The saved notes are sent to the models as guidance; they never override the tool, its answer codes or the passages.</p><div class="cfg-actions"><button class="btn small primary" type="button" id="notes-generate">Generate from reviewed pilot</button><button class="btn small" type="button" id="notes-copy">Copy</button><span class="cfg-ver" id="notes-status"></span></div><textarea class="cfg-textarea" id="notes-text" spellcheck="false" placeholder="No notes yet. Review a pilot round, then Generate — or write your own guidance for this tool."></textarea></div><div class="cfg-foot"><button class="btn small" type="button" id="notes-clear">Clear</button><span class="cfg-spacer"></span><button class="btn small" type="button" id="notes-cancel">Cancel</button><button class="btn small primary" type="button" id="notes-save">Save</button></div></dialog>
 </section>
 
 <div id="rob-workflow"></div>
@@ -330,10 +331,10 @@ th{background:#f4f4f4}
 <script src="app/study-links.js?v=study-links-v1"></script>
 <script src="app/extraction-sources.js?v=1"></script>
 <script src="app/extraction-results.js?v=20261116-study-links"></script>
-<script src="app/rob-workflow.js?v=20261218-criteria-release-104"></script>
+<script src="app/rob-workflow.js?v=20261218-criteria-release-105"></script>
 <script src="app/extraction-form-import.js?v=4"></script>
 <script src="app/rob-outcome-sources.js?v=1"></script>
-<script src="app/rob-tool-prompts.js?v=20261215-criteria-release-104"></script>
+<script src="app/rob-tool-prompts.js?v=20261215-criteria-release-105"></script>
 <script>
 window.AIMSTEPProjectAccess?.run(function(){
 
@@ -716,7 +717,7 @@ const direction=a=>['Y','PY','SY','WY','DY'].includes(a)?'yes':['N','PN','SN','W
    outcome result (Cochrane Handbook 8.2.2: risk of bias is result-specific). */
 let ws=null,store=null,docStore=null,handoff=null,controller=null,busy='',current=null,saveChain=Promise.resolve();
 const docCache=new Map();let assessmentWorkflow=null,outcomeAbort=null;
-const defaults=()=>({version:1,toolChoice:{},records:[],criteriaSig:'',handoffAt:'',outcomes:[],outcomeTimepoints:[],outcomeMeta:[],outcomeImports:[],studies:{},assess:{},audit:[],itemSel:{},promptOverride:{}});
+const defaults=()=>({version:1,toolChoice:{},records:[],criteriaSig:'',handoffAt:'',outcomes:[],outcomeTimepoints:[],outcomeMeta:[],outcomeImports:[],studies:{},assess:{},audit:[],itemSel:{},promptOverride:{},robNotes:{}});
 function log(action,detail={}){ws.audit.push({at:now(),action,...detail});if(ws.audit.length>5000)ws.audit.splice(0,ws.audit.length-5000)}
 function getKey(db,key){return new Promise((resolve,reject)=>{const tx=db.transaction('projects','readonly'),req=tx.objectStore('projects').get(key);req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error)})}
 async function loadDoc(uid){if(docCache.has(uid))return docCache.get(uid);if(!docStore)return null;const d=await getKey(docStore,scope+'|'+uid);if(d)docCache.set(uid,d);return d}
@@ -939,7 +940,7 @@ async function aiAssess(u,signal,corrections=[]){
     // Three models (GPT, DeepSeek, JEV) each assess every item; the final answer is a transparent majority.
     const data=await robEnsembleRequest(ready.base,{action:'rob-ensemble-run',version:ready.version,models:ready.models,
       system:ap.system,toolName:tool.name,toolFull:tool.full,target:tlabel,assessmentTarget,targetInstruction,
-      report:{title:r.title,year:r.year,journal:r.journal},
+      report:{title:r.title,year:r.year,journal:r.journal},notes:ws.robNotes?.[tool.id]?.text||'',
       questions:items.map(i=>({id:i.id,domain:i.domain,text:i.question,options:i.answers})),passages,corrections},signal);
     for(const item of items){
       const c=robCompose(item,{gpt:data.gpt?.answers?.[item.id],deepseek:data.deepseek?.answers?.[item.id],jev:data.jev?.answers?.[item.id]});
@@ -952,6 +953,7 @@ async function aiAssess(u,signal,corrections=[]){
     const prompt=JSON.stringify({task:`Assess the risk of bias of ${tlabel?'the target "'+tlabel+'"':'this study'} with ${tool.name} (${tool.full}). Return JSON only.`,
       assessmentTarget,targetInstruction,report:{title:r.title,year:r.year,journal:r.journal},questions:items,passages,
       pilotCorrections:corrections,correctionUse:"Use corrections as assessment guidance, never as evidence about this report. Keep the selected tool and its answer codes.",
+      ...(ws.robNotes?.[tool.id]?.text?{assessmentNotes:ws.robNotes[tool.id].text,notesUse:'Lessons from a reviewer-checked pilot of this tool; use them to judge more accurately, but they never override the tool, its answer codes or the passages.'}:{}),
       reminder:'Answer every question by id, using only these codes for each: '+[...new Set(items.flatMap(i=>i.answers))].join(', ')+'. Use the no-information code when the passages do not say.',
       answerFormat:{answers:items.map(i=>({id:i.id,answer:i.answers.join(' | '),reason:'one short sentence'}))}});
     const {value,model:single}=await pilotModelJSON([{role:'system',content:ap.system},{role:'user',content:prompt}],schema,signal);
@@ -990,14 +992,17 @@ function robItemCount(tool){let all=0,on=0;const tick=id=>{all++;if(robItemOn(to
 /* Two buttons on the page (Prompt, Items); each opens a dialog. */
 function renderToolConfig(tool){
   const bar=$('tool-config');if(!bar)return;
-  if(!tool){bar.hidden=true;if($('prompt-dialog')?.open)$('prompt-dialog').close();if($('items-dialog')?.open)$('items-dialog').close();return;}
+  if(!tool){bar.hidden=true;for(const d of ['prompt-dialog','items-dialog','notes-dialog'])if($(d)?.open)$(d).close();return;}
   bar.hidden=false;
   const c=robItemCount(tool);
   $('open-items').textContent='Items ('+c.on+'/'+c.all+')';
-  $('open-prompt').disabled=!!busy;$('open-items').disabled=!!busy;
+  if($('open-notes'))$('open-notes').textContent='Notes'+(ws.robNotes?.[tool.id]?.text?.trim()?' •':'');
+  $('open-prompt').disabled=!!busy;$('open-items').disabled=!!busy;if($('open-notes'))$('open-notes').disabled=!!busy;
   if($('items-dialog')?.open)fillItemsDialog(tool);
+  if($('notes-dialog')?.open)fillNotesDialog(tool);
 }
 function fillPromptDialog(tool){const ap=robActivePrompt(tool);$('prompt-text').value=ap.system;$('prompt-reset').hidden=!ap.uploaded;$('pp-file').dataset.filename=ap.filename||'';}
+function fillNotesDialog(tool){const n=ws.robNotes?.[tool.id];$('notes-text').value=n?.text||'';$('notes-status').textContent=n?.text?.trim()?('Saved'+(n.at?' '+new Date(n.at).toLocaleString():'')+(n.model?' · '+n.model:'')):'';}
 function fillItemsDialog(tool){
   const row=(id,label,codes)=>`<label class="pp-q"><input type="checkbox" data-item="${esc(id)}" ${robItemOn(tool,id)?'checked':''}><span><span class="pp-id">${esc(id)}</span>: ${esc(label)} <span class="pp-codes">[${codes.map(esc).join(' / ')}]</span></span></label>`;
   const block=d=>{
@@ -1017,6 +1022,20 @@ function assessmentItems(tool){return domainsOf(tool).flatMap(d=>[...d.questions
 function assessmentRows(value){const tool=TOOLS[value.tool];return tool?assessmentItems(tool).map(item=>{const a=value.answers[item.id]||{};return {path:['answers',item.id,'answer'],label:item.label,options:item.options,value:a.answer||'',quote:a.quote,passage:a.passage,reason:a.reason,quoteMissing:a.quoteMissing,models:a.models||null,conflict:!!a.conflict};}):[];}
 function validateAssessment(value){const tool=TOOLS[value.tool];if(!tool)throw Error('Unknown assessment tool.');for(const item of assessmentItems(tool)){const a=value.answers[item.id]?.answer;if(a!==undefined&&a!==''&&!item.options.includes(a))throw Error('Choose an allowed answer for '+item.id+'.');}}
 function assessmentSummary(value){const tool=TOOLS[value.tool],j=aiJudgements(tool,{ai:value});return `<p class="hint">${esc(tool.name)} · ${j.domains.map(d=>esc(d.id)+': '+esc(d.level||'Needs review')).join(' · ')}${j.none?'':' · Overall: '+esc(j.overall||'Needs review')}</p>`;}
+// Reviewer-checked pilot items for this tool, as input to GPT notes synthesis: per item the AI final, the three model
+// votes, and whether the reviewer agreed or corrected it (and the correction reason). Study ids are not included.
+function robReviewedPilot(tool){
+  const flow=ws.robFlow;if(!flow)return [];const out=[];
+  for(const round of flow.rounds||[])for(const id of round.ids||[]){
+    const e=round.entries?.[id];if(!e||!e.review||!e.draft?.value||e.draft.value.tool!==tool.id)continue;
+    const ai=assessmentRows(e.draft.value),corr=e.review.corrected?assessmentRows(e.review.corrected):null;
+    ai.forEach((x,i)=>{const c=corr?corr[i]:null,changed=!!c&&c.value!==x.value;
+      out.push({item:x.label,aiFinal:ANSWER_LABEL[x.value]||x.value||'(none)',gpt:x.models?.gpt?.answer||'',deepseek:x.models?.deepseek?.answer||'',jev:x.models?.jev?.answer||'',
+        reviewer:e.review.decision==='mistake'?(changed?'corrected to '+(ANSWER_LABEL[c.value]||c.value):'agreed'):'agreed',
+        correctedAnswer:changed?(ANSWER_LABEL[c.value]||c.value):'',reviewerNote:e.review.decision==='mistake'?text(e.review.note,500):''});});
+  }
+  return out.slice(0,400);
+}
 function flowRecords(){return units().map(u=>{const lbl=outcomeLabel(u.o);return {...recBy(u.uid),uid:u.key,title:recBy(u.uid).title+(lbl?' · '+lbl:'')};});}
 function unitFromKey(key){const [uid,o]=key.split('|');return {uid,o:+o,key};}
 function exportAssessmentFlow(part,round){
@@ -1214,6 +1233,23 @@ function bind(){
   $('open-items').addEventListener('click',()=>{const tool=TOOLS[ws.selectedToolId];if(!tool||busy)return;fillItemsDialog(tool);$('items-dialog').showModal();});
   $('items-done').addEventListener('click',()=>$('items-dialog').close());
   $('items-dialog').addEventListener('change',e=>{const tool=TOOLS[ws.selectedToolId];if(!tool)return;const item=e.target.closest('[data-item]'),domAll=e.target.closest('[data-dom-all]');if(item)robSetItem(tool,item.dataset.item,e.target.checked);else if(domAll){for(const id of domAll.dataset.domAll.split(','))robSetItem(tool,id,e.target.checked);}else return;saveSetup();fillItemsDialog(tool);});
+  // Notes dialog: GPT summarises the reviewer-checked pilot into guidance for later assessments with this tool.
+  $('open-notes').addEventListener('click',()=>{const tool=TOOLS[ws.selectedToolId];if(!tool||busy)return;fillNotesDialog(tool);$('notes-dialog').showModal();});
+  $('notes-cancel').addEventListener('click',()=>$('notes-dialog').close());
+  $('notes-copy').addEventListener('click',()=>copyToButton($('notes-copy'),$('notes-text').value));
+  $('notes-clear').addEventListener('click',()=>{$('notes-text').value='';$('notes-text').dataset.model='';$('notes-status').textContent='Cleared. Save to remove the notes.';});
+  $('notes-save').addEventListener('click',()=>{const tool=TOOLS[ws.selectedToolId];if(!tool)return;const val=$('notes-text').value.trim();ws.robNotes??={};if(!val)delete ws.robNotes[tool.id];else ws.robNotes[tool.id]={text:val,at:now(),model:$('notes-text').dataset.model||ws.robNotes?.[tool.id]?.model||''};log('rob-notes-save',{tool:tool.id,chars:val.length});saveSetup();renderToolConfig(tool);$('notes-dialog').close();});
+  $('notes-generate').addEventListener('click',async()=>{const tool=TOOLS[ws.selectedToolId];if(!tool||busy)return;
+    const reviewed=robReviewedPilot(tool);
+    if(!reviewed.length){$('notes-status').textContent='No reviewer-checked pilot results for this tool yet. Review a pilot round, then Generate.';return;}
+    const btn=$('notes-generate'),old=btn.textContent;btn.disabled=true;btn.textContent='Generating…';$('notes-status').textContent='';
+    try{const ready=await robEnsembleReady();if(!ready)throw new Error('The GPT analysis backend is not reachable. Open this page on the server, or start the Mac Studio model service.');
+      const data=await robEnsembleRequest(ready.base,{action:'rob-pilot-notes',toolName:tool.name,reviewed});
+      const t=(data.text||(Array.isArray(data.notes)?data.notes.map(n=>'• '+n).join('\n'):'')).trim();
+      if(!t)throw new Error('No notes were returned.');
+      $('notes-text').value=t;$('notes-text').dataset.model=data.model||'GPT';$('notes-status').textContent='Generated by '+(data.model||'GPT')+' from '+reviewed.length+' reviewed items. Edit if needed, then Save.';
+    }catch(e){$('notes-status').textContent='Could not generate notes: '+e.message;}
+    finally{btn.disabled=false;btn.textContent=old;}});
   $('tool-select').addEventListener('change',async e=>{const value=e.target.value;if(busy||!TOOLS[value]||ws.selectedToolId===value){e.target.value=ws.selectedToolId||'';return;}const previous=structuredClone(ws);try{await saveChain.catch(()=>{});log('assessment-tool-selected',{from:ws.selectedToolId,to:value,previousAssessments:ws.assess});ws.selectedToolId=value;ws.assess={};ws.assessmentSetupSignature=null;ws.robFlow??={rounds:[],selected:0,approved:null,main:{done:{},errors:{}}};ws.robFlow.approved=null;ws.robFlow.main={done:{},errors:{}};current=null;await putProject(store,{id:scope,state:ws,updatedAt:now()});render();}catch(e){ws=previous;render();showNotice('source-notice','Could not save tool selection: '+e.message,'error');}});
   $('assess').addEventListener('click',e=>{if(e.target.id!=='copy-target-go'||!current||busy)return;const sel=$('copy-target-sel');if(!sel)return;const [uid]=current.split('|'),key2=akey(uid,sel.value),src=ws.assess[current];if(!src)return;const dst=assessOf(key2);if(dst.confirmed&&!confirm('Overwrite the existing assessment for that target?'))return;dst.mine={...src.mine};dst.notes={...src.notes};dst.override=structuredClone(src.override||{});dst.resolved={};dst.revealed=!!src.revealed;dst.reviewedManually=true;dst.confirmed=null;log('assessment-copied',{from:current,to:key2});current=key2;save();render();renderAssess();$('assess').scrollIntoView({block:'start',behavior:'smooth'});toast('Copied. Edit the items that differ, then confirm.');});
   $('assess').addEventListener('click',async e=>{

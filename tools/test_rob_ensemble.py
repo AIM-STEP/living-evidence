@@ -106,6 +106,41 @@ class RobEnsembleTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 rob.handle(self.payload)
 
+    def test_pilot_notes_are_synthesised_from_reviewed_items(self):
+        captured = {}
+
+        def fake_openai_json(system, content, effort):
+            captured['system'] = system
+            captured['content'] = content
+            return {'notes': ['Require an explicit randomisation method before Definitely yes.',
+                              '  ', 'Treat open-label trials as high awareness unless blinded outcome assessment is described.']}, 'gpt-6-luna', {}
+
+        with patch.object(se, 'configuration', return_value=(self.connections, self.jev, 'typesafe-key')), \
+             patch.object(se, 'openai_json', side_effect=fake_openai_json):
+            result = rob.handle({'action': 'rob-pilot-notes', 'toolName': 'RoB 2',
+                                 'reviewed': [{'item': '1.1 sequence random', 'final': 'DY', 'corrected': 'PY',
+                                               'reviewerNote': 'Method not stated, downgrade.'}]})
+        self.assertEqual(len(result['notes']), 2)  # the blank bullet is dropped
+        self.assertTrue(result['text'].startswith('• '))
+        self.assertIn('RoB 2', captured['system'])
+
+    def test_pilot_notes_reject_empty_reviewed(self):
+        with patch.object(se, 'configuration', return_value=(self.connections, self.jev, 'typesafe-key')):
+            with self.assertRaises(ValueError):
+                rob.handle({'action': 'rob-pilot-notes', 'toolName': 'RoB 2', 'reviewed': []})
+
+    def test_notes_reach_gpt_user_content(self):
+        self.payload['notes'] = 'Require an explicit randomisation method before Definitely yes.'
+        captured = {}
+        orig = rob._user_content
+        with patch.object(rob, '_user_content', side_effect=lambda p: captured.setdefault('uc', orig(p))):
+            self.run_handle(
+                gpt_answers=[{'id': '1.1', 'answer': 'DY', 'reason': 'x'}, {'id': '2.1', 'answer': 'PN', 'reason': 'y'}],
+                ds_answers=[{'id': '1.1', 'answer': 'DY', 'reason': 'x'}, {'id': '2.1', 'answer': 'PN', 'reason': 'y'}],
+                jev_answers={'1.1': 'DY', '2.1': 'PN'})
+        self.assertIn('assessmentNotes', captured['uc'])
+        self.assertIn('randomisation method', captured['uc'])
+
 
 if __name__ == '__main__':
     unittest.main()
