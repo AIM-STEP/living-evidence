@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <script src="app/project-access.js?v=20261215-project-name-1"></script>
-<script src="app/eligibility-release.js?v=20261218-criteria-release-124"></script>
-<script src="app/secure-origin.js?v=20261218-criteria-release-124"></script>
+<script src="app/eligibility-release.js?v=20261218-criteria-release-125"></script>
+<script src="app/secure-origin.js?v=20261218-criteria-release-125"></script>
 <script src="app/online-model.js?v=20261215-keep-running"></script>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#fff"><meta name="description" content="Define, pilot and confirm transparent eligibility criteria for a living evidence project.">
@@ -91,17 +91,17 @@
 .embedded-manual .preview-body,.embedded-manual .criteria-heading{padding-left:0;padding-right:0}
 </style>
 <link rel="stylesheet" href="app/theme.css?v=20261022-3">
-<script src="app/criteria-grounding.js?v=20261218-criteria-release-124"></script>
+<script src="app/criteria-grounding.js?v=20261218-criteria-release-125"></script>
 
 <link rel="stylesheet" href="app/tool-i18n.css?v=20261020-1">
-<script defer src="app/tool-i18n-catalog.js?v=20261218-criteria-release-124"></script>
-<script defer src="app/tool-i18n.js?v=20261218-criteria-release-124"></script>
+<script defer src="app/tool-i18n-catalog.js?v=20261218-criteria-release-125"></script>
+<script defer src="app/tool-i18n.js?v=20261218-criteria-release-125"></script>
 
 <link rel="stylesheet" href="app/tool-shell.css?v=20261215-keep-running">
 <script defer src="app/tool-shell.js?v=20261215-perf-1"></script>
   <link rel="icon" type="image/svg+xml" href="assets/achieve-pig-favicon.svg?v=20261022-11">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=20261022-11">
-<link rel="stylesheet" href="app/tool-compact.css?v=20261218-criteria-release-124">
+<link rel="stylesheet" href="app/tool-compact.css?v=20261218-criteria-release-125">
 </head>
 <body class="tool-page tool-eligibility tool-compact" data-ui-localize-all>
 <header class="header"><a class="brand" href="index.html" aria-label="ACHIEVE EvidenceBank @AI Medicine (AIM), Simple · Transparent · Exact · Prompt (STEP), Living evidence">
@@ -1599,9 +1599,17 @@ function criteriaFramework(framework,text){
 function criteriaProseLines(paragraph){
  return (paragraph||'').split(/(\r?\n)/u);
 }
+// The criteria are stored in English; the localized copy is a translation into this target language. A non-English
+// machine-run input language keeps its own; otherwise (English input, or manual entry with no run) the target is
+// Chinese, so the English/中文 switch is offered in every case (user decision, 2026-12-18).
+function criteriaTargetLanguage(){
+ const input=state.machineRun?.inputLanguage;
+ if(input&&input.split('-')[0]!=='en')return input;
+ return 'zh-Hans';
+}
 function criteriaTranslationPlan(page,display,refinement,wordDisplay){
- const language=state.machineRun?.inputLanguage;
- if(!language||language.split('-')[0]==='en')return null;
+ const language=criteriaTargetLanguage();
+ if(!language)return null;
  const phrases=[...(display.unresolved.length?[incompleteGeneration,incompleteSourceRead,unverifiedCriteria]:[]),'Eligibility criteria','Review topic','Framework','Inclusion','Exclusion','Description',
   'Domain','Include','Exclude',unreportedInclusion,
   chineseCriteriaLanguage(language)?unreportedExclusion:localizedEmptyExclusion,...criteriaProseLines(page.paragraph)];
@@ -1727,45 +1735,49 @@ function stopCriteriaTranslation(){
   criteriaTranslation=null;
 }
 function savedTranslation(plan){
-  const copy=state.machineRun?.translation;
+  const copy=state.criteriaTranslationCache||state.machineRun?.translation;
   return plan&&copy?.key===plan.key?copy:null;
 }
 async function translatePreview(plan){
   const run=state.machineRun;
-  if(embeddedPreview||embeddedManual||savedTranslation(plan)||criteriaTranslation?.key===plan.key&&criteriaTranslation.run===run)return;
+  if(embeddedPreview||embeddedManual||savedTranslation(plan)||criteriaTranslation?.key===plan.key)return;
   stopCriteriaTranslation();
-  const job={key:plan.key,run,controller:new AbortController(),failed:false};
+  const job={key:plan.key,controller:new AbortController(),failed:false};
   criteriaTranslation=job;
   const {signal}=job.controller;
+  // The translation is keyed by plan.key (criteria content + target language) and stored on state, so it works for
+  // manual criteria too (no machineRun); criteriaSignature guards against the criteria changing mid-flight.
+  const signature=criteriaSignature(state);
   try{
     const model=await resolveLocalModel(false,signal);
     const request=(payload,schema,instruction)=>backgroundModelClient(model).request('translate_criteria',
-      {project_id:projectId,criteria_epoch:state.criteria_epoch,revision:run.backgroundRevision,
+      {project_id:projectId,criteria_epoch:state.criteria_epoch,revision:run?.backgroundRevision,
        config_versions:state.eligibilityV3Snapshot?.config_versions,output_language:plan.language},
       payload,schema,instruction,signal);
     const translation=await window.AIMSTEPEligibilityTranslation.translateCriteria(plan,request,signal);
-    if(signal.aborted||previewDirty||state.machineRun!==run||!hasCurrentMachineResult())return;
+    if(signal.aborted||previewDirty||criteriaSignature(state)!==signature)return;
+    state.criteriaTranslationCache=translation;
+    if(run)run.translation=translation;
     const saved=JSON.parse(localStorage.getItem(key)||'null');
-    if(!saved||saved.machineRun?.generatedAt!==run.generatedAt||saved.machineRun?.backgroundRevision!==run.backgroundRevision||
-       saved.criteriaLibraryId!==state.criteriaLibraryId||(saved.criteria_epoch??null)!==(state.criteria_epoch??null)||
-       criteriaSignature(saved)!==criteriaSignature(state))return;
-    saved.machineRun.translation=translation;
-    const library=window.AimstepEligibilityLibrary;
-    if(library)library.commit(localStorage,projectId,saved,{updateEntry:true});
-    else localStorage.setItem(key,JSON.stringify(saved));
-    shareWithProjectServer();
-    run.translation=translation;
+    if(saved&&saved.criteriaLibraryId===state.criteriaLibraryId&&(saved.criteria_epoch??null)===(state.criteria_epoch??null)&&criteriaSignature(saved)===signature){
+      saved.criteriaTranslationCache=translation;
+      if(saved.machineRun&&run)saved.machineRun.translation=translation;
+      const library=window.AimstepEligibilityLibrary;
+      if(library)library.commit(localStorage,projectId,saved,{updateEntry:true});
+      else localStorage.setItem(key,JSON.stringify(saved));
+      shareWithProjectServer();
+    }
   }catch(error){
     if(!signal.aborted)job.failed=true;
   }finally{
-    if(criteriaTranslation===job&&state.machineRun===run&&hasCurrentMachineResult())renderPreview();
+    if(criteriaTranslation===job)renderPreview();
   }
 }
 function renderLocalizedCriteria(plan,display,page){
   const copy=savedTranslation(plan);
   if(!copy){
     if(!plan||embeddedPreview||embeddedManual)return '';
-    const failed=criteriaTranslation?.key===plan.key&&criteriaTranslation.run===state.machineRun&&criteriaTranslation.failed;
+    const failed=criteriaTranslation?.key===plan.key&&criteriaTranslation.failed;
     return '<div class="summary-block" data-criteria-localization role="status">'+(failed?
       '<p class="summary-muted" data-ui-localize>The original-language criteria could not be generated.</p><button type="button" class="btn" data-retry-criteria-translation data-ui-localize>Retry translation</button>':
       '<p class="summary-muted" data-ui-localize>Preparing criteria in the question language…</p>')+'</div>';
@@ -1910,8 +1922,7 @@ function criteriaWordSection(page,display,locale){
 function criteriaWordFile(){
  const refinement=currentRefinement(),page=criteriaForPage(standardizedCriteria(),refinement);
  const display=criteriaDisplay(page,refinement,true);
- const inputLanguage=state.machineRun?.inputLanguage;
- const plan=inputLanguage&&inputLanguage.split('-')[0]!=='en'?criteriaTranslationPlan(page,criteriaDisplay(page,refinement),refinement,display):null;
+ const plan=criteriaTranslationPlan(page,criteriaDisplay(page,refinement),refinement,display);
  const copy=savedTranslation(plan);
  const body=criteriaWordSection(page,display,criteriaLocale())+(copy?criteriaWordSection(page,display,criteriaLocale(copy)):'');
  const documentXml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'+body+'<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/></w:sectPr></w:body></w:document>',contentTypes='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',relationships='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>';return makeStoredZip([{name:'[Content_Types].xml',content:contentTypes},{name:'_rels/.rels',content:relationships},{name:'word/document.xml',content:documentXml}])}
