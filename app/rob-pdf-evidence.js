@@ -71,7 +71,7 @@ async function render(container,pdfBlob,pageRegions,opts){
           hl.style.left=rect.left+'px';hl.style.top=rect.top+'px';hl.style.width=rect.width+'px';hl.style.height=rect.height+'px';
           if(region.tooltip)hl.title=region.tooltip;
           if(first){hl.dataset.ev=region.k;first=false;}
-          if(opts.onClick)hl.addEventListener('click',()=>opts.onClick(region.k));
+          if(opts.onClick)hl.addEventListener('click',()=>opts.onClick(region.k,hl));
           pageDiv.appendChild(hl);
         }
       }

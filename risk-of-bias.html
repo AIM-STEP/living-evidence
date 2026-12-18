@@ -179,20 +179,17 @@ th{background:#f4f4f4}
 .ev-ans{margin:1px 0}.ev-ans .ev-id{display:inline-block;min-width:28px;color:var(--ink2);font-weight:600}.ev-ans .ev-reason{display:block;color:var(--ink2);font-size:10.5px;line-height:1.35}
 @media(max-width:760px){.ev-note{flex:1 1 100%;max-width:none}}
 /* Original PDF with highlighted AI evidence + side panel of AI judgements. */
-.pdfev-wrap{display:flex;gap:12px;align-items:flex-start}
-.pdfev-doc{flex:1 1 auto;min-width:0;max-height:72vh;overflow:auto;background:#f0f1f5;padding:8px;border-radius:6px;text-align:center}
+.pdfev-doc{width:100%;max-height:72vh;overflow:auto;background:#f0f1f5;padding:8px;border-radius:6px;text-align:center}
 .pdfev-page{position:relative;margin:0 auto 12px;box-shadow:0 1px 5px rgba(0,0,0,.25);background:#fff}
 .pdfev-page canvas{display:block}
 .pdfev-hl{position:absolute;background:rgba(245,196,0,.38);border-radius:1px;cursor:pointer;mix-blend-mode:multiply}
 .pdfev-hl:hover{background:rgba(245,150,0,.5)}
-.pdfev-hl.flash{animation:pdfevflash 1.3s ease}
-@keyframes pdfevflash{0%,100%{background:rgba(245,196,0,.38)}35%{background:rgba(240,110,0,.75);box-shadow:0 0 0 2px rgba(240,110,0,.6)}}
-.pdfev-side{flex:0 0 240px;max-width:260px;align-self:stretch;max-height:72vh;overflow:auto;font-size:12px}
-.pdfev-side .pdfev-jump{display:block;width:100%;text-align:left;background:#f6f7fb;border:1px solid var(--line);border-radius:6px;padding:7px 9px;margin:0 0 8px;cursor:pointer;font:inherit;font-size:11.5px}
-.pdfev-side .pdfev-jump:hover{border-color:var(--plum);background:var(--pale)}
-.pdfev-side .pdfev-jump.sel{border-color:var(--plum);background:var(--pale);box-shadow:0 0 0 2px var(--plum) inset}
-.pdfev-side .pdfev-jump .ev-dom{margin:3px 0 0}.pdfev-side .pdfev-jump .ev-dom>b{color:var(--plum)}
-@media(max-width:760px){.pdfev-wrap{flex-direction:column}.pdfev-side{flex:1 1 100%;max-width:none;max-height:none}.pdfev-doc{max-height:60vh;width:100%}}
+/* Popup anchored to a clicked highlight: shows only that passage's AI judgement. */
+.pdfev-pop{position:absolute;z-index:20;max-width:min(320px,86%);background:var(--card,#fff);border:1px solid var(--plum);border-radius:8px;box-shadow:0 4px 18px rgba(0,0,0,.28);padding:8px 10px;font-size:11.5px;text-align:left}
+.pdfev-pop-x{position:absolute;top:1px;right:4px;border:0;background:none;font-size:17px;line-height:1;cursor:pointer;color:var(--ink2)}
+.pdfev-pop-body{padding-right:14px}
+.pdfev-pop .ev-dom{margin:0 0 6px}.pdfev-pop .ev-dom:last-child{margin:0}.pdfev-pop .ev-dom>b{display:block;color:var(--plum);margin-bottom:2px}
+@media(max-width:760px){.pdfev-doc{max-height:60vh}}
 .assign-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:8px;align-items:center;margin:8px 0;font-size:12px}.ft-reason{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:700;margin:-4px 0 6px}
 .prisma th{font-weight:400;text-align:left}.prisma th.indent{padding-left:28px;color:var(--muted)}.prisma{max-width:520px}
 .full-feed .feed-pass{width:64px;white-space:nowrap}
@@ -354,11 +351,11 @@ th{background:#f4f4f4}
 <script src="app/study-links.js?v=study-links-v1"></script>
 <script src="app/extraction-sources.js?v=1"></script>
 <script src="app/extraction-results.js?v=20261116-study-links"></script>
-<script src="app/rob-workflow.js?v=20261218-criteria-release-116"></script>
+<script src="app/rob-workflow.js?v=20261218-criteria-release-117"></script>
 <script src="app/extraction-form-import.js?v=4"></script>
 <script src="app/rob-outcome-sources.js?v=3"></script>
-<script src="app/rob-tool-prompts.js?v=20261215-criteria-release-116"></script>
-<script src="app/rob-pdf-evidence.js?v=20261218-criteria-release-116"></script>
+<script src="app/rob-tool-prompts.js?v=20261215-criteria-release-117"></script>
+<script src="app/rob-pdf-evidence.js?v=20261218-criteria-release-117"></script>
 <script>
 window.AIMSTEPProjectAccess?.run(function(){
 
@@ -1326,8 +1323,8 @@ function bind(){
   $('assess').addEventListener('change',e=>{const n=e.target.closest('[data-note]');if(!n||!current)return;const x=assessOf(current);x.notes[n.dataset.note]=n.value.trim();save()});
   $('close-reader').addEventListener('click',()=>$('reader').close());
   $('reader-open-pdf').addEventListener('click',()=>{if(!readerDoc?.pdf)return;if(readerObjectUrl)URL.revokeObjectURL(readerObjectUrl);readerObjectUrl=URL.createObjectURL(readerDoc.pdf);$('reader-body').hidden=true;$('reader-pdf-frame').hidden=false;$('reader-pdf-frame').src=readerObjectUrl;$('reader-open-pdf').hidden=true;});
-  $('reader').addEventListener('close',()=>{if(readerAbort)readerAbort.abort();if(readerObjectUrl)URL.revokeObjectURL(readerObjectUrl);readerObjectUrl=null;$('reader-pdf-frame').removeAttribute('src');});
-  $('reader-body').addEventListener('click',e=>{const j=e.target.closest('[data-jump]');if(j){const k=+j.dataset.jump;selectRegion(k);flashRegion(k);}});
+  $('reader').addEventListener('close',()=>{if(readerAbort)readerAbort.abort();closeRegionPopover();if(readerObjectUrl)URL.revokeObjectURL(readerObjectUrl);readerObjectUrl=null;$('reader-pdf-frame').removeAttribute('src');});
+  $('reader-body').addEventListener('click',e=>{if(e.target.closest('.pdfev-pop-x')){closeRegionPopover();return;}if(!e.target.closest('.pdfev-hl')&&!e.target.closest('.pdfev-pop'))closeRegionPopover();});
   let refreshTimer;
   const refresh=()=>{clearTimeout(refreshTimer);if(!document.hidden)refreshTimer=setTimeout(()=>importStudies().catch(e=>showNotice('source-notice','Could not refresh included studies: '+e.message,'error')),1200);};
   window.addEventListener('focus',refresh);window.addEventListener('storage',refresh);document.addEventListener('visibilitychange',refresh);
@@ -1360,10 +1357,19 @@ function evidenceAnnotations(ai){
   }
   return by;
 }
-let readerAbort=null;
-function flashRegion(k){const el=$('pdfev-doc')?.querySelector('[data-ev="'+k+'"]');if(!el)return;el.scrollIntoView({block:'center',behavior:'smooth'});el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash');}
-// Clicking a highlight on the PDF reveals that passage's AI judgement in the side panel (selected + scrolled into view).
-function selectRegion(k){const side=$('pdfev-side');if(!side)return;let target=null;side.querySelectorAll('.pdfev-jump').forEach(b=>{const on=+b.dataset.jump===k;b.classList.toggle('sel',on);if(on)target=b;});if(target)target.scrollIntoView({block:'nearest',behavior:'smooth'});}
+let readerAbort=null,readerRegions=[];
+function closeRegionPopover(){document.querySelectorAll('.pdfev-pop').forEach(p=>p.remove());}
+// Clicking a highlight on the PDF pops up only that passage's AI judgement, anchored to the highlight.
+function showRegionPopover(k,el){
+  closeRegionPopover();
+  const rg=readerRegions[k],page=el&&el.parentElement;if(!rg||!page)return;
+  const body=rg.anns.map(a=>`<div class="ev-dom"><b>${esc(a.domain)}</b>${a.items.map(it=>`<div class="ev-ans"><span class="ev-id">${esc(it.id)}</span> <b>${esc(ANSWER_LABEL[it.answer]||it.answer||'—')}</b>${it.reason?`<span class="ev-reason">${esc(it.reason)}</span>`:''}</div>`).join('')}</div>`).join('');
+  const pop=document.createElement('div');pop.className='pdfev-pop';
+  pop.innerHTML=`<button type="button" class="pdfev-pop-x" aria-label="Close">×</button><div class="pdfev-pop-body"><span class="muted">p.${esc(rg.page)}</span>${body}</div>`;
+  page.appendChild(pop);
+  const left=Math.max(4,Math.min(parseFloat(el.style.left)||0,page.clientWidth-pop.offsetWidth-4));
+  pop.style.left=left+'px';pop.style.top=((parseFloat(el.style.top)||0)+(parseFloat(el.style.height)||0)+4)+'px';
+}
 // Regions = the passages the AI relied on, each with the domain(s) and item answers to show beside the PDF.
 function evidenceRegions(ai,doc){
   const byChunk=evidenceAnnotations(ai),regions=[],pageRegions=new Map();
@@ -1383,14 +1389,13 @@ async function openReader(key,original=false){
   const ai=aiEvidenceFor(key),{regions,pageRegions}=evidenceRegions(ai,doc);
   // Plain browser PDF viewer (no highlights), e.g. for printing.
   if(original&&doc.pdf){readerObjectUrl=URL.createObjectURL(doc.pdf);$('reader-body').hidden=true;$('reader-pdf-frame').hidden=false;$('reader-pdf-frame').src=readerObjectUrl;$('reader-open-pdf').hidden=true;$('reader').showModal();return;}
-  const sideItems=rg=>rg.anns.map(a=>`<div class="ev-dom"><b>${esc(a.domain)}</b>${a.items.map(it=>`<div class="ev-ans"><span class="ev-id">${esc(it.id)}</span> <b>${esc(ANSWER_LABEL[it.answer]||it.answer||'—')}</b>${it.reason?`<span class="ev-reason">${esc(it.reason)}</span>`:''}</div>`).join('')}</div>`).join('');
-  // Original PDF with highlighted evidence + a side panel of AI judgements.
+  // Original PDF with highlighted evidence. Clicking a highlight pops up only that passage's AI judgement.
   if(doc.pdf&&window.AimstepRobPdfEvidence){
-    $('reader-open-pdf').hidden=false;
-    const side=ai?(regions.length?`<p class="hint">Click a highlight on the PDF to see its AI judgement here; or click an entry to jump to its highlight.</p>${regions.map(rg=>`<button type="button" class="pdfev-jump" data-jump="${rg.k}"><span class="muted">p.${rg.page}</span>${sideItems(rg)}</button>`).join('')}`:'<p class="hint">No evidence passages were recorded for this assessment — run a fresh assessment to see them.</p>'):'<p class="hint">No AI assessment to annotate for this study yet.</p>';
-    $('reader-body').innerHTML=`<div class="pdfev-wrap"><div class="pdfev-doc" id="pdfev-doc"><p class="hint">Rendering the original PDF…</p></div><aside class="pdfev-side" id="pdfev-side">${side}</aside></div>`;
+    $('reader-open-pdf').hidden=false;readerRegions=regions;
+    const hint=ai?(regions.length?'Click a highlighted passage to see its AI judgement.':'No evidence passages were recorded for this assessment — run a fresh assessment to see them.'):'No AI assessment to annotate for this study yet.';
+    $('reader-body').innerHTML=`<p class="hint reader-legend">${esc(hint)}</p><div class="pdfev-doc" id="pdfev-doc"><p class="hint">Rendering the original PDF…</p></div>`;
     $('reader').showModal();
-    try{await AimstepRobPdfEvidence.render($('pdfev-doc'),doc.pdf,pageRegions,{onClick:selectRegion,signal:readerAbort.signal});}
+    try{await AimstepRobPdfEvidence.render($('pdfev-doc'),doc.pdf,pageRegions,{onClick:showRegionPopover,signal:readerAbort.signal});}
     catch(e){if(!readerAbort.signal.aborted)$('pdfev-doc').innerHTML='<p class="notice error">Could not render the PDF for highlighting. Use Plain PDF above, or the text view. '+esc(e.message||'')+'</p>';}
     return;
   }
