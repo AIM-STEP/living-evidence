@@ -170,6 +170,14 @@ th{background:#f4f4f4}
 .doc-table .doc-title{max-width:520px}.doc-table td{vertical-align:top}.act-col{white-space:nowrap;text-align:right}.act-col .abs-toggle{margin-left:8px}.ok-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--green);margin-right:6px}
 .ev-tools{gap:14px;margin:6px 0}.evidence{border:1px solid var(--line);border-radius:6px;background:#fafafa;padding:8px 12px;margin:6px 0 10px}.ev-crit h4{font-size:12px;margin:10px 0 4px}.ev-passage{font-size:12px;line-height:1.6;margin:4px 0 8px;color:var(--ink2)}.ev-meta{display:block;font-size:11px;color:var(--muted)}
 .reader-dialog{width:min(980px,calc(100vw - 28px))}.reader-body{font-size:13px;line-height:1.65}.reader-body h4{font-size:13px;margin:16px 0 4px}.reader-body p{margin:6px 0}.reader-body p.ev-hit{background:#e3e8fd;border-left:3px solid var(--amber);padding:2px 8px}
+.reader-legend{position:sticky;top:0;background:var(--card,#fff);margin:0 0 8px;padding:6px 0;z-index:1}
+.ev-row{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;margin:6px 0}
+.ev-row>p{flex:1 1 320px;min-width:0;margin:0}
+.ev-row.ev-hit>p{background:#e3e8fd;border-left:3px solid var(--amber);padding:4px 8px;border-radius:3px}
+.ev-note{flex:0 0 220px;max-width:260px;font-size:11.5px;background:#f6f7fb;border:1px solid var(--line);border-radius:6px;padding:6px 8px}
+.ev-note .ev-dom{margin:0 0 6px}.ev-note .ev-dom:last-child{margin:0}.ev-note .ev-dom>b{display:block;color:var(--plum);margin-bottom:2px}
+.ev-ans{margin:1px 0}.ev-ans .ev-id{display:inline-block;min-width:28px;color:var(--ink2);font-weight:600}.ev-ans .ev-reason{display:block;color:var(--ink2);font-size:10.5px;line-height:1.35}
+@media(max-width:760px){.ev-note{flex:1 1 100%;max-width:none}}
 .assign-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:8px;align-items:center;margin:8px 0;font-size:12px}.ft-reason{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:700;margin:-4px 0 6px}
 .prisma th{font-weight:400;text-align:left}.prisma th.indent{padding-left:28px;color:var(--muted)}.prisma{max-width:520px}
 .full-feed .feed-pass{width:64px;white-space:nowrap}
@@ -326,15 +334,15 @@ th{background:#f4f4f4}
 </div>
 </div>
 </main>
-<dialog id="reader" class="dialog reader-dialog" aria-labelledby="reader-title"><div class="panel-head"><h2 id="reader-title" data-ui-localize>Full text</h2><button class="btn small" type="button" id="close-reader" data-ui-localize>Close</button></div><div class="panel-body reader-body" id="reader-body"></div><iframe id="reader-pdf-frame" title="Original PDF" hidden></iframe></dialog>
+<dialog id="reader" class="dialog reader-dialog" aria-labelledby="reader-title"><div class="panel-head"><h2 id="reader-title" data-ui-localize>Full text</h2><div class="toolbar"><button class="btn small" type="button" id="reader-open-pdf" hidden data-ui-localize>Open original PDF</button><button class="btn small" type="button" id="close-reader" data-ui-localize>Close</button></div></div><div class="panel-body reader-body" id="reader-body"></div><iframe id="reader-pdf-frame" title="Original PDF" hidden></iframe></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="app/study-links.js?v=study-links-v1"></script>
 <script src="app/extraction-sources.js?v=1"></script>
 <script src="app/extraction-results.js?v=20261116-study-links"></script>
-<script src="app/rob-workflow.js?v=20261218-criteria-release-107"></script>
+<script src="app/rob-workflow.js?v=20261218-criteria-release-108"></script>
 <script src="app/extraction-form-import.js?v=4"></script>
 <script src="app/rob-outcome-sources.js?v=1"></script>
-<script src="app/rob-tool-prompts.js?v=20261215-criteria-release-107"></script>
+<script src="app/rob-tool-prompts.js?v=20261215-criteria-release-108"></script>
 <script>
 window.AIMSTEPProjectAccess?.run(function(){
 
@@ -967,7 +975,7 @@ async function aiAssess(u,signal,corrections=[]){
   // A model may omit an item. If the tool has a neutral code (NI/Unclear/Can't tell/…) use it; otherwise
   // leave the item unanswered and flagged for manual review — never abort the whole assessment.
   for(const item of items)if(!answers[item.id]){const unknown=item.answers.find(x=>ROB_NEUTRAL.test(String(x).trim()));answers[item.id]=unknown?{answer:unknown,reason:'No answer returned by the model.',quote:'',passage:'',quoteMissing:false,conflict:false,models:{gpt:null,deepseek:null,jev:null}}:{answer:'',reason:'Not answered by the model; answer this item manually.',quote:'',passage:'',quoteMissing:false,conflict:false,omitted:true,models:{gpt:null,deepseek:null,jev:null}};}
-  return {tool:tool.id,answers,model,prompt:ROB_PROMPT,promptHash:fingerprint([ap.system,ready?'ensemble':'single',JSON.stringify(items),tlabel]),promptVersion:ap.version,evidence:ev.method,outcome:tgt.outcome,timepoint:tgt.timepoint,target:tgt,targetLabel:tlabel,at:now()};
+  return {tool:tool.id,answers,model,prompt:ROB_PROMPT,promptHash:fingerprint([ap.system,ready?'ensemble':'single',JSON.stringify(items),tlabel]),promptVersion:ap.version,evidence:ev.method,evidenceBy:ev.by,outcome:tgt.outcome,timepoint:tgt.timepoint,target:tgt,targetLabel:tlabel,at:now()};
 }
 function toolDescription(id,d){
  const specific={nos:'For cohort and case-control studies; not a generic tool for every non-randomised design.', 'jbi-cohort':'For cohort studies, focusing on selection, confounding, follow-up and outcome measurement.', 'jbi-cs':'For case series. Individual case reports require a case-report-specific checklist.', 'robinse':'For observational studies of exposures.',quadasc:'For comparative diagnostic accuracy; considers bias in comparisons between tests.',amstar2:'For systematic reviews of healthcare interventions, including randomised and non-randomised studies.',robis:'For risk of bias in systematic reviews.',probast:'For prediction model development or evaluation, including AI models.',syrcle:'For risk of bias in animal intervention studies.',axis:'For cross-sectional studies; no overall numerical score.', 'jbi-prev':'For studies estimating prevalence.', 'casp-qual':'For qualitative research.'};
@@ -1058,7 +1066,7 @@ function mountAssessmentWorkflow(){assessmentWorkflow=AimstepRobWorkflow.mount({
  apply:(key,draft)=>{const x=assessOf(key);if(x.confirmed)return;const previous=finalAnswers(x);x.ai=draft.value;x.mine=Object.fromEntries(Object.entries(draft.value.answers).map(([id,a])=>[id,x.reviewedManually?previous[id]||a.answer:a.answer]));x.revealed=true;x.resolved={};x.confirmed=null;},
  persist:async()=>{await saveChain.catch(()=>{});await putProject(store,{id:scope,state:ws,updatedAt:now()});},
  lock:value=>{busy=value;$('assessment-setup').inert=!!value;$('outcome-setup').inert=!!value;$('assess').inert=!!value;renderSource();renderStudies();},busy:()=>!!busy,changed:render,
- pdf:key=>openReader(unitFromKey(key).uid,true),review:key=>{current=key;renderAssess();$('assess').scrollIntoView({block:'start',behavior:'smooth'});},exportResults:exportAssessmentFlow});}
+ pdf:key=>openReader(unitFromKey(key).uid),review:key=>{current=key;renderAssess();$('assess').scrollIntoView({block:'start',behavior:'smooth'});},exportResults:exportAssessmentFlow});}
 
 /* ---------------- Rendering ---------------- */
 const badge=(l,tool,d)=>l?`<span class="lvl ${lvlClass(l,tool,d)}">${esc(l)}</span>`:'<span class="lvl none">—</span>';
@@ -1271,6 +1279,7 @@ function bind(){
   });
   $('assess').addEventListener('change',e=>{const n=e.target.closest('[data-note]');if(!n||!current)return;const x=assessOf(current);x.notes[n.dataset.note]=n.value.trim();save()});
   $('close-reader').addEventListener('click',()=>$('reader').close());
+  $('reader-open-pdf').addEventListener('click',()=>{if(!readerDoc?.pdf)return;if(readerObjectUrl)URL.revokeObjectURL(readerObjectUrl);readerObjectUrl=URL.createObjectURL(readerDoc.pdf);$('reader-body').hidden=true;$('reader-pdf-frame').hidden=false;$('reader-pdf-frame').src=readerObjectUrl;$('reader-open-pdf').hidden=true;});
   $('reader').addEventListener('close',()=>{if(readerObjectUrl)URL.revokeObjectURL(readerObjectUrl);readerObjectUrl=null;$('reader-pdf-frame').removeAttribute('src');});
   let refreshTimer;
   const refresh=()=>{clearTimeout(refreshTimer);if(!document.hidden)refreshTimer=setTimeout(()=>importStudies().catch(e=>showNotice('source-notice','Could not refresh included studies: '+e.message,'error')),1200);};
@@ -1279,15 +1288,42 @@ function bind(){
   collapsible('toggle-outcome-setup','outcome-setup-body','Assessment targets','outcomes');
   collapsible('toggle-tools','tools-body','Assessment tools','tools');
 }
-let readerObjectUrl=null;
+let readerObjectUrl=null,readerDoc=null;
+// The AI assessment to annotate the full text with: the one open for review if it is this study, else a pilot
+// draft for this study, else any main assessment for it.
+function aiEvidenceFor(uid){
+  if(current&&current.split('|')[0]===uid&&ws.assess[current]?.ai)return ws.assess[current].ai;
+  for(const round of ws.robFlow?.rounds||[]){const e=round.entries?.[uid];if(e?.review?.corrected?.answers)return e.review.corrected;if(e?.draft?.value?.answers)return e.draft.value;}
+  for(const [key,x] of Object.entries(ws.assess||{}))if(key.split('|')[0]===uid&&x.ai)return x.ai;
+  return null;
+}
+// Which passages each domain's assessment relied on, and the AI answer for every item in that domain, so the
+// reviewer can check the AI judgement against the highlighted text.
+function evidenceAnnotations(ai){
+  const tool=ai&&TOOLS[ai.tool],by={};if(!tool||!ai.evidenceBy)return by;
+  for(const d of domainsOf(tool)){
+    const chunkIds=ai.evidenceBy[d.id]||[];if(!chunkIds.length)continue;
+    const ids=[...d.questions.map(q=>q.id),...(guided(d)?[d.id]:[])];
+    const items=ids.map(id=>({id,answer:ai.answers?.[id]?.answer||'',reason:ai.answers?.[id]?.reason||''})).filter(it=>ai.answers?.[it.id]);
+    for(const cid of chunkIds)(by[cid]??=[]).push({domain:d.name,items});
+  }
+  return by;
+}
 async function openReader(uid,original=false){
   const doc=await loadDoc(uid),r=recBy(uid);if(!doc){toast('The full text is not stored in this browser.');return}
+  readerDoc=doc;
   if(readerObjectUrl){URL.revokeObjectURL(readerObjectUrl);readerObjectUrl=null;}
   $('reader-pdf-frame').hidden=true;$('reader-pdf-frame').removeAttribute('src');$('reader-body').hidden=false;
-  if(original&&doc.pdf){readerObjectUrl=URL.createObjectURL(doc.pdf);$('reader-title').textContent=doc.pdf.name||r.fullText?.filename||r.title;$('reader-body').hidden=true;$('reader-pdf-frame').hidden=false;$('reader-pdf-frame').src=readerObjectUrl;$('reader').showModal();return;}
-  const x=current?assessOf(current):{notes:{},ai:null},quotes=new Set([...Object.values(x.ai?.answers||{}).map(a=>a.quote).filter(Boolean),...Object.values(x.notes).filter(Boolean)].map(squash));
+  if(original&&doc.pdf){readerObjectUrl=URL.createObjectURL(doc.pdf);$('reader-title').textContent=doc.pdf.name||r.fullText?.filename||r.title;$('reader-body').hidden=true;$('reader-pdf-frame').hidden=false;$('reader-pdf-frame').src=readerObjectUrl;$('reader-open-pdf').hidden=true;$('reader').showModal();return;}
+  const ai=aiEvidenceFor(uid),byChunk=evidenceAnnotations(ai);
+  const legacyQuotes=new Set(Object.values(ai?.answers||{}).map(a=>a&&a.quote).filter(Boolean).map(squash));
   $('reader-title').textContent=r.title||'Full text';
-  $('reader-body').innerHTML=doc.chunks.map(c=>{const hit=[...quotes].some(q=>q.length>12&&squash(c.text).includes(q));return `<p class="${hit?'ev-hit':''}"><span class="muted">${esc(c.id)}${c.section?' · '+esc(c.section):''}</span> ${esc(c.text)}</p>`}).join('');
+  $('reader-open-pdf').hidden=!doc.pdf;
+  const hasEv=Object.keys(byChunk).length||legacyQuotes.size;
+  $('reader-body').innerHTML=(ai?`<p class="hint reader-legend">Highlighted passages are what the AI assessment relied on; the AI judgement for each is shown beside it. Check it against the text.${hasEv?'':' No evidence passages were recorded for this assessment — run a fresh assessment to see them.'}</p>`:'<p class="hint reader-legend">No AI assessment to annotate for this study yet.</p>')
+   +doc.chunks.map(c=>{const anns=byChunk[c.id]||[];const legacyHit=!anns.length&&[...legacyQuotes].some(q=>q.length>12&&squash(c.text).includes(q));const hit=anns.length||legacyHit;
+     const note=anns.length?`<aside class="ev-note">${anns.map(a=>`<div class="ev-dom"><b>AI · ${esc(a.domain)}</b>${a.items.map(it=>`<div class="ev-ans"><span class="ev-id">${esc(it.id)}</span> <b>${esc(ANSWER_LABEL[it.answer]||it.answer||'—')}</b>${it.reason?`<span class="ev-reason">${esc(it.reason)}</span>`:''}</div>`).join('')}</div>`).join('')}</aside>`:'';
+     return `<div class="ev-row${hit?' ev-hit':''}"><p><span class="muted">${esc(c.id)}${c.section?' · '+esc(c.section):''}</span> ${esc(c.text)}</p>${note}</div>`;}).join('');
   $('reader').showModal();
 }
 function fmtDuration(ms){const m=Math.round(ms/60000);return m<1?'under a minute':m<60?m+' min':Math.floor(m/60)+' h '+(m%60)+' min'}
