@@ -2,7 +2,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const html=fs.readFileSync(require('node:path').join(__dirname,'../search-strategy.html'),'utf8');
 const db=html.slice(html.indexOf('const DB={'),html.indexOf('\nconst params=',html.indexOf('const DB={')));
 const compiler=html.slice(html.indexOf('const PROXIMITY='),html.indexOf('\nconst wait='));
-const ctx={state:{limits:{apply:true,start:'2020-01-01',end:'2026-12-31',language:'english',other:''}},lines:v=>String(v||'').split('\n').filter(Boolean),dq:v=>'"'+v.replace(/"/g,'')+'"',isRctDesign:()=>false,now:()=>'',draftHash:()=>''};
+const ctx={SP:require('../app/search/pipeline.js'),state:{limits:{apply:true,start:'2020-01-01',end:'2026-12-31',language:'english',other:''}},lines:v=>String(v||'').split('\n').filter(Boolean),dq:v=>'"'+v.replace(/"/g,'')+'"',isRctDesign:()=>false,now:()=>'',draftHash:()=>''};
 vm.createContext(ctx);vm.runInContext(db+compiler+'\nglobalThis.databases=DB;',ctx);
 const concepts=[{label:'Population',terms:'fibromyalgia\n纤维肌痛',mesh:'Fibromyalgia'},{label:'Intervention',terms:'exercise',mesh:''}];
 for(const id of ['cochrane','cinahl','psycinfo','cnki','wanfang','vip','sinomed']){

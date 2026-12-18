@@ -276,7 +276,14 @@ function acceptReply(project,{runId,strategyVersion}){
  return !!project.run&&project.run.id===runId&&(!strategyVersion||project.strategy?.version===strategyVersion);
 }
 
+// A free-text search word that reads like an eligibility clause, not one searchable concept: a coordinating
+// conjunction inside it, an age / residence / enrolment clause, or more than seven words. Searched as one exact
+// phrase it retrieves almost nothing, so the page holds it for the author instead of emitting it. MeSH headings
+// and an author's own clinical phrase without these markers ("heart failure with reduced ejection fraction") pass.
+const CLAUSEY=/(^|\s)(and|or)(\s|$)|\b(aged|living|residing|attending|presenting|undergoing|receiving|diagnosed|suffering|hospitali[sz]ed|enrolled|recruited)\b|\byears?\s+(old|and|or)\b|\b(and|or)\s+(above|below|older|younger|over|under)\b/i;
+function clauseLikeTerm(t){return String(t==null?'':t).trim().split(/\s+/).length>7||CLAUSEY.test(' '+t+' ');}
+
 return {VERSION,CORE_FIELDS,strategyNames,defaultUse,FIELD_LABEL,fold,locate,normalField,
  checkAnswer,defaultUse,applyVocabulary,groundOnEntryTerms,groundOnVariants,truncatable,truncationGroups,route,routeAll,
- recall,splitRange,reconcile,acceptReply};
+ recall,splitRange,reconcile,acceptReply,clauseLikeTerm};
 });
