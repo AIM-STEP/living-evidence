@@ -90,7 +90,8 @@ def _user_content(payload):
 def _openai_answers(connection, role, system, user_content):
     """One free-text JSON reading from an OpenAI-compatible provider (GPT, DeepSeek)."""
     model, url, key = connection
-    body = {'model': model, 'temperature': 0, 'response_format': {'type': 'json_object'},
+    # No temperature: the screening providers include a reasoning model that rejects it (matches screening_ensemble.reading).
+    body = {'model': model, 'stream': False, 'response_format': {'type': 'json_object'},
             'messages': [{'role': 'system', 'content': system + '\nReturn one JSON object: {"answers":[{"id":string,"answer":string,"reason":string}]}.'},
                          {'role': 'user', 'content': user_content}]}
     req = urllib.request.Request(url, data=json.dumps(body).encode(),
