@@ -123,6 +123,19 @@ p{margin:8px 0}
 .table-wrap{overflow:auto}
 table{border-collapse:collapse;width:100%;font-size:12px}
 th,td{border:1px solid var(--line);padding:9px 10px;vertical-align:top;text-align:left;white-space:pre-wrap}
+/* AI assessment: three model columns plus the final, kept compact. */
+.rob-assess{font-size:11.5px;table-layout:fixed}
+.rob-assess th,.rob-assess td{padding:5px 7px;line-height:1.4}
+.rob-assess th{font-size:11px;color:var(--ink2);font-weight:600}
+.rob-assess .rob-item{width:22%;font-weight:600;color:var(--ink)}
+.rob-assess .rob-m{width:18%}
+.rob-assess .rob-final{width:24%}
+.rob-assess .rob-m b,.rob-assess .rob-final b{font-weight:700}
+.rob-assess .rob-why{display:block;margin-top:2px;color:var(--ink2);font-size:10.5px;line-height:1.35}
+.rob-assess .rob-final .select{width:100%;margin-bottom:2px}
+.rob-assess tr.rob-conflict .rob-final{border-left:3px solid var(--red)}
+.rob-assess .muted{color:var(--ink2)}
+@media(max-width:760px){.rob-assess{font-size:11px}.rob-assess th,.rob-assess td{padding:4px 5px}}
 th{background:#f4f4f4}
 .references{border:1px solid var(--line);background:#fff;border-radius:6px;margin-top:20px;padding:13px 19px}
 .references summary{font-weight:700;cursor:pointer}
@@ -317,10 +330,10 @@ th{background:#f4f4f4}
 <script src="app/study-links.js?v=study-links-v1"></script>
 <script src="app/extraction-sources.js?v=1"></script>
 <script src="app/extraction-results.js?v=20261116-study-links"></script>
-<script src="app/rob-workflow.js?v=20261120-workflow-time-1"></script>
+<script src="app/rob-workflow.js?v=20261218-criteria-release-104"></script>
 <script src="app/extraction-form-import.js?v=4"></script>
 <script src="app/rob-outcome-sources.js?v=1"></script>
-<script src="app/rob-tool-prompts.js?v=20261215-criteria-release-103"></script>
+<script src="app/rob-tool-prompts.js?v=20261215-criteria-release-104"></script>
 <script>
 window.AIMSTEPProjectAccess?.run(function(){
 
@@ -473,6 +486,53 @@ async function pilotModelJSON(messages,schema,signal){
   if(typeof content!=='string')throw new Error('The model response did not contain text.');
   try{return {value:JSON.parse(content.replace(/^\s*```(?:json)?\s*/i,'').replace(/\s*```\s*$/,'')),raw:text(content,20000),model:text(data.model||model.name,200)}}
   catch(e){throw new Error('the local model returned an answer that is not valid JSON')}
+}
+// Three-model assessment (GPT, DeepSeek, JEV) over the authenticated backend, reusing the screening providers.
+// When no three-model backend is reachable (local-only pages, keys not configured), aiAssess falls back to the
+// single local model and the three model columns show "not run".
+let robEnsemble=null;
+async function robEnsembleReady(signal){
+  if(robEnsemble)return robEnsemble;
+  let base=null;
+  if(window.AIMSTEPOnlineModel?.online)base=window.AIMSTEPOnlineModel.base;
+  else{const bases=[new URL('api/eligibility',location.href).href.replace(/\/+$/,'')];if(!bases.includes(LOCAL_SERVER+'/api/eligibility'))bases.push(LOCAL_SERVER+'/api/eligibility');
+    for(const b of bases){try{const res=await localFetch(b+'/health',{signal});if(res.ok&&(await res.json()).typesafe?.available){base=b;break}}catch(e){if(signal?.aborted)throw e}}}
+  if(!base)return null;
+  const data=await robEnsembleRequest(base,{action:'rob-ensemble-config'},signal);
+  if(!data?.models||!ROB_ROLES.every(r=>typeof data.models[r]==='string'&&data.models[r]))return null;
+  return robEnsemble={base,models:data.models,version:data.version};
+}
+async function robEnsembleRequest(base,body,signal){
+  // A request without an answer after 10 minutes is sent again; only Stop, a lost network or an unavailable API
+  // ends the task (user rule, 2026-12-15).
+  for(;;){
+  const timer=new AbortController(),stop=()=>timer.abort(),t=setTimeout(stop,600000);signal?.addEventListener('abort',stop,{once:true});
+  let res;
+  try{res=await localFetch(base+'/model',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:'typesafe',...body}),signal:timer.signal});}
+  catch(e){if(signal?.aborted)throw new DOMException('Stopped','AbortError');if(isUnreachable(e)){robEnsemble=null;throw new Error(await explainUnreachable())}if(timer.signal.aborted)continue;throw e}
+  finally{clearTimeout(t);signal?.removeEventListener('abort',stop)}
+  let data;try{data=await res.json()}catch(_){throw new Error('The model service returned an unreadable reply (HTTP '+res.status+').')}
+  if(!res.ok)throw Object.assign(new Error(data.error||'Three-model request failed.'),{fatal:!!data.fatal,status:res.status});
+  return data;
+  }
+}
+// The final answer for one item from the three model answers: a transparent majority (two or more agreeing),
+// shown with the agreeing models; when all three differ, the tool's no-information code if it has one, else left
+// blank for the reviewer. Never a model average or a fabricated judgement — the reviewer confirms every result.
+function robCompose(item,perModel){
+  const codes=item.answers,norm=v=>codes.find(c=>c.toLowerCase()===String(v||'').trim().toLowerCase())||'';
+  const models={},votes=[];
+  for(const role of ROB_ROLES){const m=perModel[role];const a=m?norm(m.answer):'';
+    if(m&&a){models[role]={answer:a,reason:text(m.reason,500),confidence:m.confidence};votes.push({role,a});}
+    else models[role]=m?{answer:'',reason:text(m.reason,500)||'',invalid:true}:null;}
+  const neutral=codes.find(c=>ROB_NEUTRAL.test(c));
+  if(!votes.length)return {answer:neutral||'',reason:'No model returned a usable answer; assess this item manually.',models,conflict:false,omitted:!neutral};
+  const tally={};votes.forEach(v=>tally[v.a]=(tally[v.a]||0)+1);
+  const top=Object.entries(tally).sort((a,b)=>b[1]-a[1]),conflict=top.length>1;
+  if(top[0][1]>=2||votes.length===1){const code=top[0][0],agree=votes.filter(v=>v.a===code),differ=votes.filter(v=>v.a!==code);
+    const reason='Agreed by '+agree.map(v=>ROB_ROLE_NAME[v.role]).join(', ')+(differ.length?' ('+differ.map(v=>ROB_ROLE_NAME[v.role]+': '+(ANSWER_LABEL[v.a]||v.a)).join(', ')+' differed)':'')+'. '+(models[agree[0].role].reason||'');
+    return {answer:code,reason:text(reason,900),models,conflict,omitted:false};}
+  return {answer:neutral||'',reason:'The models disagreed ('+votes.map(v=>ROB_ROLE_NAME[v.role]+': '+(ANSWER_LABEL[v.a]||v.a)).join(', ')+'); review and decide.',models,conflict:true,omitted:!neutral};
 }
 async function runPool(items,n,fn,controller){
   let next=0,fatal=null,inARow=0;const failed=[];
@@ -646,6 +706,8 @@ const levelsOf=(tool,d)=>d?.levels||tool.levels;
 // Overall levels: computed (tool.overall), chosen by the reviewer (overallLevels), or none (noOverall).
 const overallLevels=tool=>tool.overallLevelsOut||tool.overallLevels||tool.levels;
 const ANSWER_LABEL={DY:'Definitely yes',DN:'Definitely no',Y:'Yes',PY:'Probably yes',PN:'Probably no',N:'No',NI:'No information',WN:'Weak no',SN:'Strong no',SY:'Strong yes',WY:'Weak yes',NA:'Not applicable'};
+const ROB_ROLES=['gpt','deepseek','jev'],ROB_ROLE_NAME={gpt:'GPT',deepseek:'DeepSeek',jev:'JEV'};
+const ROB_NEUTRAL=/^(ni|no information|unclear|do ?n['o]?t know|can['o]?t tell|not reported|insufficient information|no answer)$/i;
 const direction=a=>['Y','PY','SY','WY','DY'].includes(a)?'yes':['N','PN','SN','WN','DN'].includes(a)?'no':a==='NI'?'ni':'';
 
 /* ---------------- State ----------------
@@ -869,24 +931,41 @@ async function aiAssess(u,signal,corrections=[]){
   const ap=robActivePrompt(tool),items=allItems.filter(it=>robItemOn(tool,it.id));
   const tgt=targetAt(u.o),tlabel=targetLabel(tool,tgt);
   if(!items.length)return {tool:tool.id,answers:{},model:'none',prompt:ROB_PROMPT,promptHash:'',promptVersion:ap.version,evidence:'No signalling questions selected for assessment.',outcome:tgt.outcome,timepoint:tgt.timepoint,target:tgt,targetLabel:tlabel,at:now()};
-  const schema={type:'object',properties:{answers:{type:'array',items:{type:'object',properties:{id:{type:'string'},answer:{type:'string'},passage:{type:'string'},quote:{type:'string'},reason:{type:'string'}},required:['id','answer','passage','quote','reason']}}},required:['answers']};
-  const prompt=JSON.stringify({task:`Assess the risk of bias of ${tlabel?'the target "'+tlabel+'"':'this study'} with ${tool.name} (${tool.full}). Return JSON only.`,
-    assessmentTarget:toolUsesTargets(tool)?Object.fromEntries(targetFields(tool).map(f=>[f.key,tgt[f.key]||''])):{scope:'Whole study'},targetInstruction:tlabel?'Assess only this target. If it is not reported, state this; do not substitute another.':'Assess the whole study.',report:{title:r.title,year:r.year,journal:r.journal},questions:items,passages,
-    pilotCorrections:corrections,correctionUse:"Use corrections as assessment guidance, never as evidence about this report. Keep the selected tool and its answer codes.",
-    reminder:'Answer every question by id, using only these codes for each: '+[...new Set(items.flatMap(i=>i.answers))].join(', ')+'. NI when the passages do not say.',
-    answerFormat:{answers:items.map(i=>({id:i.id,answer:i.answers.join(' | '),passage:'passage id',quote:'exact words copied from that passage, or empty',reason:'one short sentence'}))}});
-  const {value,model}=await pilotModelJSON([{role:'system',content:ap.system},{role:'user',content:prompt}],schema,signal);
-  const corpus=squash(doc.fullText),answers={};
-  for(const it of Array.isArray(value?.answers)?value.answers:[]){
-    const id=String(it?.id||'').trim(),item=items.find(i=>i.id===id);if(!item)continue;
-    const ans=item.answers.find(x=>x.toLowerCase()===String(it.answer||'').trim().toLowerCase());if(!ans)continue;
-    const quote=text(it.quote,600).trim(),found=!!quote&&corpus.includes(squash(quote));
-    answers[id]={answer:ans,passage:text(it.passage,20),quote:found?quote:'',quoteMissing:!!quote&&!found,reason:text(it.reason,500)};
+  const assessmentTarget=toolUsesTargets(tool)?Object.fromEntries(targetFields(tool).map(f=>[f.key,tgt[f.key]||''])):{scope:'Whole study'};
+  const targetInstruction=tlabel?'Assess only this target. If it is not reported, state this; do not substitute another.':'Assess the whole study.';
+  const answers={};let model;
+  const ready=await robEnsembleReady(signal).catch(()=>null);
+  if(ready){
+    // Three models (GPT, DeepSeek, JEV) each assess every item; the final answer is a transparent majority.
+    const data=await robEnsembleRequest(ready.base,{action:'rob-ensemble-run',version:ready.version,models:ready.models,
+      system:ap.system,toolName:tool.name,toolFull:tool.full,target:tlabel,assessmentTarget,targetInstruction,
+      report:{title:r.title,year:r.year,journal:r.journal},
+      questions:items.map(i=>({id:i.id,domain:i.domain,text:i.question,options:i.answers})),passages,corrections},signal);
+    for(const item of items){
+      const c=robCompose(item,{gpt:data.gpt?.answers?.[item.id],deepseek:data.deepseek?.answers?.[item.id],jev:data.jev?.answers?.[item.id]});
+      answers[item.id]={answer:c.answer,reason:c.reason,passage:'',quote:'',quoteMissing:false,conflict:c.conflict,omitted:c.omitted,models:c.models};
+    }
+    model=ROB_ROLES.map(role=>ROB_ROLE_NAME[role]+' '+(data.models?.[role]||'')).join(', ');
+  }else{
+    // No three-model backend reachable: one local model answers; the three model columns show "not run".
+    const schema={type:'object',properties:{answers:{type:'array',items:{type:'object',properties:{id:{type:'string'},answer:{type:'string'},reason:{type:'string'}},required:['id','answer','reason']}}},required:['answers']};
+    const prompt=JSON.stringify({task:`Assess the risk of bias of ${tlabel?'the target "'+tlabel+'"':'this study'} with ${tool.name} (${tool.full}). Return JSON only.`,
+      assessmentTarget,targetInstruction,report:{title:r.title,year:r.year,journal:r.journal},questions:items,passages,
+      pilotCorrections:corrections,correctionUse:"Use corrections as assessment guidance, never as evidence about this report. Keep the selected tool and its answer codes.",
+      reminder:'Answer every question by id, using only these codes for each: '+[...new Set(items.flatMap(i=>i.answers))].join(', ')+'. Use the no-information code when the passages do not say.',
+      answerFormat:{answers:items.map(i=>({id:i.id,answer:i.answers.join(' | '),reason:'one short sentence'}))}});
+    const {value,model:single}=await pilotModelJSON([{role:'system',content:ap.system},{role:'user',content:prompt}],schema,signal);
+    model=single;
+    for(const it of Array.isArray(value?.answers)?value.answers:[]){
+      const id=String(it?.id||'').trim(),item=items.find(i=>i.id===id);if(!item)continue;
+      const ans=item.answers.find(x=>x.toLowerCase()===String(it.answer||'').trim().toLowerCase());if(!ans)continue;
+      answers[id]={answer:ans,reason:text(it.reason,500),passage:'',quote:'',quoteMissing:false,conflict:false,models:{gpt:null,deepseek:null,jev:null}};
+    }
   }
   // A model may omit an item. If the tool has a neutral code (NI/Unclear/Can't tell/…) use it; otherwise
   // leave the item unanswered and flagged for manual review — never abort the whole assessment.
-  for(const item of items)if(!answers[item.id]){const unknown=item.answers.find(x=>/^(ni|no information|unclear|do ?n['o]?t know|can['o]?t tell|not reported|insufficient information|no answer)$/i.test(String(x).trim()));answers[item.id]=unknown?{answer:unknown,reason:'No answer returned by the model.',quote:'',passage:'',quoteMissing:true}:{answer:'',reason:'Not answered by the model; answer this item manually.',quote:'',passage:'',quoteMissing:true,omitted:true};}
-  return {tool:tool.id,answers,model,prompt:ROB_PROMPT,promptHash:fingerprint([ap.system,prompt]),promptVersion:ap.version,evidence:ev.method,outcome:tgt.outcome,timepoint:tgt.timepoint,target:tgt,targetLabel:tlabel,at:now()};
+  for(const item of items)if(!answers[item.id]){const unknown=item.answers.find(x=>ROB_NEUTRAL.test(String(x).trim()));answers[item.id]=unknown?{answer:unknown,reason:'No answer returned by the model.',quote:'',passage:'',quoteMissing:false,conflict:false,models:{gpt:null,deepseek:null,jev:null}}:{answer:'',reason:'Not answered by the model; answer this item manually.',quote:'',passage:'',quoteMissing:false,conflict:false,omitted:true,models:{gpt:null,deepseek:null,jev:null}};}
+  return {tool:tool.id,answers,model,prompt:ROB_PROMPT,promptHash:fingerprint([ap.system,ready?'ensemble':'single',JSON.stringify(items),tlabel]),promptVersion:ap.version,evidence:ev.method,outcome:tgt.outcome,timepoint:tgt.timepoint,target:tgt,targetLabel:tlabel,at:now()};
 }
 function toolDescription(id,d){
  const specific={nos:'For cohort and case-control studies; not a generic tool for every non-randomised design.', 'jbi-cohort':'For cohort studies, focusing on selection, confounding, follow-up and outcome measurement.', 'jbi-cs':'For case series. Individual case reports require a case-report-specific checklist.', 'robinse':'For observational studies of exposures.',quadasc:'For comparative diagnostic accuracy; considers bias in comparisons between tests.',amstar2:'For systematic reviews of healthcare interventions, including randomised and non-randomised studies.',robis:'For risk of bias in systematic reviews.',probast:'For prediction model development or evaluation, including AI models.',syrcle:'For risk of bias in animal intervention studies.',axis:'For cross-sectional studies; no overall numerical score.', 'jbi-prev':'For studies estimating prevalence.', 'casp-qual':'For qualitative research.'};
@@ -935,7 +1014,7 @@ function fillItemsDialog(tool){
   const c=robItemCount(tool);$('items-count').textContent=c.on+' of '+c.all+' selected';
 }
 function assessmentItems(tool){return domainsOf(tool).flatMap(d=>[...d.questions.map(q=>({id:q.id,label:d.name+' · '+q.id+': '+q.text,options:optsOf(tool,q)})),...(guided(d)?[{id:d.id,label:d.name,options:levelsOf(tool,d)}]:[])]).concat(tool.overallLevels&&!tool.overall?[{id:'__overall',label:'Overall appraisal',options:tool.overallLevels}]:[]);}
-function assessmentRows(value){const tool=TOOLS[value.tool];return tool?assessmentItems(tool).map(item=>{const a=value.answers[item.id]||{};return {path:['answers',item.id,'answer'],label:item.label,options:item.options,value:a.answer||'',quote:a.quote,passage:a.passage,reason:a.reason,quoteMissing:a.quoteMissing};}):[];}
+function assessmentRows(value){const tool=TOOLS[value.tool];return tool?assessmentItems(tool).map(item=>{const a=value.answers[item.id]||{};return {path:['answers',item.id,'answer'],label:item.label,options:item.options,value:a.answer||'',quote:a.quote,passage:a.passage,reason:a.reason,quoteMissing:a.quoteMissing,models:a.models||null,conflict:!!a.conflict};}):[];}
 function validateAssessment(value){const tool=TOOLS[value.tool];if(!tool)throw Error('Unknown assessment tool.');for(const item of assessmentItems(tool)){const a=value.answers[item.id]?.answer;if(a!==undefined&&a!==''&&!item.options.includes(a))throw Error('Choose an allowed answer for '+item.id+'.');}}
 function assessmentSummary(value){const tool=TOOLS[value.tool],j=aiJudgements(tool,{ai:value});return `<p class="hint">${esc(tool.name)} · ${j.domains.map(d=>esc(d.id)+': '+esc(d.level||'Needs review')).join(' · ')}${j.none?'':' · Overall: '+esc(j.overall||'Needs review')}</p>`;}
 function flowRecords(){return units().map(u=>{const lbl=outcomeLabel(u.o);return {...recBy(u.uid),uid:u.key,title:recBy(u.uid).title+(lbl?' · '+lbl:'')};});}
@@ -943,7 +1022,8 @@ function unitFromKey(key){const [uid,o]=key.split('|');return {uid,o:+o,key};}
 function exportAssessmentFlow(part,round){
  const entries=part==='pilot'?(round?.ids||[]).map(key=>({key,value:round.entries[key]?.review?.corrected||round.entries[key]?.draft?.value,status:round.entries[key]?.review?.decision||'AI draft',note:round.entries[key]?.review?.note||''})):units().map(u=>{const x=ws.assess[u.key];return {key:u.key,value:x?.ai?{...x.ai,answers:Object.fromEntries(Object.entries(x.ai.answers).map(([id,a])=>[id,{...a,answer:finalAnswers(x)[id]||a.answer}]))}:null,status:x?.confirmed?'Confirmed':'AI draft',note:''};});
  const usable=entries.filter(e=>e.value);if(!usable.length)throw Error('No assessment results to export yet.');
- const sheets=[...new Set(usable.map(e=>e.value.tool))].map(id=>({name:TOOLS[id].name.replace(/[\\/?*:\[\]]/g,' ').slice(0,31),rows:[['Tool',TOOLS[id].name],['Stage',part==='pilot'?'Pilot assess':'Main assess'],['ID','Study','Target','Item','Answer','Reason','Quotation','Passage','Review','Correction'],...usable.filter(e=>e.value.tool===id).flatMap(e=>{const u=unitFromKey(e.key),r=recBy(u.uid);const tool=TOOLS[e.value.tool],j=part==='main'&&ws.assess[e.key]?judgements(tool,ws.assess[e.key]):aiJudgements(tool,{ai:e.value});const rows=assessmentRows(e.value).map(x=>[r?.sourceNumber||u.uid,r?.title||u.uid,(e.value.targetLabel||targetLabelAt(TOOLS[e.value.tool],u.o)||''),x.label,ANSWER_LABEL[x.value]||x.value,x.reason,x.quote,x.passage,e.status,e.note]);for(const d of j.domains)rows.push([r?.sourceNumber||u.uid,r?.title||u.uid,(e.value.targetLabel||targetLabelAt(TOOLS[e.value.tool],u.o)||''),'Domain: '+d.id,d.level||'Needs review',d.reason||'', '', '',e.status,e.note]);if(!j.none)rows.push([r?.sourceNumber||u.uid,r?.title||u.uid,(e.value.targetLabel||targetLabelAt(TOOLS[e.value.tool],u.o)||''),'Overall',j.overall||'Needs review',j.overallReason||'', '', '',e.status,e.note]);if(e.value.evidence)rows.push([r?.sourceNumber||u.uid,r?.title||u.uid,(e.value.targetLabel||targetLabelAt(TOOLS[e.value.tool],u.o)||''),'Evidence retrieval',e.value.evidence,'', '', '',e.status,e.note]);return rows;})]}));
+ const modelCell=(models,role)=>{const m=models&&models[role];return m&&m.answer?(ANSWER_LABEL[m.answer]||m.answer)+(m.reason?' — '+m.reason:''):'—';};
+ const sheets=[...new Set(usable.map(e=>e.value.tool))].map(id=>({name:TOOLS[id].name.replace(/[\\/?*:\[\]]/g,' ').slice(0,31),rows:[['Tool',TOOLS[id].name],['Stage',part==='pilot'?'Pilot assess':'Main assess'],['ID','Study','Target','Item','Final answer','Final reason','GPT','DeepSeek','JEV','Review','Correction'],...usable.filter(e=>e.value.tool===id).flatMap(e=>{const u=unitFromKey(e.key),r=recBy(u.uid);const tool=TOOLS[e.value.tool],j=part==='main'&&ws.assess[e.key]?judgements(tool,ws.assess[e.key]):aiJudgements(tool,{ai:e.value});const rows=assessmentRows(e.value).map(x=>[r?.sourceNumber||u.uid,r?.title||u.uid,(e.value.targetLabel||targetLabelAt(TOOLS[e.value.tool],u.o)||''),x.label,ANSWER_LABEL[x.value]||x.value,x.reason,modelCell(x.models,'gpt'),modelCell(x.models,'deepseek'),modelCell(x.models,'jev'),e.status,e.note]);for(const d of j.domains)rows.push([r?.sourceNumber||u.uid,r?.title||u.uid,(e.value.targetLabel||targetLabelAt(TOOLS[e.value.tool],u.o)||''),'Domain: '+d.id,d.level||'Needs review',d.reason||'', '', '', '',e.status,e.note]);if(!j.none)rows.push([r?.sourceNumber||u.uid,r?.title||u.uid,(e.value.targetLabel||targetLabelAt(TOOLS[e.value.tool],u.o)||''),'Overall',j.overall||'Needs review',j.overallReason||'', '', '', '',e.status,e.note]);if(e.value.evidence)rows.push([r?.sourceNumber||u.uid,r?.title||u.uid,(e.value.targetLabel||targetLabelAt(TOOLS[e.value.tool],u.o)||''),'Evidence retrieval',e.value.evidence,'', '', '', '',e.status,e.note]);return rows;})]}));
  download('AIM-STEP-'+part+'-assess-'+Date.now()+'.xlsx',AimstepExtractionResults.mime,AimstepExtractionResults.workbook(sheets));
 }
 function outcomeLabel(i){return targetLabelAt(currentToolObj(),i);}
