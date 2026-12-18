@@ -42,11 +42,12 @@ assert(term('biologic').reasons.includes('negated_in_source'),'a term the source
 assert.equal(term('psoriatic arthritides').source.kind,'author');
 assert.equal(checked.relations[0].type,'alternatives');
 
-// Section 9, case 1: a development code with only a model suggestion, and a vocabulary service that timed out.
+// Section 9, case 1: a development code with only a model suggestion (decision B: kept as a usable suggestion,
+// flagged unsourced_suggestion), and a vocabulary service that timed out (an unverified heading stays held).
 const project={input,scope:{platforms:['pubmed','ovid_medline','embase_com','europepmc','central']},...checked};
 P.applyVocabulary(term('Arthritis, Psoriatic'),{status:'unavailable'});
 P.routeAll(project);
-assert.equal(term('AIN457').status,'pending_source');assert.deepEqual(term('AIN457').route_reasons,['missing_source']);
+assert.equal(term('AIN457').status,'usable');assert.deepEqual(term('AIN457').route_reasons,['missing_source','unsourced_suggestion']);
 assert.equal(term('Arthritis, Psoriatic').status,'unassessed');assert(term('Arthritis, Psoriatic').route_reasons.includes('vocabulary_unavailable'));
 assert.equal(term('PsA').status,'needs_author');
 // Both can be continued by the author: accepting a code with its source, retrying the vocabulary.
@@ -101,7 +102,8 @@ assert.equal(JSON.stringify(tg.map(g=>[g.truncated,g.covers.length])),'[["exerci
   terms:[['psoriatic',line2],['psoriatic oligoarthritis',line2],['Arthritis, Psoriatic','1 exp Arthritis, Psoriatic/'],['rheumatoid arthritis',line2]]
    .map(([t,q])=>({element_id:'e',term:t,relation:'synonym',vocabulary:'free_text',source_id:'CR1',quote:q}))};
  const checkedRef=P.routeAll(P.checkAnswer(ref,refInput,{references:refs}));
- assert.deepEqual(checkedRef.terms.map(t=>[t.term,t.status,t.source.kind]),[['psoriatic','needs_author','reference'],['psoriatic oligoarthritis','usable','reference'],['Arthritis, Psoriatic','usable','reference'],['rheumatoid arthritis','pending_source','reference']]);
+ // 'rheumatoid arthritis' is not in the quoted strategy line (term_not_in_quote); decision B keeps it as a usable suggestion.
+ assert.deepEqual(checkedRef.terms.map(t=>[t.term,t.status,t.source.kind]),[['psoriatic','needs_author','reference'],['psoriatic oligoarthritis','usable','reference'],['Arthritis, Psoriatic','usable','reference'],['rheumatoid arthritis','usable','reference']]);
  assert(P.strategyNames('3 (randomi?ed adj3 trial$).tw.','randomised trials')&&!P.strategyNames(line2,'psoriasis vulgaris'));
 }
 console.log('PASS search v2 pipeline: elements, routing, vocabulary, recall, reconciliation, late replies, spelling variants, truncation, reference strategies');

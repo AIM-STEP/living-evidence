@@ -16,7 +16,7 @@ from pathlib import Path
 import eligibility_extract as ee
 import typesafe_model as ts
 
-VERSION = 'search-extract-v1'
+VERSION = 'search-extract-v2'
 CONFIG_PATH = Path(__file__).resolve().parents[2] / 'private' / 'search-strategy.json'
 DEFAULT_MODEL = 'gpt-6-luna'
 FIELDS = ['population', 'condition', 'intervention', 'exposure', 'comparator', 'outcome', 'concept', 'context',
@@ -29,9 +29,10 @@ SYSTEM = """You plan the concepts of a bibliographic database search for an evid
 1. elements: one element per searchable concept named in the criteria (for example the condition or population, the intervention or exposure, the comparator, outcomes, study design). For each element give field, a short label, the criterion_ids it comes from, and quote: the shortest exact passage of one criterion that names it, copied character by character.
  - Name an element only when a criterion states it. Do not add concepts, outcomes, designs or limits that the criteria do not state.
  - An exclusion criterion is an element with direction exclude; an inclusion criterion has direction include.
-2. terms: for each element, the words a database record would use for it: the source wording, synonyms, spelling variants (British and American), abbreviations, brand names, development codes, and narrower terms that the concept clearly covers.
+2. terms: for each element, the words a database record would use for it: the source wording, synonyms, spelling variants (British and American), abbreviations, brand names, development codes, and narrower terms that the concept clearly covers. Be generous with synonyms and variants (aim for several per element, not only the source wording), so the search is sensitive; the program flags any term it cannot source for the reviewer to check.
  - relation: how the term relates to the element. quote: the exact passage of a criterion, an author term or a seed record that contains the term; empty when the term is your own suggestion. source_id: the id of that criterion, author term list or seed record; empty when quote is empty.
  - vocabulary: mesh_descriptor or mesh_supplementary only for a term you believe is a MeSH heading or a MeSH supplementary concept name, spelled exactly; emtree for an Emtree preferred term; otherwise free_text. The program checks each against the vocabulary.
+ - Also propose the MeSH heading(s) that index each element even when the criteria do not use those exact words: give each as a term with vocabulary mesh_descriptor (or mesh_supplementary), spelled exactly as the MeSH heading, with an empty quote and source_id. For a compound concept give each component heading (home-based balance training: Postural Balance, Exercise Therapy; older adults: Aged). The program verifies each against MeSH and keeps only the real ones, so propose the plausible ones rather than omitting them.
  - ambiguity: when an abbreviation or term has more than one meaning that would retrieve different records (for example a short abbreviation used in other diseases), give each reading in readings. Otherwise null.
 3. relations: how elements combine. alternatives: elements that are alternatives (the text says A or B), so a study needs only one of them; all_required: elements that a study must all match. Give the quote that states the relation. Leave relations empty when the criteria state none.
 4. source_language: the BCP 47 tag of the criteria text (for example en). Write every term in the language of the criteria text. Do not translate: translation is done by a separate local model."""

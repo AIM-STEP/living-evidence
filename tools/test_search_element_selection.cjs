@@ -36,8 +36,8 @@ ctx.extractSearchWords=async payload=>{payloads.push(payload);return {provider:'
  assert.equal(concept.mesh,'Arthritis, Psoriatic','a verified MeSH heading goes to the MeSH list');
  assert.match(result.notes.get('p'),/Adults is left to screening/);
  assert.match(result.notes.get('p'),/PsA \(.*more than one meaning/);
- assert.equal(JSON.stringify(second.terms.split('\n')),JSON.stringify(['secukinumab','ixekizumab']));
- assert.match(result.notes.get('i'),/Cosentyx \(no source/);
+ assert.equal(JSON.stringify(second.terms.split('\n')),JSON.stringify(['secukinumab','Cosentyx','ixekizumab']),'an unsourced brand name is added as a suggestion (decision B)');
+ assert.match(result.notes.get('i'),/Added as model suggestions not found in your criteria.*Cosentyx/);
  assert.equal(JSON.stringify(ctx.state.wordRelations.map(r=>r.concepts)),'[]','alternatives inside one element need no group');
  assert.equal(concept.wordAudit.model,'gpt-6-luna');assert.equal(JSON.stringify(concept.wordAudit.finalHeadings),'["Arthritis, Psoriatic"]','verified headings are not marked Unverified');assert(concept.wordAudit.terms.some(t=>t.term==='PsA'&&t.status==='needs_author'));
  // Truncation: drug names are not truncated; a truncation tripling the PubMed records is held and named.
@@ -67,7 +67,7 @@ ctx.extractSearchWords=async payload=>{payloads.push(payload);return {provider:'
  assert.equal(payloads[1].reference_strategies[0].id,'CR1');
  assert.deepEqual(JSON.parse(JSON.stringify(concept.wordAudit.cochrane.terms)),[{term:'psoriatic arthropathy',review:'CR1',line:'2 (psoria* adj5 arthropath*).tw.'}]);
  assert.equal(concept.wordAudit.cochrane.reviews[0].pmcid,'PMC1');assert(!('text' in concept.wordAudit.cochrane.reviews[0]));
- assert(/psoriatic arthr/.test(concept.terms));assert.match(withRef.notes.get('p'),/psoriasis arthritica \(no source/);
+ assert(/psoriatic arthr/.test(concept.terms));assert.match(withRef.notes.get('p'),/Added as model suggestions not found in your criteria.*psoriasis arthritica/);
  assert.equal(withRef.cochrane.reviews.length,1);
  assert(!/\[|\]/.test(concept.terms),'a word with database syntax is left out');assert.match(withRef.notes.get('p'),/Not added \(database syntax in the word\): psoriatic arthropathy\[tiab\]/);
  ctx.cochraneStrategies=async()=>{throw new Error('PubMed did not answer')};payloads=[];concept.terms='';

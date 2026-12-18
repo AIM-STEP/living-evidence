@@ -222,7 +222,11 @@ function route(term){
  if(['ambiguous','negated_in_source','short_abbreviation','scope_change','part_of_proximity'].some(r=>reasons.includes(r)))return {status:'needs_author',reasons};
  const vocabularySource=v.status==='verified';
  const sourceOk=!['missing_source','quote_not_located','term_not_in_quote'].some(r=>reasons.includes(r));
- if(!sourceOk&&!vocabularySource)return {status:reasons.includes('vocabulary_unavailable')?'unassessed':'pending_source',reasons};
+ // Author decision 2026-12-18 (B): a model-suggested free-text term with no source is kept as a usable
+ // suggestion, flagged unsourced_suggestion so the page names it for verification, rather than held back — this
+ // enriches synonyms. A claimed heading whose MeSH lookup was unavailable still stays held: an unverified
+ // heading must not be emitted.
+ if(!sourceOk&&!vocabularySource)return reasons.includes('vocabulary_unavailable')?{status:'unassessed',reasons}:{status:'usable',reasons:[...reasons,'unsourced_suggestion']};
  if(reasons.includes('trial_incomplete'))return {status:'unassessed',reasons};
  // A claimed heading not in the vocabulary may still be kept as free text when its wording has a source.
  if(v.status==='unchecked'&&v.claimed!=='free_text')return {status:'unassessed',reasons:[...reasons,'vocabulary_unchecked']};
