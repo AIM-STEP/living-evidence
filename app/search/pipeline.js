@@ -5,7 +5,7 @@
  * Nothing here calls a network service; app/search/sources.js does. */
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.AIMSTEPSearchPipeline=api;})(typeof window==='object'?window:globalThis,function(){
 'use strict';
-const VERSION='search-strategy-v2-2026-12-15';
+const VERSION='search-strategy-v2-2026-12-18-abc';
 const CORE_FIELDS=['population','condition','intervention','exposure','concept','phenomenon'];
 const FIELD_LABEL={population:'Population',condition:'Condition',intervention:'Intervention',exposure:'Exposure',comparator:'Comparator',
  outcome:'Outcome',concept:'Concept',context:'Context',phenomenon:'Phenomenon of interest',study_design:'Study design',setting:'Setting',other:'Other'};

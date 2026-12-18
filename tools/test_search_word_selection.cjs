@@ -15,7 +15,7 @@ const ctx=vm.createContext({$,state:{concepts:[],dismissedCriteria:['INC-02'],qu
  notice:(id,text,kind)=>notices.push([id,text,kind]),checkUpstream(){},validateLimits(){},setGenerating(){},renderStrategyTiming(){},strategyProgress(){},checkRecall:async()=>{},
  isUnreachable:()=>false,explainUnreachable:async()=>'',now:()=> 'synthetic',SP:{VERSION:'v2'},countQueries:async()=>[],machineStrategies:async()=>({pubmed:{text:'#1 new'}}),fillChineseTerms:async()=>{},
 
- fillConceptWords:async()=>{fills++;for(const c of ctx.state.concepts){c.terms=c.label==='Study design'?'':'word';c.expansionStale=false;c.wordAudit={ruleKey:ctx.wordRuleKey(c)};}return {notes:new Map([['x','Adults is left to screening.']])};}});
+ fillConceptWords:async()=>{fills++;for(const c of ctx.state.concepts){c.terms=c.label==='Study design'?'':'word';c.expansionStale=false;c.wordAudit={ruleKey:ctx.wordRuleKey(c),version:ctx.SP.VERSION};}return {notes:new Map([['x','Adults is left to screening.']])};}});
 vm.runInContext(code.replace(/^const frameworkElements=/,'var frameworkElements=').replace('const wordRuleKey=','var wordRuleKey='),ctx);
 (async()=>{
  ctx.renderConcepts();
