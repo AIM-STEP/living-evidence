@@ -353,11 +353,11 @@ th{background:#f4f4f4}
 <script src="app/study-links.js?v=study-links-v1"></script>
 <script src="app/extraction-sources.js?v=1"></script>
 <script src="app/extraction-results.js?v=20261116-study-links"></script>
-<script src="app/rob-workflow.js?v=20261218-criteria-release-110"></script>
+<script src="app/rob-workflow.js?v=20261218-criteria-release-111"></script>
 <script src="app/extraction-form-import.js?v=4"></script>
 <script src="app/rob-outcome-sources.js?v=1"></script>
-<script src="app/rob-tool-prompts.js?v=20261215-criteria-release-110"></script>
-<script src="app/rob-pdf-evidence.js?v=20261218-criteria-release-110"></script>
+<script src="app/rob-tool-prompts.js?v=20261215-criteria-release-111"></script>
+<script src="app/rob-pdf-evidence.js?v=20261218-criteria-release-111"></script>
 <script>
 window.AIMSTEPProjectAccess?.run(function(){
 
@@ -1347,7 +1347,7 @@ async function openReader(uid,original=false){
   if(original&&doc.pdf){readerObjectUrl=URL.createObjectURL(doc.pdf);$('reader-body').hidden=true;$('reader-pdf-frame').hidden=false;$('reader-pdf-frame').src=readerObjectUrl;$('reader-open-pdf').hidden=true;$('reader').showModal();return;}
   const sideItems=rg=>rg.anns.map(a=>`<div class="ev-dom"><b>${esc(a.domain)}</b>${a.items.map(it=>`<div class="ev-ans"><span class="ev-id">${esc(it.id)}</span> <b>${esc(ANSWER_LABEL[it.answer]||it.answer||'—')}</b>${it.reason?`<span class="ev-reason">${esc(it.reason)}</span>`:''}</div>`).join('')}</div>`).join('');
   // Original PDF with highlighted evidence + a side panel of AI judgements.
-  if(doc.pdf&&root.AimstepRobPdfEvidence){
+  if(doc.pdf&&window.AimstepRobPdfEvidence){
     $('reader-open-pdf').hidden=false;
     const side=ai?(regions.length?`<p class="hint">AI evidence — click an entry to jump to the highlight on the PDF.</p>${regions.map(rg=>`<button type="button" class="pdfev-jump" data-jump="${rg.k}"><span class="muted">p.${rg.page}</span>${sideItems(rg)}</button>`).join('')}`:'<p class="hint">No evidence passages were recorded for this assessment — run a fresh assessment to see them.</p>'):'<p class="hint">No AI assessment to annotate for this study yet.</p>';
     $('reader-body').innerHTML=`<div class="pdfev-wrap"><div class="pdfev-doc" id="pdfev-doc"><p class="hint">Rendering the original PDF…</p></div><aside class="pdfev-side" id="pdfev-side">${side}</aside></div>`;
