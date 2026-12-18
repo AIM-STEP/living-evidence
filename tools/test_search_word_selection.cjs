@@ -13,7 +13,7 @@ const ctx=vm.createContext({$,state:{concepts:[],dismissedCriteria:['INC-02'],qu
  currentFramework:()=> 'PICO',renderFrameworkOptions(){},renderStrategies(){},saveDraft(){},toast(){},fingerprint:v=>JSON.stringify(v),lines:v=>String(v||'').split('\n').filter(Boolean),
  globalThis:{},localStorage:{},scope:'synthetic',busy:false,generating:false,strategyStartedAt:null,modelController:null,AbortController,Date,
  notice:(id,text,kind)=>notices.push([id,text,kind]),checkUpstream(){},validateLimits(){},setGenerating(){},renderStrategyTiming(){},strategyProgress(){},checkRecall:async()=>{},
- isUnreachable:()=>false,explainUnreachable:async()=>'',now:()=> 'synthetic',SP:{VERSION:'v2'},countQueries:async()=>[],machineStrategies:async()=>({pubmed:{text:'#1 new'}}),
+ isUnreachable:()=>false,explainUnreachable:async()=>'',now:()=> 'synthetic',SP:{VERSION:'v2'},countQueries:async()=>[],machineStrategies:async()=>({pubmed:{text:'#1 new'}}),fillChineseTerms:async()=>{},
 
  fillConceptWords:async()=>{fills++;for(const c of ctx.state.concepts){c.terms=c.label==='Study design'?'':'word';c.expansionStale=false;c.wordAudit={ruleKey:ctx.wordRuleKey(c)};}return {notes:new Map([['x','Adults is left to screening.']])};}});
 vm.runInContext(code.replace(/^const frameworkElements=/,'var frameworkElements=').replace('const wordRuleKey=','var wordRuleKey='),ctx);
