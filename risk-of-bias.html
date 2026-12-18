@@ -178,6 +178,20 @@ th{background:#f4f4f4}
 .ev-note .ev-dom{margin:0 0 6px}.ev-note .ev-dom:last-child{margin:0}.ev-note .ev-dom>b{display:block;color:var(--plum);margin-bottom:2px}
 .ev-ans{margin:1px 0}.ev-ans .ev-id{display:inline-block;min-width:28px;color:var(--ink2);font-weight:600}.ev-ans .ev-reason{display:block;color:var(--ink2);font-size:10.5px;line-height:1.35}
 @media(max-width:760px){.ev-note{flex:1 1 100%;max-width:none}}
+/* Original PDF with highlighted AI evidence + side panel of AI judgements. */
+.pdfev-wrap{display:flex;gap:12px;align-items:flex-start}
+.pdfev-doc{flex:1 1 auto;min-width:0;max-height:72vh;overflow:auto;background:#f0f1f5;padding:8px;border-radius:6px;text-align:center}
+.pdfev-page{position:relative;margin:0 auto 12px;box-shadow:0 1px 5px rgba(0,0,0,.25);background:#fff}
+.pdfev-page canvas{display:block}
+.pdfev-hl{position:absolute;background:rgba(245,196,0,.38);border-radius:1px;cursor:pointer;mix-blend-mode:multiply}
+.pdfev-hl:hover{background:rgba(245,150,0,.5)}
+.pdfev-hl.flash{animation:pdfevflash 1.3s ease}
+@keyframes pdfevflash{0%,100%{background:rgba(245,196,0,.38)}35%{background:rgba(240,110,0,.75);box-shadow:0 0 0 2px rgba(240,110,0,.6)}}
+.pdfev-side{flex:0 0 240px;max-width:260px;align-self:stretch;max-height:72vh;overflow:auto;font-size:12px}
+.pdfev-side .pdfev-jump{display:block;width:100%;text-align:left;background:#f6f7fb;border:1px solid var(--line);border-radius:6px;padding:7px 9px;margin:0 0 8px;cursor:pointer;font:inherit;font-size:11.5px}
+.pdfev-side .pdfev-jump:hover{border-color:var(--plum);background:var(--pale)}
+.pdfev-side .pdfev-jump .ev-dom{margin:3px 0 0}.pdfev-side .pdfev-jump .ev-dom>b{color:var(--plum)}
+@media(max-width:760px){.pdfev-wrap{flex-direction:column}.pdfev-side{flex:1 1 100%;max-width:none;max-height:none}.pdfev-doc{max-height:60vh;width:100%}}
 .assign-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:8px;align-items:center;margin:8px 0;font-size:12px}.ft-reason{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:700;margin:-4px 0 6px}
 .prisma th{font-weight:400;text-align:left}.prisma th.indent{padding-left:28px;color:var(--muted)}.prisma{max-width:520px}
 .full-feed .feed-pass{width:64px;white-space:nowrap}
@@ -334,15 +348,16 @@ th{background:#f4f4f4}
 </div>
 </div>
 </main>
-<dialog id="reader" class="dialog reader-dialog" aria-labelledby="reader-title"><div class="panel-head"><h2 id="reader-title" data-ui-localize>Full text</h2><div class="toolbar"><button class="btn small" type="button" id="reader-open-pdf" hidden data-ui-localize>Open original PDF</button><button class="btn small" type="button" id="close-reader" data-ui-localize>Close</button></div></div><div class="panel-body reader-body" id="reader-body"></div><iframe id="reader-pdf-frame" title="Original PDF" hidden></iframe></dialog>
+<dialog id="reader" class="dialog reader-dialog" aria-labelledby="reader-title"><div class="panel-head"><h2 id="reader-title" data-ui-localize>Full text</h2><div class="toolbar"><button class="btn small" type="button" id="reader-open-pdf" hidden data-ui-localize>Plain PDF</button><button class="btn small" type="button" id="close-reader" data-ui-localize>Close</button></div></div><div class="panel-body reader-body" id="reader-body"></div><iframe id="reader-pdf-frame" title="Original PDF" hidden></iframe></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="app/study-links.js?v=study-links-v1"></script>
 <script src="app/extraction-sources.js?v=1"></script>
 <script src="app/extraction-results.js?v=20261116-study-links"></script>
-<script src="app/rob-workflow.js?v=20261218-criteria-release-108"></script>
+<script src="app/rob-workflow.js?v=20261218-criteria-release-109"></script>
 <script src="app/extraction-form-import.js?v=4"></script>
 <script src="app/rob-outcome-sources.js?v=1"></script>
-<script src="app/rob-tool-prompts.js?v=20261215-criteria-release-108"></script>
+<script src="app/rob-tool-prompts.js?v=20261215-criteria-release-109"></script>
+<script src="app/rob-pdf-evidence.js?v=20261218-criteria-release-109"></script>
 <script>
 window.AIMSTEPProjectAccess?.run(function(){
 
@@ -1280,7 +1295,8 @@ function bind(){
   $('assess').addEventListener('change',e=>{const n=e.target.closest('[data-note]');if(!n||!current)return;const x=assessOf(current);x.notes[n.dataset.note]=n.value.trim();save()});
   $('close-reader').addEventListener('click',()=>$('reader').close());
   $('reader-open-pdf').addEventListener('click',()=>{if(!readerDoc?.pdf)return;if(readerObjectUrl)URL.revokeObjectURL(readerObjectUrl);readerObjectUrl=URL.createObjectURL(readerDoc.pdf);$('reader-body').hidden=true;$('reader-pdf-frame').hidden=false;$('reader-pdf-frame').src=readerObjectUrl;$('reader-open-pdf').hidden=true;});
-  $('reader').addEventListener('close',()=>{if(readerObjectUrl)URL.revokeObjectURL(readerObjectUrl);readerObjectUrl=null;$('reader-pdf-frame').removeAttribute('src');});
+  $('reader').addEventListener('close',()=>{if(readerAbort)readerAbort.abort();if(readerObjectUrl)URL.revokeObjectURL(readerObjectUrl);readerObjectUrl=null;$('reader-pdf-frame').removeAttribute('src');});
+  $('reader-body').addEventListener('click',e=>{const j=e.target.closest('[data-jump]');if(j)flashRegion(+j.dataset.jump);});
   let refreshTimer;
   const refresh=()=>{clearTimeout(refreshTimer);if(!document.hidden)refreshTimer=setTimeout(()=>importStudies().catch(e=>showNotice('source-notice','Could not refresh included studies: '+e.message,'error')),1200);};
   window.addEventListener('focus',refresh);window.addEventListener('storage',refresh);document.addEventListener('visibilitychange',refresh);
@@ -1309,21 +1325,43 @@ function evidenceAnnotations(ai){
   }
   return by;
 }
+let readerAbort=null;
+function flashRegion(k){const el=$('pdfev-doc')?.querySelector('[data-ev="'+k+'"]');if(!el)return;el.scrollIntoView({block:'center',behavior:'smooth'});el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash');}
+// Regions = the passages the AI relied on, each with the domain(s) and item answers to show beside the PDF.
+function evidenceRegions(ai,doc){
+  const byChunk=evidenceAnnotations(ai),regions=[],pageRegions=new Map();
+  for(const c of doc.chunks){const anns=byChunk[c.id];if(!anns||!anns.length)continue;const k=regions.length;
+    const tooltip=anns.map(a=>'AI · '+a.domain+' — '+a.items.map(it=>it.id+': '+(ANSWER_LABEL[it.answer]||it.answer||'—')).join('; ')).join('  |  ');
+    regions.push({k,page:c.page,anns});if(!pageRegions.has(c.page))pageRegions.set(c.page,[]);pageRegions.get(c.page).push({k,text:c.text,tooltip});}
+  return {regions,pageRegions};
+}
 async function openReader(uid,original=false){
   const doc=await loadDoc(uid),r=recBy(uid);if(!doc){toast('The full text is not stored in this browser.');return}
   readerDoc=doc;
+  if(readerAbort)readerAbort.abort();readerAbort=new AbortController();
   if(readerObjectUrl){URL.revokeObjectURL(readerObjectUrl);readerObjectUrl=null;}
   $('reader-pdf-frame').hidden=true;$('reader-pdf-frame').removeAttribute('src');$('reader-body').hidden=false;
-  if(original&&doc.pdf){readerObjectUrl=URL.createObjectURL(doc.pdf);$('reader-title').textContent=doc.pdf.name||r.fullText?.filename||r.title;$('reader-body').hidden=true;$('reader-pdf-frame').hidden=false;$('reader-pdf-frame').src=readerObjectUrl;$('reader-open-pdf').hidden=true;$('reader').showModal();return;}
-  const ai=aiEvidenceFor(uid),byChunk=evidenceAnnotations(ai);
-  const legacyQuotes=new Set(Object.values(ai?.answers||{}).map(a=>a&&a.quote).filter(Boolean).map(squash));
   $('reader-title').textContent=r.title||'Full text';
-  $('reader-open-pdf').hidden=!doc.pdf;
-  const hasEv=Object.keys(byChunk).length||legacyQuotes.size;
-  $('reader-body').innerHTML=(ai?`<p class="hint reader-legend">Highlighted passages are what the AI assessment relied on; the AI judgement for each is shown beside it. Check it against the text.${hasEv?'':' No evidence passages were recorded for this assessment — run a fresh assessment to see them.'}</p>`:'<p class="hint reader-legend">No AI assessment to annotate for this study yet.</p>')
-   +doc.chunks.map(c=>{const anns=byChunk[c.id]||[];const legacyHit=!anns.length&&[...legacyQuotes].some(q=>q.length>12&&squash(c.text).includes(q));const hit=anns.length||legacyHit;
-     const note=anns.length?`<aside class="ev-note">${anns.map(a=>`<div class="ev-dom"><b>AI · ${esc(a.domain)}</b>${a.items.map(it=>`<div class="ev-ans"><span class="ev-id">${esc(it.id)}</span> <b>${esc(ANSWER_LABEL[it.answer]||it.answer||'—')}</b>${it.reason?`<span class="ev-reason">${esc(it.reason)}</span>`:''}</div>`).join('')}</div>`).join('')}</aside>`:'';
-     return `<div class="ev-row${hit?' ev-hit':''}"><p><span class="muted">${esc(c.id)}${c.section?' · '+esc(c.section):''}</span> ${esc(c.text)}</p>${note}</div>`;}).join('');
+  const ai=aiEvidenceFor(uid),{regions,pageRegions}=evidenceRegions(ai,doc);
+  // Plain browser PDF viewer (no highlights), e.g. for printing.
+  if(original&&doc.pdf){readerObjectUrl=URL.createObjectURL(doc.pdf);$('reader-body').hidden=true;$('reader-pdf-frame').hidden=false;$('reader-pdf-frame').src=readerObjectUrl;$('reader-open-pdf').hidden=true;$('reader').showModal();return;}
+  const sideItems=rg=>rg.anns.map(a=>`<div class="ev-dom"><b>${esc(a.domain)}</b>${a.items.map(it=>`<div class="ev-ans"><span class="ev-id">${esc(it.id)}</span> <b>${esc(ANSWER_LABEL[it.answer]||it.answer||'—')}</b>${it.reason?`<span class="ev-reason">${esc(it.reason)}</span>`:''}</div>`).join('')}</div>`).join('');
+  // Original PDF with highlighted evidence + a side panel of AI judgements.
+  if(doc.pdf&&root.AimstepRobPdfEvidence){
+    $('reader-open-pdf').hidden=false;
+    const side=ai?(regions.length?`<p class="hint">AI evidence — click an entry to jump to the highlight on the PDF.</p>${regions.map(rg=>`<button type="button" class="pdfev-jump" data-jump="${rg.k}"><span class="muted">p.${rg.page}</span>${sideItems(rg)}</button>`).join('')}`:'<p class="hint">No evidence passages were recorded for this assessment — run a fresh assessment to see them.</p>'):'<p class="hint">No AI assessment to annotate for this study yet.</p>';
+    $('reader-body').innerHTML=`<div class="pdfev-wrap"><div class="pdfev-doc" id="pdfev-doc"><p class="hint">Rendering the original PDF…</p></div><aside class="pdfev-side" id="pdfev-side">${side}</aside></div>`;
+    $('reader').showModal();
+    try{await AimstepRobPdfEvidence.render($('pdfev-doc'),doc.pdf,pageRegions,{onClick:flashRegion,signal:readerAbort.signal});}
+    catch(e){if(!readerAbort.signal.aborted)$('pdfev-doc').innerHTML='<p class="notice error">Could not render the PDF for highlighting. Use Plain PDF above, or the text view. '+esc(e.message||'')+'</p>';}
+    return;
+  }
+  // No stored PDF: fall back to the reconstructed text view, with the same highlights and judgements inline.
+  const byChunk=evidenceAnnotations(ai),hasEv=regions.length;
+  $('reader-open-pdf').hidden=true;
+  $('reader-body').innerHTML=(ai?`<p class="hint reader-legend">Highlighted passages are what the AI assessment relied on; the AI judgement for each is shown beside it.${hasEv?'':' No evidence passages were recorded — run a fresh assessment to see them.'}</p>`:'<p class="hint reader-legend">No AI assessment to annotate for this study yet.</p>')
+   +doc.chunks.map(c=>{const anns=byChunk[c.id]||[];const note=anns.length?`<aside class="ev-note">${anns.map(a=>`<div class="ev-dom"><b>AI · ${esc(a.domain)}</b>${a.items.map(it=>`<div class="ev-ans"><span class="ev-id">${esc(it.id)}</span> <b>${esc(ANSWER_LABEL[it.answer]||it.answer||'—')}</b>${it.reason?`<span class="ev-reason">${esc(it.reason)}</span>`:''}</div>`).join('')}</div>`).join('')}</aside>`:'';
+     return `<div class="ev-row${anns.length?' ev-hit':''}"><p><span class="muted">${esc(c.id)}${c.section?' · '+esc(c.section):''}</span> ${esc(c.text)}</p>${note}</div>`;}).join('');
   $('reader').showModal();
 }
 function fmtDuration(ms){const m=Math.round(ms/60000);return m<1?'under a minute':m<60?m+' min':Math.floor(m/60)+' h '+(m%60)+' min'}
