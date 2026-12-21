@@ -48,9 +48,12 @@ Full-text assess 的 Pilot assess 与 Main assess 共用同一条全文筛选流
   - 自动排除抽检：`sampledExclusions()` 改为**按路径分层固定 10%**。
   - 已 bump `criteria-release-134`（7 工具页 + json），`node tools/build_tool_routes.cjs` 重生成入口。全套全文测试（含新增 29 路径/适配器单测）通过，title-abstract 未受影响。
   - **真机验证关口**：方法学上 **Pilot assess 即对真实模型的验证**——用户须先跑试筛轮、审敏感度/CI/MCC 指标并批准，才解锁 Main 全量；部署引擎不会自动跑全量。关口二（DeepSeek/JEV 全文长上下文逐字引句）在首个 Pilot 轮真机落实；若 `fulltext-ensemble-config` 未配置，页面明确报错而非回退单模型。
-  - 仍待补：转人工复核对照原始 PDF 的并排视图（现复用全文阅读器）、Excel 报告的抽检/预检专页（现 CSV/JSON 含三模型/JEV/路径/信心列）。
+- 阶段 1 补全（`criteria-release-135`，2026-12-21）：**P1/P2 预检已实现**。`fulltextPreflight(doc)` 为纯程序判定（无模型、无 JEV）：P1 = 全文几乎无文本（疑扫描/不可读）；P2 = 文本过少/分段异常。阈值为采纳的操作化（保守：误报只送人工，绝不自动排除）。`readReport` 在调用模型前短路，经适配器 P1/P2→人工并在卡片显示原因。MinerU 仍未部署，解构暂用 pdf.js/JATS。单测覆盖。
+- 阶段 3 补全（`criteria-release-135`）：
+  - **正式 Excel 报告已实现**：`reportSheets()` + 复用 `AimstepExtractionResults.workbook()` 产出多表工作簿（Summary / Included / Excluded / Manual / Exclusion reasons / Records / Preflight·Parsing QC / Spot check / Models·Registration）；Main 计数区"Download screening report"按钮导出 `.xlsx`。单测校验 ZIP 产出。
+  - **转人工复核并排原始 PDF 已实现**：复核弹窗 `renderFullReview` 改为左右分栏——左评估卡片、右原始 PDF（有 PDF 字节时 iframe）或带引句高亮的抽取文本；弹窗加宽、窄屏堆叠；对象 URL 在关闭/重绘时释放。
 - 阶段 4：Pilot assess 多轮 + 指标（敏感度/Clopper–Pearson/MCC）+ 错误分析写 notes（复用现 pilot 指标与 notes 管线，待按全文集成指标细化）。
-- 阶段 5：Main assess 全量 + 人工 + 10% 抽检 + PRISMA + 正式报告（框架在位，Excel 专页待补）。
+- 阶段 5：Main assess 全量 + 人工 + 10% 抽检 + PRISMA + 正式报告（框架与 Excel 报告在位）。
 
 ### 当前全文页现状（被替换对象）
 `full-text-screening.html` 现为**单模型两次阅读**（`action:'screen'`，ai/ai2），无三模型、无 JEV、无 29 路径。引擎替换时底层数据结构改变，但前端沿用 chips + 弹窗 + 卡片呈现。
