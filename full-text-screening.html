@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <script src="app/project-access.js?v=20261215-project-name-1"></script>
-<script src="app/eligibility-release.js?v=20261218-criteria-release-125"></script>
-<script src="app/secure-origin.js?v=20261218-criteria-release-125"></script>
+<script src="app/eligibility-release.js?v=20261221-criteria-release-126"></script>
+<script src="app/secure-origin.js?v=20261221-criteria-release-126"></script>
 <script src="app/online-model.js?v=20261215-keep-running"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -265,7 +265,7 @@ th{background:#f4f4f4}
 <link rel="stylesheet" href="app/theme.css?v=20261022-3">
 
 <link rel="stylesheet" href="app/tool-i18n.css?v=20261020-1">
-<script defer src="app/tool-i18n-catalog.js?v=20261117-report-label-1"></script>
+<script defer src="app/tool-i18n-catalog.js?v=20261221-assess-label-1"></script>
 <script defer src="app/tool-i18n.js?v=20261020-2"></script>
 
 <link rel="stylesheet" href="app/tool-shell.css?v=20261215-keep-running">
@@ -288,7 +288,7 @@ th{background:#f4f4f4}
 <div class="layout">
 <div class="stack">
 <section class="panel">
-<div class="panel-head fulltext-source-head"><div class="source-title-group"><div class="source-title-actions"><h2 data-ui-localize>Full-text source</h2></div><p class="source-counts" id="source-counts" role="status" aria-live="polite" aria-atomic="true"><span class="source-count-item" data-ui-localize>Total records 0</span><span class="source-count-item pdf-count" data-ui-localize>With PDF 0</span><span class="source-count-item no-pdf-count" data-ui-localize>Without PDF 0</span></p></div><div class="toolbar source-actions"><button class="btn small" type="button" id="open-import" aria-haspopup="dialog" aria-controls="import-dialog" data-ui-localize>Import from local</button><button class="btn small" type="button" id="download-source" title="Retry downloading missing full-text PDFs" data-ui-localize>Download</button><button class="btn small" type="button" id="restore-source" hidden data-ui-localize>Restore results</button><button class="collapse-toggle" type="button" id="toggle-source" aria-expanded="true" aria-controls="source-body" title="Collapse Full-text source"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.4 15.4 12 10.8l4.6 4.6L18 14l-6-6-6 6z"/></svg><span class="sr-only" data-ui-localize>Collapse Full-text source</span></button></div></div>
+<div class="panel-head fulltext-source-head"><div class="source-title-group"><div class="source-title-actions"><h2 data-ui-localize>Assess</h2></div><p class="source-counts" id="source-counts" role="status" aria-live="polite" aria-atomic="true"><span class="source-count-item" data-ui-localize>Total records 0</span><span class="source-count-item pdf-count" data-ui-localize>With PDF 0</span><span class="source-count-item no-pdf-count" data-ui-localize>Without PDF 0</span></p></div><div class="toolbar source-actions"><button class="btn small" type="button" id="open-import" aria-haspopup="dialog" aria-controls="import-dialog" data-ui-localize>Import from local</button><button class="btn small" type="button" id="download-source" title="Retry downloading missing full-text PDFs" data-ui-localize>Download</button><button class="btn small" type="button" id="restore-source" hidden data-ui-localize>Restore results</button><button class="collapse-toggle" type="button" id="toggle-source" aria-expanded="true" aria-controls="source-body" title="Collapse Assess"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.4 15.4 12 10.8l4.6 4.6L18 14l-6-6-6 6z"/></svg><span class="sr-only" data-ui-localize>Collapse Assess</span></button></div></div>
 <div class="notice error" id="storage-notice" hidden role="alert" style="margin:12px 19px"></div>
 <div class="panel-body" id="source-body">
 <div id="source-background" hidden>
@@ -403,7 +403,7 @@ th{background:#f4f4f4}
 <script src="app/screening-calibration.js?v=ai-first-20261006"></script>
 <script src="app/fulltext-browser.js?v=20261006-queue1"></script>
 <script src="app/fulltext-assistant.js?v=20261006-queue1"></script>
-<script src="app/eligibility-reset.js?v=20261218-criteria-release-125"></script><script src="app/eligibility-library.js?v=20261218-criteria-release-125"></script><script src="app/search-criteria-editor.js?v=20261119-clear-criteria-1"></script><script src="app/screening-criteria-dialog.js?v=20261218-criteria-release-125"></script><script>
+<script src="app/eligibility-reset.js?v=20261221-criteria-release-126"></script><script src="app/eligibility-library.js?v=20261221-criteria-release-126"></script><script src="app/search-criteria-editor.js?v=20261119-clear-criteria-1"></script><script src="app/screening-criteria-dialog.js?v=20261221-criteria-release-126"></script><script>
 window.AIMSTEPProjectAccess?.run(function(){
 
 'use strict';
@@ -1500,7 +1500,7 @@ async function startPilotRound(){
   if(last<0||roundState(last).revealed){
     if(!calibrationReady())return showNotice('pilot-message','Confirm corrections for all disagreements before the next round.','warning');
     const seed=fingerprint([scope,workspace.criteriaSig,p.rounds.length,now()]),ids=sampleIds(p.size,seed);
-    if(!ids.length){showNotice('pilot-message','No retrieved full text is left for a new round. Add full texts in Full-text source.','warning');return}
+    if(!ids.length){showNotice('pilot-message','No retrieved full text is left for a new round. Add full texts in Assess.','warning');return}
     p.approved=null;
     p.rounds.push({reviewMode:PILOT_REVIEW_MODE,ids,seed,calibration:currentCalibration(p.rounds.length),size:p.size,startedAt:now(),criteriaSig:workspace.criteriaSig,prompt:FT_PROMPT,revealedAt:''});
     i=p.rounds.length-1;pilotView=i;pilotFilter='agreed';log('pilot-round-started',{round:i+1,reports:ids.length,seed});await save();
@@ -2235,7 +2235,7 @@ $('manage-dialog').addEventListener('cancel',e=>{e.preventDefault();closeFulltex
 $('manage-dialog').addEventListener('click',e=>{if(e.target===$('manage-dialog'))closeFulltextManager();});
 
 /* ---------------- Start-up and events ---------------- */
-collapsible('toggle-source','source-body','Full-text source','ft-source');
+collapsible('toggle-source','source-body','Assess','ft-source');
 collapsible('toggle-pilot','pilot-body','Pilot assess','ft-pilot');
 collapsible('toggle-full','full-body','Main assess','ft-full');
 $('open-import').addEventListener('click',()=>{
