@@ -20,10 +20,18 @@ Full-text assess 的 Pilot assess 与 Main assess 共用同一条全文筛选流
 - Pilot assess：对随机抽取测试集运行，计算敏感度、Clopper–Pearson 95% CI 与单侧 95% 下限、证据丢失率、MCC/加权 MCC（漏检 10 倍权）、工作量节省等；可多轮，每轮抽未用过的文献；错误分析经 GPT-6.2 Astra 提炼 3–5 条写入 Screening notes（只细化判断，不改标准/提示词）。
 - Main assess：对全部文献运行；转人工交人工定案；排除抽检 10%；输出最终纳排清单、正式筛选报告（Excel：Summary / Included·Excluded·Manual / Exclusion reasons / Records / Preflight·Parsing QC / Spot check / Models·Registration）、PRISMA 计数。
 
-### 本轮已交付（引擎核心）
-- `app/fulltext-ensemble.js` — 确定性 29 路径分流分类器（纯逻辑、无模型调用、可审计），`decide(input)` 返回 `{path, destination, confidence, reasonCriterion}`。
-- `tools/test_fulltext_ensemble_routes.cjs` — 29 路径逐条单测（6 纳入 / 9 排除 / 14 转人工）通过。
-- 尚未接入页面（本轮不改变前端与线上行为）。
+### 已交付（阶段 1 契约 + 阶段 2）
+**确定性层（可单测、可审计，无模型调用）：**
+- `app/fulltext-ensemble.js` — 确定性 29 路径分流分类器，`decide(input)` 返回 `{path, destination, confidence, reasonCriterion}`。
+- `app/fulltext-ensemble-assess.js` — 适配器：把三模型全文原始输出转成 `decide()` 输入；程序**逐字核验**每条引句是否出现在全文 Markdown 中（quoteOk），对两模型一致标准判定 consistent/contradictory/quote_unverified，接 JEV 独立判断与逐条裁定；落实通用规则②（无通过核验引句的"不符合"降级为转人工）；P1/P2 与模型无效短路转人工。
+- `tools/test_fulltext_ensemble_routes.cjs`（29 路径逐条）、`tools/test_fulltext_ensemble_assess.cjs`（逐字核验、降级、短路、端到端路由）均通过。
+
+**模型调用编排层（阶段 2 后端，镜像已验证的 `screening_ensemble.py`）：**
+- `tools/fulltext_ensemble.py` — GPT/DeepSeek 各读同一份全文 Markdown 逐条给 met/not_met/missing+引句+页码（互不可见）；JEV 独立判断 + 对争议标准逐条裁定 + 两模型一致时核对联合结论；版本锁定 `fulltext-ensemble-v1`；复用同一 `private/screening-ensemble.json` 配置与 JEV `/systemone` 管线与线程模型。返回原始结构交前端适配器。
+- `tools/local_model_server.py` — 分发 `fulltext-ensemble-config` / `fulltext-ensemble-run`。
+- **此后端层无法在开发环境对真实模型执行**（无密钥、无运行后端），且依赖未决前提②。按成熟模式忠实实现，须真机验证后方可启用。
+
+**尚未改动**：`full-text-screening.html` 与线上行为未变（现仍为单模型两次阅读）。全部现有全文测试套件通过，无回归。
 
 ### 未验证的前提（PDF 第十节自陈，`unresolved`，实现与上线前须逐一确认）
 1. **MinerU 本机部署**：当前**未部署**。本轮决定：解构暂用现有 PDF→文本解析（pdf.js + embeddinggemma），P1/P2 质检按 MinerU 输出契约先建好、预留接口；MinerU 部署后再接。待确认：MinerU 对本项目文献表格解析质量（用 10–20 篇实测，关口一）。
@@ -31,9 +39,16 @@ Full-text assess 的 Pilot assess 与 Main assess 共用同一条全文筛选流
 3. **全文上传授权**：全文 Markdown 会发送给 GPT、DeepSeek、JEV 的云端服务。本项目默认全部文献允许上传，由项目负责人确认，并登记在正式筛选报告的 Registration 中。
 
 ### 待实现（分阶段，按 PDF 第九节阶段 0–5）
-- 阶段 1：P1 预检各项 + 解构两模式 + P2 判定（MinerU 输出契约先行，解析暂用现有）。
-- 阶段 2：GPT/DeepSeek 逐条全文判定 + 程序逐字核验 + JEV 独立判断与裁定 + 信心推导 + 长上下文处理 + 版本锁定（后端）。
-- 阶段 3：29 路径接入全文页（替换现单模型两次阅读）+ 转人工复核界面（对照原始 PDF）+ 10% 分层抽检 + Excel 报告。**保留现有前端布局**。
+- 阶段 1：P1 预检各项 + 解构两模式 + P2 判定（MinerU 输出契约先行，解析暂用现有）。**部分**：P1/P2 已在适配器/后端预留短路；预检各项与 P2 质检判定待实现。
+- ~~阶段 2：GPT/DeepSeek 逐条全文判定 + 程序逐字核验 + JEV 独立判断与裁定 + 信心推导 + 版本锁定（后端）~~ **代码已交付（见上）**；长上下文真机验证 = 关口二，未决。
+- 阶段 3（**待真机验证后进行，不盲目上线**）：把 29 路径接入全文页，替换现单模型两次阅读。接线点已固定：
+  - `readReport()`（约 `full-text-screening.html:1469`）：provider=typesafe 分支改为 POST `action:'fulltext-ensemble-run'`（送全文 Markdown + passages + protocol），结果经 `app/fulltext-ensemble-assess.js:assess()` 得 `{path,destination,confidence,verdicts}`。
+  - `ftDecision()`/`finalOf()`：以 assess 的 destination/verdicts 取代单模型 include/exclude/unclear 合并；`workspace.full.ai/ai2` 两次阅读结构改为三模型 + JEV 一次评估（数据结构变更，**前端 chips+弹窗+卡片布局不变**）。
+  - `reportCard()`（约 `:1714`）：卡片内展示 GPT/DeepSeek 逐条判定 + JEV 裁定 + 路径/信心（沿用现有卡片样式）。
+  - 配置/版本锁：页面启动时拉 `fulltext-ensemble-config`，模型/版本与登记不符即停（照 title-abstract 的 `screening-ensemble-config`）。
+  - 完成后须 bump `criteria-release-N`（7 处 + json）并跑全套全文测试。
+  - 另加：转人工复核界面（对照原始 PDF）、自动排除 10% 分层抽检、Excel 报告的三模型/JEV/抽检/预检页。
+  - **前置**：关口二确认（DeepSeek/JEV 全文长上下文可给可逐字核验的引句）+ 对运行中的后端做 10–20 篇真机端到端测试。两者满足前不替换线上引擎、不 bump。
 - 阶段 4：Pilot assess 多轮 + 指标 + 错误分析写 notes。
 - 阶段 5：Main assess 全量 + 人工 + 抽检 + PRISMA + 正式报告。
 

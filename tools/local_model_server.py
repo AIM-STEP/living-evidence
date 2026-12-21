@@ -47,6 +47,7 @@ from __future__ import annotations
 import argparse
 import api_model
 import screening_ensemble
+import fulltext_ensemble
 import rob_ensemble
 import usage_ledger
 import typesafe_model
@@ -562,6 +563,9 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._send_json(200, screening_ensemble.translate(payload, self.ollama, self.model))
             if action in ('screening-ensemble-config', 'screening-ensemble-run', 'screening-pilot-analysis', 'screening-pilot-notes', 'screening-prompt-generate', 'screening-prompt-revise', 'screening-pilot-synthesis', 'screening-criteria-suggest'):
                 return self._send_json(200, screening_ensemble.handle(payload))
+            if action in ('fulltext-ensemble-config', 'fulltext-ensemble-run'):
+                # Three-model full-text screening (GPT, DeepSeek, JEV), reusing the screening providers.
+                return self._send_json(200, fulltext_ensemble.handle(payload))
             if action in ('rob-ensemble-config', 'rob-ensemble-run', 'rob-pilot-notes'):
                 # Three-model risk-of-bias assessment (GPT, DeepSeek, JEV), reusing the screening providers.
                 return self._send_json(200, rob_ensemble.handle(payload))
