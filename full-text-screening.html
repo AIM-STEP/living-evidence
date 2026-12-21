@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <script src="app/project-access.js?v=20261215-project-name-1"></script>
-<script src="app/eligibility-release.js?v=20261221-criteria-release-130"></script>
-<script src="app/secure-origin.js?v=20261221-criteria-release-130"></script>
+<script src="app/eligibility-release.js?v=20261221-criteria-release-131"></script>
+<script src="app/secure-origin.js?v=20261221-criteria-release-131"></script>
 <script src="app/online-model.js?v=20261215-keep-running"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -171,7 +171,7 @@ th{background:#f4f4f4}
 .full-now{flex-direction:column;align-items:stretch;gap:2px}.now-item{display:flex;align-items:center;gap:8px;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 
 .badge.ft-include{background:#e9ecf8;color:var(--green)}.badge.ft-exclude{background:#f0f3fe;color:var(--red)}.badge.ft-unclear{background:#dbe1fc;color:var(--amber)}
-.vote.ft-include.selected{background:#e9ecf8;border-color:var(--green);color:var(--green)}.vote.ft-unclear.selected{background:#dbe1fc;border-color:var(--amber);color:var(--amber)}.vote.ft-exclude.selected{background:#f0f3fe;border-color:var(--red);color:var(--red)}
+.vote.ft-include.selected{background:#e9ecf8;border-color:var(--green);color:var(--green)}.vote.ft-unclear.selected{background:#dbe1fc;border-color:var(--amber);color:var(--amber)}.vote.ft-exclude.selected{background:#f0f3fe;border-color:var(--red);color:var(--red)}.vote.ft-include.selected,.vote.ft-unclear.selected,.vote.ft-exclude.selected{border-color:#6372bc;background:#d8dcee;color:#4d6bfe}
 .doc-table .doc-title{max-width:520px}.doc-table td{vertical-align:top}.act-col{white-space:nowrap;text-align:right}.act-col .abs-toggle{margin-left:8px}.ok-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--green);margin-right:6px}
 .ev-tools{gap:14px;margin:6px 0}.evidence{border:1px solid var(--line);border-radius:6px;background:#fafafa;padding:8px 12px;margin:6px 0 10px}.ev-crit h4{font-size:12px;margin:10px 0 4px}.ev-passage{font-size:12px;line-height:1.6;margin:4px 0 8px;color:var(--ink2)}.ev-meta{display:block;font-size:11px;color:var(--muted)}
 .reader-dialog{width:min(980px,calc(100vw - 28px))}.reader-body{font-size:13px;line-height:1.65}.reader-body h4{font-size:13px;margin:16px 0 4px}.reader-body p{margin:6px 0}.reader-body p.ev-hit{background:#e3e8fd;border-left:3px solid var(--amber);padding:2px 8px}
@@ -417,7 +417,7 @@ th{background:#f4f4f4}
 <script src="app/screening-calibration.js?v=ai-first-20261006"></script>
 <script src="app/fulltext-browser.js?v=20261006-queue1"></script>
 <script src="app/fulltext-assistant.js?v=20261006-queue1"></script>
-<script src="app/eligibility-reset.js?v=20261221-criteria-release-130"></script><script src="app/eligibility-library.js?v=20261221-criteria-release-130"></script><script src="app/search-criteria-editor.js?v=20261119-clear-criteria-1"></script><script src="app/screening-criteria-dialog.js?v=20261221-criteria-release-130"></script><script src="app/screening-prompt.js?v=20261211-word-import-1"></script><script src="app/screening-prompt-editor.js?v=20261214-apply-notes-1"></script><script>
+<script src="app/eligibility-reset.js?v=20261221-criteria-release-131"></script><script src="app/eligibility-library.js?v=20261221-criteria-release-131"></script><script src="app/search-criteria-editor.js?v=20261119-clear-criteria-1"></script><script src="app/screening-criteria-dialog.js?v=20261221-criteria-release-131"></script><script src="app/screening-prompt.js?v=20261211-word-import-1"></script><script src="app/screening-prompt-editor.js?v=20261214-apply-notes-1"></script><script>
 window.AIMSTEPProjectAccess?.run(function(){
 
 'use strict';
@@ -1696,7 +1696,7 @@ function fullCategoryIds(category){
 const openEvidence=new Set(),openAbstracts=new Set(),reasonDrafts=new Map();
 function decisionControls(id,h,attr){
   const value=reasonDrafts.get(attr+'|'+id)??h?.reason??'',locked=!!busy||fullReviewSaving;
-  return '<label class="ft-reason">Exclusion reason (required for No)<input class="input" maxlength="1200" data-reason-draft="'+esc(attr+'|'+id)+'" value="'+esc(value)+'" placeholder="Name the unmet criterion and explain why"'+(locked?' disabled':'')+'></label><div class="decision-buttons" role="group" aria-label="Your decision">'+['include','exclude'].map(d=>'<button type="button" class="vote ft-'+d+(h?.decision===d?' selected':'')+'" data-'+attr+'="'+d+'" data-id="'+esc(id)+'" aria-pressed="'+(h?.decision===d)+'"'+(locked?' disabled':'')+'>'+(d==='include'?'Yes':'No')+'</button>').join('')+'</div>';
+  return '<label class="pilot-note">Exclusion reason (required for No)<input class="input" maxlength="2000" data-reason-draft="'+esc(attr+'|'+id)+'" value="'+esc(value)+'" placeholder="Which criterion is not met, and why?"'+(locked?' disabled':'')+'></label><div class="decision-buttons" role="group" aria-label="Your decision">'+['include','exclude'].map(d=>'<button type="button" class="vote ft-'+d+(h?.decision===d?' selected':'')+'" data-'+attr+'="'+d+'" data-id="'+esc(id)+'" aria-pressed="'+(h?.decision===d)+'"'+(locked?' disabled':'')+'>'+(d==='include'?'Yes':'No')+'</button>').join('')+'</div>';
 }
 
 function aiBlock(a,label){
@@ -1725,7 +1725,7 @@ function reportCard(id,opts){
   const correction=pilot&&draft?'<p class="hint">Your corrected decision: '+ftLabel(pilotAIOutcome(a)==='include'?'exclude':'include')+'</p><label class="pilot-note">Reason<textarea class="textarea" data-review-reason="'+esc(id)+'" maxlength="1200"'+(canReview?'':' disabled')+'>'+esc(draft.note)+'</textarea></label><button class="btn primary small" type="button" data-review-save="'+esc(id)+'"'+(canReview?'':' disabled')+'>Save</button>':pilot&&saved&&h.review==='mistake'?'<p class="hint">Your corrected decision: '+ftLabel(h.decision)+' · '+esc(h.note)+'</p>':'';
   const errors=pilot?pilotReviewErrors:fullReviewErrors;
   return '<article class="record'+((pilot?saved&&h.review==='mistake':isConflict(id)&&!h)?' differ':'')+'"><div class="record-head"><div><div class="source-record-number">'+esc(recordHeadingMeta(rec))+'</div><h3>'+excerpt(rec.title||'(untitled report)',quotes)+'</h3><div class="meta">'+[esc([rec.authors?.slice(0,3).join(', '),rec.year,rec.journal].filter(Boolean).join(' · ')),rec.doi?'DOI: '+doiLink(rec.doi):''].filter(Boolean).join(' · ')+'</div><div class="meta">Full text: '+esc(meta?.source||'—')+'</div></div>'+toggle+'</div>'+
-    (rec.abstract?'<button type="button" class="abs-toggle" data-abstract="'+esc(id)+'" aria-expanded="'+openAbstracts.has(id)+'">'+(openAbstracts.has(id)?'Hide abstract':'Show abstract')+'</button>'+(openAbstracts.has(id)?'<p class="abstract">'+excerpt(rec.abstract,quotes)+'</p>':''):'')+
+    (rec.abstract?'<button type="button" class="abs-toggle" data-abstract="'+esc(id)+'" aria-expanded="'+openAbstracts.has(id)+'">'+(openAbstracts.has(id)?'Hide full abstract':'Show full abstract')+'</button>'+(openAbstracts.has(id)?'<p class="abstract">'+excerpt(rec.abstract,quotes)+'</p>':''):'')+
     '<div class="toolbar ev-tools"><button type="button" class="abs-toggle" data-ev="'+esc(id)+'" aria-expanded="'+openEvidence.has(id)+'">'+(openEvidence.has(id)?'Hide evidence passages':'Show evidence passages')+'</button><button type="button" class="abs-toggle" data-read="'+esc(id)+'">Open full text</button></div>'+(openEvidence.has(id)?'<div class="evidence">'+evidenceHtml(doc,quotes)+'</div>':'')+
     '<div id="'+esc(assessmentId)+'" data-assessment'+(collapsed?' hidden':'')+'>'+ai+buttons+correction+'</div>'+(!pilot?decisionControls(id,h,'fvote'):'')+(errors.has(id)?'<p class="notice error" role="alert">'+esc(errors.get(id))+'</p>':'')+'</article>';
 }
