@@ -25,7 +25,7 @@ w.full.ai2.r=result([{dimension:'Population',judgment:'unclear'}]);w.full.check=
 w.full.human.r={decision:'include'};assert.equal(ft.finalOf('r').decision,'include');delete w.full.human.r;
 w.docs.r.hash='changed';assert.equal(ft.aiPair('r'),'');w.docs.r.hash='doc';
 // All export formats retain the actual exclusion reason.
-let downloads=[];ft.downloads((name,type,data)=>downloads.push({name,data}));el('export-option').value='exclude';for(const fmt of ['csv','ris','revman','bib','json']){el('export-format').value=fmt;ft.exportResults();}assert.equal(downloads.length,5);for(const d of downloads)assert.match(d.data,/All participants were children/);
+let downloads=[];ft.downloads((name,type,data)=>downloads.push({name,data}));for(const fmt of ['csv','ris','revman','bib','json'])ft.exportResults('exclude',fmt);assert.equal(downloads.length,5);for(const d of downloads)assert.match(d.data,/All participants were children/);
 // Full-text quote calibration validates full text, not just abstract.
 w=setup();w.pilot.rounds=[{ids:['r'],criteriaSig:'criteria',revealedAt:'done',prompt:'fulltext-v2-calibrated'}];w.pilot.ai.r={...result([unmet]),round:0,model:'test'};w.pilot.human.r={decision:'include',reviewMode:'ai-first-v1',review:'mistake',round:0,reviewedAI:ft.pilotReviewSignature(w.pilot.ai.r),calibrationCriterion:'Population',note:'Apply the prespecified exception.',calibrationQuote:'The design was randomized.'};let c=ft.currentCalibration();assert.equal(c.pending.length,0);assert.equal(c.lessons.length,1);assert.match(c.lessons[0].fullTextExcerpt,/children/);ft.view(0);
 (async()=>{
