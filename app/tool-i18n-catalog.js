@@ -1423,6 +1423,7 @@ window.AimstepToolTranslations = {
   "GPT adds the reusable lessons in Screening notes to this prompt as a draft for you to review": "GPT 将筛选备注中的可复用经验教训添加到此提示词中，作为草稿供您审核",
   "Close screening notes": "关闭筛选备注",
   "Screening notes": "筛选备注",
+  "Notes for the next pilot. Edit them freely and use them to revise the Screening prompt or criteria.": "供下一轮预评估参考的备注。可自由编辑，并据此修订 Screening prompt 或标准。",
   "Skip": "跳过",
   "Test set": "测试集",
   "Calculated size": "计算出的规模",

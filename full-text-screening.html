@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <script src="app/project-access.js?v=20261215-project-name-1"></script>
-<script src="app/eligibility-release.js?v=20261221-criteria-release-127"></script>
-<script src="app/secure-origin.js?v=20261221-criteria-release-127"></script>
+<script src="app/eligibility-release.js?v=20261221-criteria-release-128"></script>
+<script src="app/secure-origin.js?v=20261221-criteria-release-128"></script>
 <script src="app/online-model.js?v=20261215-keep-running"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -231,7 +231,7 @@ th{background:#f4f4f4}
 @media(max-width:620px){.tool-navigation>.step-btn{font-size:11px;padding:8px;line-height:1.35}}
 #open-criteria,#open-criteria:hover{background:transparent;border:0;box-shadow:none;color:#4d6bfe}#open-criteria svg{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}#open-criteria:hover{color:var(--plum)}#criteria-dialog{width:min(940px,calc(100vw - 32px));max-height:85vh}#criteria-dialog .criteria-dialog-head{border:0}#criteria-dialog .criteria-preview-frame{display:block;width:100%;height:240px;border:0;background:#fff}#criteria-dialog #criteria-origin,#criteria-dialog #reason-order{display:none!important}
 #open-screening-criteria{background:transparent;border:0;color:#4d6bfe}
-#screening-stages-dialog{width:min(900px,calc(100vw - 28px));max-height:85vh}
+#screening-stages-dialog{width:min(900px,calc(100vw - 28px));max-height:85vh}#screening-prompt-dialog{width:min(900px,calc(100vw - 28px));max-height:85vh}#screening-notes-dialog{width:min(900px,calc(100vw - 28px))}.source-export-menu{position:fixed;z-index:1000;min-width:210px;max-width:calc(100vw - 24px);padding:4px;background:#fff;border:1px solid var(--line);border-radius:6px;box-shadow:0 5px 18px #0002}.source-export-menu button{display:block;width:100%;padding:8px 10px;text-align:left;border:0;border-radius:4px;background:transparent;color:var(--ink);font:inherit;font-size:12px;cursor:pointer}.source-export-menu button:hover,.source-export-menu button:focus-visible{background:var(--pale);outline:2px solid var(--plum);outline-offset:-2px}
 #screening-stages-dialog .panel-head,#screening-stages-dialog .panel-body{padding:10px 16px}
 .stage-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid #e8e9ef}
 .stage-text{flex:1;min-width:0;font-size:12px;white-space:pre-line;line-height:1.45}
@@ -265,7 +265,7 @@ th{background:#f4f4f4}
 <link rel="stylesheet" href="app/theme.css?v=20261022-3">
 
 <link rel="stylesheet" href="app/tool-i18n.css?v=20261020-1">
-<script defer src="app/tool-i18n-catalog.js?v=20261221-assess-label-1"></script>
+<script defer src="app/tool-i18n-catalog.js?v=20261221-screening-prompt-1"></script>
 <script defer src="app/tool-i18n.js?v=20261020-2"></script>
 
 <link rel="stylesheet" href="app/tool-shell.css?v=20261215-keep-running">
@@ -301,7 +301,7 @@ th{background:#f4f4f4}
 </div>
 </section>
 <section class="panel">
-<div class="panel-head pilot-panel-head"><div class="pilot-heading"><div class="pilot-title-actions"><h2 data-ui-localize>Pilot assess</h2></div><div class="toolbar pilot-criteria-actions"><button class="btn small" id="open-criteria" type="button" aria-haspopup="dialog" aria-controls="criteria-dialog" data-ui-localize><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5h10v15H5V5h4m0-2h6v4H9zM8 11l1 1 2-2m2 1h3M8 16l1 1 2-2m2 1h3"/></svg>Eligibility criteria</button><button class="btn small" id="open-screening-criteria" type="button" aria-haspopup="dialog" aria-controls="screening-stages-dialog" data-ui-localize><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16M8 3v4M16 10v4M10 17v4"/></svg>Screening criteria</button></div></div><div class="toolbar"><button class="btn small gate" id="approve-pilot" type="button" aria-pressed="false" disabled title="Available when a round has been compared" data-ui-localize>Approve pilot</button><button class="collapse-toggle" type="button" id="toggle-pilot" aria-expanded="true" aria-controls="pilot-body" title="Collapse Pilot assess"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.4 15.4 12 10.8l4.6 4.6L18 14l-6-6-6 6z"/></svg><span class="sr-only" data-ui-localize>Collapse Pilot assess</span></button></div></div>
+<div class="panel-head pilot-panel-head"><div class="pilot-heading"><div class="pilot-title-actions"><h2 data-ui-localize>Pilot assess</h2></div><div class="toolbar pilot-criteria-actions"><button class="btn small" id="open-criteria" type="button" aria-haspopup="dialog" aria-controls="criteria-dialog" data-ui-localize><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5h10v15H5V5h4m0-2h6v4H9zM8 11l1 1 2-2m2 1h3M8 16l1 1 2-2m2 1h3"/></svg>Eligibility criteria</button><button class="btn small" id="open-screening-criteria" type="button" aria-haspopup="dialog" aria-controls="screening-stages-dialog" data-ui-localize><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16M8 3v4M16 10v4M10 17v4"/></svg>Screening criteria</button><button class="btn small" id="open-screening-prompt" type="button" aria-haspopup="dialog" aria-controls="screening-prompt-dialog" data-ui-localize><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H5v18h14V8l-5-5Zm0 0v5h5M8 12l2 2-2 2m4 0h4"/></svg>Screening prompt</button><button class="btn small" id="open-screening-notes" type="button" aria-haspopup="dialog" aria-controls="screening-notes-dialog" data-ui-localize><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10l4 4v14H5V3Zm10 0v4h4M8 11h8M8 15h8M8 19h5"/></svg>Screening notes</button></div></div><div class="toolbar"><button class="btn small gate" id="approve-pilot" type="button" aria-pressed="false" disabled title="Available when a round has been compared" data-ui-localize>Approve pilot</button><button class="collapse-toggle" type="button" id="toggle-pilot" aria-expanded="true" aria-controls="pilot-body" title="Collapse Pilot assess"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.4 15.4 12 10.8l4.6 4.6L18 14l-6-6-6 6z"/></svg><span class="sr-only" data-ui-localize>Collapse Pilot assess</span></button></div></div>
 <div class="panel-body" id="pilot-body">
 <button class="btn small" type="button" id="screen-model-archives" hidden data-ui-localize>Download previous screening runs</button>
 
@@ -345,6 +345,18 @@ th{background:#f4f4f4}
 </ul>
 </details>
 </main>
+<dialog id="screening-prompt-dialog" class="dialog" aria-labelledby="screening-prompt-title"><div class="panel-head"><h2 id="screening-prompt-title" data-ui-localize>Screening prompt</h2><button type="button" class="source-delete" id="close-screening-prompt" aria-label="Close screening prompt">×</button></div><div class="panel-body">
+<div class="toolbar"><button type="button" class="btn small" id="generate-screening-prompt" data-ui-localize>Generate</button><button type="button" class="btn small" id="stop-screening-prompt" hidden data-ui-localize>Stop</button><button type="button" class="btn small" id="revise-screening-prompt" title="GPT adds the reusable lessons in Screening notes to this prompt as a draft for you to review" data-ui-localize>Apply Screening notes</button><button type="button" class="btn small" id="import-screening-prompt" data-ui-localize>Import from local</button><button type="button" class="btn small" id="clear-screening-prompt" data-ui-localize>Clear</button><input id="screening-prompt-file" type="file" accept=".docx,.txt,.md,.json,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown,application/json" hidden></div>
+<p class="hint" id="screening-prompt-status" role="status" hidden></p>
+<label class="label" for="screening-prompt-text" data-ui-localize>Prompt instructions</label><textarea class="textarea" id="screening-prompt-text" rows="20" maxlength="20000" autocomplete="off" spellcheck="false" style="width:100%;font-family:ui-monospace,monospace"></textarea>
+<p class="notice error" id="screening-prompt-error" role="alert" hidden></p><div class="toolbar"><button type="button" class="btn small" id="export-screening-prompt" aria-haspopup="menu" aria-expanded="false" aria-controls="screening-prompt-export-menu" disabled><span data-ui-localize>Export</span><span aria-hidden="true"> ▾</span></button><div id="screening-prompt-export-menu" class="source-export-menu" role="menu" aria-labelledby="export-screening-prompt" hidden><button type="button" role="menuitem" data-prompt-export="txt">TXT (.txt)</button><button type="button" role="menuitem" data-prompt-export="md">Markdown (.md)</button><button type="button" role="menuitem" data-prompt-export="json">JSON (.json)</button></div><button type="button" class="btn small" id="save-screening-prompt" data-ui-localize disabled>Save</button></div>
+</div></dialog>
+<dialog id="screening-notes-dialog" class="dialog" aria-labelledby="screening-notes-title"><div class="panel-head"><h2 id="screening-notes-title" data-ui-localize>Screening notes</h2><button type="button" class="source-delete" id="close-screening-notes" aria-label="Close screening notes">×</button></div><div class="panel-body">
+<p class="hint" data-ui-localize>Notes for the next pilot. Edit them freely and use them to revise the Screening prompt or criteria.</p>
+<p class="hint" id="screening-notes-status" role="status" hidden></p>
+<label class="label" for="screening-notes-text" data-ui-localize>Notes</label><textarea class="textarea" id="screening-notes-text" rows="15" maxlength="100000" autocomplete="off" style="width:100%"></textarea>
+<p class="notice error" id="screening-notes-error" role="alert" hidden></p><div class="toolbar"><button type="button" class="btn small" id="save-screening-notes" data-ui-localize disabled>Save</button><button type="button" class="btn small" id="clear-screening-notes" data-ui-localize>Clear</button></div>
+</div></dialog>
 <dialog id="screen-connection-dialog" class="dialog" style="width:min(480px,calc(100vw - 28px))" aria-labelledby="screen-connection-title"><div class="panel-head"><h2 id="screen-connection-title" data-ui-localize>Connect screening</h2><button class="btn small" type="button" id="screen-connection-close" aria-label="Close">×</button></div><div class="panel-body"><div hidden><select class="select" id="screen-model-source" disabled><option value="typesafe">TypeSafe</option></select></div><div id="screen-api-settings">
 <p class="hint" data-ui-localize>TypeSafe screens each criterion using selected full-text passages. Your report passages, criteria and reviewer corrections will be sent to TypeSafe. Keep the Mac Studio connection running.</p>
 <label class="label" for="screen-api-key" data-ui-localize>TypeSafe API key</label>
@@ -401,7 +413,7 @@ th{background:#f4f4f4}
 <script src="app/screening-calibration.js?v=ai-first-20261006"></script>
 <script src="app/fulltext-browser.js?v=20261006-queue1"></script>
 <script src="app/fulltext-assistant.js?v=20261006-queue1"></script>
-<script src="app/eligibility-reset.js?v=20261221-criteria-release-127"></script><script src="app/eligibility-library.js?v=20261221-criteria-release-127"></script><script src="app/search-criteria-editor.js?v=20261119-clear-criteria-1"></script><script src="app/screening-criteria-dialog.js?v=20261221-criteria-release-127"></script><script>
+<script src="app/eligibility-reset.js?v=20261221-criteria-release-128"></script><script src="app/eligibility-library.js?v=20261221-criteria-release-128"></script><script src="app/search-criteria-editor.js?v=20261119-clear-criteria-1"></script><script src="app/screening-criteria-dialog.js?v=20261221-criteria-release-128"></script><script src="app/screening-prompt.js?v=20261211-word-import-1"></script><script src="app/screening-prompt-editor.js?v=20261214-apply-notes-1"></script><script>
 window.AIMSTEPProjectAccess?.run(function(){
 
 'use strict';
@@ -745,7 +757,7 @@ let workspace=null,store=null,docStore=null,busy='',controller=null,saveChain=Pr
 const recordById=new Map(),docCache=new Map();
 function newPilot(size=8){return {version:1,size,rounds:[],ai:{},human:{},approved:null}}
 function newFull(){return {version:2,check:'unresolved',ai:{},ai2:{},human:{},startedAt:'',completedAt:'',times:[]}}
-function defaults(){return {screeningProvider:'typesafe',version:1,records:[],imports:[],criteria:null,criteriaSig:'',handoffAt:'',docs:{},pilot:newPilot(),full:newFull(),audit:[]}}
+function defaults(){return {screeningProvider:'typesafe',version:1,records:[],imports:[],criteria:null,criteriaSig:'',handoffAt:'',docs:{},pilot:newPilot(),full:newFull(),screeningPrompt:null,screeningNotes:null,screeningPromptCleared:false,audit:[]}}
 function log(action,detail={}){workspace.audit.push({at:now(),action,...detail});if(workspace.audit.length>5000)workspace.audit.splice(0,workspace.audit.length-5000)}
 function getKey(db,key){return new Promise((resolve,reject)=>{const tx=db.transaction('projects','readonly'),req=tx.objectStore('projects').get(key);req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error)})}
 function deleteKey(db,key){return new Promise((resolve,reject)=>{const tx=db.transaction('projects','readwrite');tx.objectStore('projects').delete(key);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)})}
@@ -1421,7 +1433,8 @@ function ftExamples(before){
 }
 function ftPrompt(rec,doc,round,variant=1,calibration=null){
   const rows=variant===2?orderedCriteria().slice().reverse():orderedCriteria(),list=rows.map((r,i)=>({number:i+1,dimension:r.title,inclusionRule:[r.condition,r.definition].filter(Boolean).join('\n'),exclusionRule:r.uncertain}));
-  return JSON.stringify({task:'Assess this report against each numbered criterion. Return JSON only.',criteria:list,stagePolicy:'Use only the supplied edited full-text screening criteria. Deleted elements and other criteria mentioned in reviewer feedback must not cause exclusion. Exclusion needs explicit evidence from the supplied report. For exclusion-only rules, not_met means the exclusion applies; met means it explicitly does not apply; otherwise unclear.',
+  const sp=modelScreeningPrompt();
+  return JSON.stringify({task:'Assess this report against each numbered criterion. Return JSON only.',criteria:list,...(sp?{screeningPrompt:sp}:{}),stagePolicy:'Use only the supplied edited full-text screening criteria. Deleted elements and other criteria mentioned in reviewer feedback must not cause exclusion. Exclusion needs explicit evidence from the supplied report. For exclusion-only rules, not_met means the exclusion applies; met means it explicitly does not apply; otherwise unclear.',
     report:{title:rec.title,journal:rec.journal,year:rec.year},
     passages:evidenceChunks(doc,variant).map(c=>({id:c.id,section:c.section,page:c.page,relevantTo:c.relevantTo,text:c.text})),
     stage:'fulltext',reviewerCalibration:calibrationEngine.select(calibration,{...rec,abstract:evidenceChunks(doc,variant).map(c=>c.text).join(' ')}),
@@ -1456,7 +1469,7 @@ async function readReport(uid,round,signal,variant=1,calibration=null){
   let result;
   if(selected.provider==='typesafe')result=await typesafeRequest(selected.base,{action:'screen',...(typesafeKey?{apiKey:typesafeKey}:{}),model:workspace.screeningModel,input:{...input,record:input.report}},signal);
   else result=await pilotModelJSON([{role:'system',content:ftSystem},{role:'user',content:prompt}],ftSchema,signal);
-  return {...ftDecision(result.value,{...doc,chunks:evidenceChunks(doc,variant)}),round,model:selected.provider==='typesafe'?selected.name:result.model,provider:screeningProvider(),resolvedModel:result.model,variant,prompt:FT_PROMPT+(variant===2?'-reading-2':''),promptHash:fingerprint([ftSystem,prompt]),criteriaSig:workspace.criteriaSig,stageSig:screeningStageSig(),documentHash:workspace.docs[uid].hash,calibrationHash:input.reviewerCalibration.hash,calibrationLessonIds:input.reviewerCalibration.selectedLessonIds,evidenceMethod:doc.evidence.method,at:now()};
+  return {...ftDecision(result.value,{...doc,chunks:evidenceChunks(doc,variant)}),round,model:selected.provider==='typesafe'?selected.name:result.model,provider:screeningProvider(),resolvedModel:result.model,variant,prompt:FT_PROMPT+(variant===2?'-reading-2':''),promptHash:fingerprint([ftSystem,prompt]),criteriaSig:workspace.criteriaSig,screeningPromptHash:screeningPromptHash(),stageSig:screeningStageSig(),documentHash:workspace.docs[uid].hash,calibrationHash:input.reviewerCalibration.hash,calibrationLessonIds:input.reviewerCalibration.selectedLessonIds,evidenceMethod:doc.evidence.method,at:now()};
 }
 
 /* ---------------- AI-first pilot assess ---------------- */
@@ -1485,7 +1498,7 @@ function pilotMetrics(ids){
   const po=n?(tp+tn)/n:null,pe=n?((tp+fn)*(tp+fp)+(fp+tn)*(fn+tn))/(n*n):null,kappa=n&&pe<1?(po-pe)/(1-pe):null;
   return {n,tp,fn,fp,tn,exact,agreed,accuracy:n?agreed/n:null,agreement:po,kappa,recall:tp+fn?tp/(tp+fn):null,recallCI:wilson(tp,tp+fn),recommended:n>0&&fn===0&&((kappa!==null&&kappa>=0.6)||po>=0.75)};
 }
-const approvalSig=()=>fingerprint({criteriaSig:workspace.criteriaSig,stageSig:screeningStageSig(),prompt:FT_PROMPT,reviewMode:PILOT_REVIEW_MODE,provider:screeningProvider(),model:workspace.screeningModel||''});
+const approvalSig=()=>fingerprint({criteriaSig:workspace.criteriaSig,stageSig:screeningStageSig(),prompt:FT_PROMPT,screeningPromptHash:screeningPromptHash(),reviewMode:PILOT_REVIEW_MODE,provider:screeningProvider(),model:workspace.screeningModel||''});
 const approvalsValid=()=>{const a=workspace.pilot.approved,st=a?roundState(a.round):null;return screeningStagesReady()&&!pilotReviewSaving&&!fullReviewSaving&&!pilotReviewDrafts.size&&!!a&&a.round===workspace.pilot.rounds.length-1&&!!st?.revealed&&a.criteriaSig===approvalSig()&&!!a.calibration&&a.calibration.hash===currentCalibration().hash&&calibrationReady();};
 function sampleIds(size,seed){
   const used=new Set(workspace.pilot.rounds.flatMap(r=>r.ids));
@@ -1571,7 +1584,7 @@ async function approvePilot(){
 /* ---------------- All reports ---------------- */
 const fullNow=new Map(),fullDone=[];let screeningStartedAt=null;let fullFilter='',fullShown=20,fullReviewSaving=false;
 const expandedFullAssessments=new Set(),collapsedFullAssessments=new Set(),fullReviewErrors=new Map();
-const ftAI=(storeObj,id)=>{const a=storeObj[id];return a&&screeningStagesReady()&&a.stageSig===screeningStageSig()&&a.criteriaSig===workspace.criteriaSig&&a.prompt?.startsWith(FT_PROMPT)&&a.calibrationHash===workspace.pilot.approved?.calibration?.hash&&a.documentHash===workspace.docs[id]?.hash?a:null};
+const ftAI=(storeObj,id)=>{const a=storeObj[id];return a&&screeningStagesReady()&&a.stageSig===screeningStageSig()&&a.criteriaSig===workspace.criteriaSig&&a.prompt?.startsWith(FT_PROMPT)&&a.calibrationHash===workspace.pilot.approved?.calibration?.hash&&a.documentHash===workspace.docs[id]?.hash&&(a.screeningPromptHash||'')===screeningPromptHash()?a:null};
 const pilotHumanOf=id=>{const h=workspace.pilot.human[id];return h&&validPilotReview(id,h.round)?h:null;};
 const screenable=()=>workspace.records.filter(r=>hasDoc(r.uid)&&!pilotHumanOf(r.uid));
 // A conflict requires directly opposed judgments about an exclusion criterion.
@@ -1983,6 +1996,13 @@ async function zipEntry(bytes,wanted){
   return dec.decode(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
 }
 const xmlDoc=xml=>{const d=new DOMParser().parseFromString(xml,'application/xml');if(d.querySelector('parsererror'))throw new Error('The document content is invalid.');return d};
+// Plain text of a Word document: one line per paragraph (table cells included), keeping tabs and line breaks.
+async function docxText(bytes){
+  const xml=await zipEntry(bytes,'word/document.xml');if(!xml)throw new Error('No document text was found in this .docx file.');
+  const ns='http://schemas.openxmlformats.org/wordprocessingml/2006/main',doc=xmlDoc(xml);
+  return [...doc.getElementsByTagNameNS(ns,'p')].map(p=>[...p.getElementsByTagNameNS(ns,'*')].map(n=>
+    n.localName==='t'?n.textContent:n.localName==='tab'&&n.parentNode.localName==='r'?'\t':n.localName==='br'||n.localName==='cr'?'\n':'').join('')).join('\n').replace(/\n{3,}/g,'\n\n').trim();
+}
 async function docxCriteria(bytes,origin){
   const xml=await zipEntry(bytes,'word/document.xml');if(!xml)throw new Error('No document text was found in this .docx file.');
   const doc=xmlDoc(xml),ns='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
@@ -1993,7 +2013,8 @@ async function docxCriteria(bytes,origin){
   }
   return textCriteria(textOf(doc.documentElement),origin);
 }
-async function xlsxCriteria(bytes,origin){
+// The rows of the first worksheet that has any cells, or null.
+async function xlsxRows(bytes){
   const sharedXml=await zipEntry(bytes,'xl/sharedStrings.xml'),shared=sharedXml?[...xmlDoc(sharedXml).getElementsByTagName('si')].map(si=>[...si.getElementsByTagName('t')].map(t=>t.textContent).join('')):[];
   for(let n=1;n<=50;n++){
     const xml=await zipEntry(bytes,'xl/worksheets/sheet'+n+'.xml');if(!xml){if(n>1)break;continue}
@@ -2005,8 +2026,13 @@ async function xlsxCriteria(bytes,origin){
       (grid[rowIndex]||=[])[col]=value;
     }
     const rows=grid.filter(Boolean).map(r=>Array.from(r,v=>v??'')).filter(r=>r.some(v=>String(v).trim()));
-    if(rows.length)return gridCriteria(rows,origin);
+    if(rows.length)return rows;
   }
+  return null;
+}
+async function xlsxCriteria(bytes,origin){
+  const rows=await xlsxRows(bytes);
+  if(rows)return gridCriteria(rows,origin);
   throw new Error('The workbook has no cells with criteria.');
 }
 function csvGrid(t,separator){const rows=[];let row=[],cell='',quoted=false;for(let i=0;i<t.length;i++){const c=t[i];if(c==='"'){if(quoted&&t[i+1]==='"'){cell+='"';i++}else if(!cell||quoted)quoted=!quoted;else cell+=c}else if(c===separator&&!quoted){row.push(cell);cell=''}else if((c==='\n'||c==='\r')&&!quoted){if(c==='\r'&&t[i+1]==='\n')i++;row.push(cell);if(row.some(x=>x.trim()))rows.push(row);row=[];cell=''}else cell+=c}if(quoted)throw new Error('The file contains an unclosed quoted field.');row.push(cell);if(row.some(x=>x.trim()))rows.push(row);return rows}
@@ -2396,6 +2422,7 @@ async function saveStageSettings(){
     pilotReviewDrafts.clear();pilotReviewErrors.clear();expandedPilotAssessments.clear();fullReviewErrors.clear();reasonDrafts.clear();expandedFullAssessments.clear();collapsedFullAssessments.clear();fullNow.clear();fullDone.length=0;pilotView=-1;pilotFilter='agreed';fullFilter='';
     stagesInitial=stageDraftSignature();$('stages-error').hidden=true;$('stages-status').textContent='Screening criteria saved. Start a new pilot to use these settings.';toast(next.elements.length?'Screening criteria saved.':'Screening criteria cleared.');
     showNotice('pilot-message','');showNotice('full-message','');
+    autoGenerateScreeningPrompt();
   }catch(e){if(previous)workspace=previous;publishSummary();error('Could not save screening criteria: '+e.message)}
   finally{stagesSaving=false;busy='';$('save-stages').disabled=false;$('reset-stages').disabled=false;$('stages-items').inert=false;render();}
 }
@@ -2470,6 +2497,118 @@ async function init(){
     render();publishSummary();document.body.dataset.ready='true';
   }catch(e){showNotice('storage-notice','The full-text workspace could not be opened: '+e.message,'error')}
 }
+/* ---------------- Screening prompt and notes (parity with title and abstract screening) ----------------
+   The backend 'screen' action applies state.screeningPrompt to the full-text assessment. Each AI reading and
+   the approved pilot carry the model-used prompt hash, so changing the prompt invalidates them exactly like a
+   criteria change (approvalSig, ftAI). Screening notes are a per-project scratchpad used to revise the prompt. */
+function currentScreeningPrompt(){
+  if(!globalThis.AimstepScreeningPrompt||!workspace||workspace.screeningPromptCleared)return null;
+  return AimstepScreeningPrompt.resolve(screeningStagesReady()?activeScreeningCriteria():null,workspace.screeningPrompt,{criteriaSig:workspace.criteriaSig,stageSig:screeningStageSig()});
+}
+function modelScreeningPrompt(){const p=currentScreeningPrompt();return p&&p.current&&p.text?{version:AimstepScreeningPrompt.VERSION,hash:p.hash,text:p.text}:null;}
+function screeningPromptHash(){return modelScreeningPrompt()?.hash||'';}
+function screeningPromptContext(){return {criteria:screeningStagesReady()?activeScreeningCriteria():null,canGenerate:screeningStagesReady(),signatures:{criteriaSig:workspace?.criteriaSig,stageSig:screeningStageSig()}};}
+async function refreshScreeningPromptContext(){return screeningPromptContext();}
+async function gptPromptRequest(payload,signal){
+  const base=await findTypesafeBackend(signal);
+  const data=await typesafeRequest(base,{action:'screening-prompt-generate',messages:payload.messages,format:payload.format},signal);
+  return {content:data.content,model:data.model};
+}
+async function generateScreeningPromptDraft(context,{signal}={}){
+  if(clearActionsBlocked())throw Error('Wait for the current operation to finish.');
+  const same=()=>screeningStagesReady()&&context.signatures.criteriaSig===workspace.criteriaSig&&context.signatures.stageSig===screeningStageSig();
+  if(!same())throw Error('Screening criteria changed. Generate again using the current saved criteria.');
+  const controller=new AbortController(),stop=()=>controller.abort();signal?.addEventListener('abort',stop,{once:true});busy='prompt';render(); // no time limit (user rule, 2026-12-15)
+  try{
+    if(signal?.aborted)throw new DOMException('Stopped','AbortError');
+    const result=await AimstepScreeningPrompt.generate(context.criteria,payload=>gptPromptRequest(payload,controller.signal));
+    if(controller.signal.aborted)throw new DOMException('Stopped','AbortError');
+    if(!same())throw Error('Screening criteria changed during generation. Generate again using the current saved criteria.');
+    return result;
+  }finally{signal?.removeEventListener('abort',stop);busy='';render();}
+}
+async function saveScreeningPrompt(data,signatures){
+  if(!globalThis.AimstepScreeningPrompt)return;
+  const before=structuredClone(workspace.screeningPrompt||null),beforeCleared=!!workspace.screeningPromptCleared,beforeHash=screeningPromptHash();
+  workspace.screeningPrompt=AimstepScreeningPrompt.saved(data.text,data.mode,signatures,data.filename,data.generation);
+  workspace.screeningPromptCleared=false;
+  try{if(screeningPromptHash()!==beforeHash)archiveRun('Screening prompt changed');await save();log('screening-prompt-saved',{mode:data.mode});render();}
+  catch(e){workspace.screeningPrompt=before;workspace.screeningPromptCleared=beforeCleared;throw e;}
+}
+async function clearScreeningPrompt(){
+  const before=structuredClone(workspace.screeningPrompt||null),beforeCleared=!!workspace.screeningPromptCleared,beforeHash=screeningPromptHash();
+  workspace.screeningPrompt=null;workspace.screeningPromptCleared=true;
+  try{if(screeningPromptHash()!==beforeHash)archiveRun('Screening prompt cleared');await save();log('screening-prompt-cleared');render();}
+  catch(e){workspace.screeningPrompt=before;workspace.screeningPromptCleared=beforeCleared;throw e;}
+}
+// After Screening criteria are saved, a prompt for them is generated in the background; an edited or imported
+// prompt is never replaced (user decision, 2026-12-14).
+let promptAutoGenerating=false;
+async function autoGenerateScreeningPrompt(){
+  if(!globalThis.AimstepScreeningPrompt||promptAutoGenerating||!screeningStagesReady()||!activeScreeningCriteria()?.rows?.length)return;
+  if(currentScreeningPrompt()?.current)return;
+  const saved=workspace.screeningPrompt;
+  if(saved&&!workspace.screeningPromptCleared&&saved.mode!=='generated')return;
+  promptAutoGenerating=true;
+  const context=screeningPromptContext();
+  try{
+    const result=await AimstepScreeningPrompt.generate(context.criteria,payload=>gptPromptRequest(payload));
+    if(context.signatures.criteriaSig!==workspace.criteriaSig||context.signatures.stageSig!==screeningStageSig())return;
+    const latest=workspace.screeningPrompt;
+    if(latest&&!workspace.screeningPromptCleared&&latest.mode!=='generated')return;
+    await saveScreeningPrompt({text:result.text,mode:'generated',filename:'',generation:result.generation},context.signatures);
+    toast('Screening prompt generated from the saved criteria. Open Screening prompt to review or edit it.');
+  }catch(error){toast('The Screening prompt could not be generated: '+error.message+' Open Screening prompt and click Generate to try again.');}
+  finally{promptAutoGenerating=false;}
+}
+const screeningPromptEditor=globalThis.AimstepScreeningPrompt&&globalThis.AimstepScreeningPromptEditor?AimstepScreeningPromptEditor.mount({
+  blocked:clearActionsBlocked,
+  context:screeningPromptContext,refresh:refreshScreeningPromptContext,generate:generateScreeningPromptDraft,
+  current:currentScreeningPrompt,apply:saveScreeningPrompt,clear:clearScreeningPrompt,
+  notice:()=>{},
+  download:file=>download('screening-prompt-'+stamp()+'.'+file.extension,file.mime,file.contents),
+  readWord:async file=>docxText(new Uint8Array(await file.arrayBuffer())),
+  notes:()=>screeningNotesText(),
+  revise:async text=>{
+    const base=await findTypesafeBackend();
+    return typesafeRequest(base,{action:'screening-prompt-revise',prompt:text,notes:screeningNotesText().slice(-20000),criteria:AimstepScreeningPrompt.rows(screeningStagesReady()?activeScreeningCriteria():null)});
+  }
+}):null;
+// Screening notes: one editable text per project. Clear inside this dialog is the only way they are emptied.
+let screeningNotesOpened='';
+function screeningNotesText(){return String(workspace?.screeningNotes?.text||'')}
+function screeningNotesStatus(message){$('screening-notes-status').textContent=message;$('screening-notes-status').hidden=!message;}
+function closeScreeningNotes(event){
+  if($('screening-notes-text').value!==screeningNotesOpened&&!confirm('Discard unsaved screening notes?')){event?.preventDefault();return;}
+  $('screening-notes-dialog').close();
+}
+if($('open-screening-notes'))$('open-screening-notes').addEventListener('click',()=>{
+  if(!workspace)return;
+  screeningNotesOpened=screeningNotesText();
+  $('screening-notes-text').value=screeningNotesOpened;$('save-screening-notes').disabled=true;$('clear-screening-notes').disabled=!screeningNotesOpened;$('screening-notes-error').hidden=true;
+  screeningNotesStatus(workspace.screeningNotes?.updatedAt?'Last saved '+String(workspace.screeningNotes.updatedAt).replace('T',' ').slice(0,16)+'.':'');
+  $('screening-notes-dialog').showModal();
+});
+if($('screening-notes-text'))$('screening-notes-text').addEventListener('input',()=>{$('save-screening-notes').disabled=$('screening-notes-text').value===screeningNotesOpened;$('clear-screening-notes').disabled=!$('screening-notes-text').value&&!screeningNotesOpened;screeningNotesStatus('');});
+if($('clear-screening-notes'))$('clear-screening-notes').addEventListener('click',async()=>{
+  const error=$('screening-notes-error');error.hidden=true;
+  if(!screeningNotesText()&&!$('screening-notes-text').value)return;
+  if(!confirm('Clear all Screening notes? This cannot be undone.'))return;
+  const previous=workspace.screeningNotes;
+  workspace.screeningNotes={text:'',updatedAt:now()};
+  try{await save();log('screening-notes-cleared');screeningNotesOpened='';$('screening-notes-text').value='';$('save-screening-notes').disabled=true;$('clear-screening-notes').disabled=true;screeningNotesStatus('Screening notes cleared.');}
+  catch(e){workspace.screeningNotes=previous;error.textContent=e.message;error.hidden=false;}
+});
+if($('save-screening-notes'))$('save-screening-notes').addEventListener('click',async()=>{
+  const text=$('screening-notes-text').value,error=$('screening-notes-error');error.hidden=true;
+  const previous=workspace.screeningNotes;
+  workspace.screeningNotes={text,updatedAt:now()};
+  try{await save();screeningNotesOpened=text;$('save-screening-notes').disabled=true;screeningNotesStatus('Screening notes saved.');}
+  catch(e){workspace.screeningNotes=previous;error.textContent=e.message;error.hidden=false;}
+});
+if($('close-screening-notes'))$('close-screening-notes').addEventListener('click',closeScreeningNotes);
+if($('screening-notes-dialog'))$('screening-notes-dialog').addEventListener('cancel',event=>{event.preventDefault();closeScreeningNotes();});
+
 init();
 
 })();
