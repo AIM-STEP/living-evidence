@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <script src="app/project-access.js?v=20261215-project-name-1"></script>
-<script src="app/eligibility-release.js?v=20261221-criteria-release-133"></script>
-<script src="app/secure-origin.js?v=20261221-criteria-release-133"></script>
+<script src="app/eligibility-release.js?v=20261221-criteria-release-134"></script>
+<script src="app/secure-origin.js?v=20261221-criteria-release-134"></script>
 <script src="app/online-model.js?v=20261215-keep-running"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -417,9 +417,11 @@ th{background:#f4f4f4}
 <script src="app/study-links.js?v=study-links-v1"></script>
 <script src="app/screening-stages.js?v=framework-editor-v3"></script>
 <script src="app/screening-calibration.js?v=ai-first-20261006"></script>
+<script src="app/fulltext-ensemble.js?v=20261221-criteria-release-134"></script>
+<script src="app/fulltext-ensemble-assess.js?v=20261221-criteria-release-134"></script>
 <script src="app/fulltext-browser.js?v=20261006-queue1"></script>
 <script src="app/fulltext-assistant.js?v=20261006-queue1"></script>
-<script src="app/eligibility-reset.js?v=20261221-criteria-release-133"></script><script src="app/eligibility-library.js?v=20261221-criteria-release-133"></script><script src="app/search-criteria-editor.js?v=20261119-clear-criteria-1"></script><script src="app/screening-criteria-dialog.js?v=20261221-criteria-release-133"></script><script src="app/screening-prompt.js?v=20261211-word-import-1"></script><script src="app/screening-prompt-editor.js?v=20261214-apply-notes-1"></script><script>
+<script src="app/eligibility-reset.js?v=20261221-criteria-release-134"></script><script src="app/eligibility-library.js?v=20261221-criteria-release-134"></script><script src="app/search-criteria-editor.js?v=20261119-clear-criteria-1"></script><script src="app/screening-criteria-dialog.js?v=20261221-criteria-release-134"></script><script src="app/screening-prompt.js?v=20261211-word-import-1"></script><script src="app/screening-prompt-editor.js?v=20261214-apply-notes-1"></script><script>
 window.AIMSTEPProjectAccess?.run(function(){
 
 'use strict';
@@ -1466,16 +1468,65 @@ function ftDecision(value,doc){
   return {decision,modelDecision:said,primaryReason:notMet[0]?.dimension||'',criteria:judged.filter(c=>c.known),reason:said===decision?text(value?.reason,1000):'',
     note:said==='exclude'&&decision!=='exclude'?'Kept as Unclear: no criterion was shown to be not met with a quotation found in the full text.':said==='include'&&decision==='unclear'?'Unclear rather than Include: not every criterion was judged met.':''};
 }
+// Three-model + JEV full-text engine (LLM辅助全文筛选方案). GPT and DeepSeek each read the full-text
+// Markdown and judge every criterion with a verbatim quote; the program (app/fulltext-ensemble-assess.js)
+// verifies the quotes and routes through the 29-path adjudicator; JEV adjudicates contested criteria.
+// Version/model locked by the server (fulltext-ensemble-config), like title/abstract screening.
+let ftEnsembleConfig=null;
+async function fulltextEnsemble(base,signal){
+  const config=await typesafeRequest(base,{action:'fulltext-ensemble-config'},signal);
+  const roles=['gpt','deepseek','jev'];
+  if(config.version!=='fulltext-ensemble-v1'||!roles.every(r=>typeof config.models?.[r]==='string'&&config.models[r]))
+    throw new Error('Update the AIM-STEP model service to use three-model full-text screening.');
+  return ftEnsembleConfig={base,models:config.models,version:config.version};
+}
+function ensembleCriteriaRows(){return orderedCriteria().map((r,i)=>({id:r.title,dimension:r.title,priority:i+1,inclusionRule:[r.condition,r.definition].filter(Boolean).join('\n'),exclusionRule:r.uncertain||''}))}
+// Build a reading object in the legacy shape downstream code expects (decision in include|exclude|unclear,
+// criteria with met|not met|unclear + quote + passage), plus the ensemble detail for the cards.
+function ftEnsembleReading(a,raw,doc,rows){
+  const chunks=doc.chunks||[],sq=AimstepFulltextEnsembleAssess.squash;
+  const passageFor=q=>{if(!q)return '';const n=sq(q);const c=chunks.find(x=>sq(x.text).includes(n));return c?c.id:''};
+  const map={met:'met',not_met:'not met',missing:'unclear'};
+  const verdicts=a.verdicts||[];
+  const criteria=verdicts.map(v=>{
+    const fin=v.jev?v.jev:(v.gpt===v.deepseek?v.gpt:(v.gpt==='not_met'||v.deepseek==='not_met'?'not_met':'missing'));
+    const quote=v.gpt==='not_met'?v.gptQuote:v.deepseek==='not_met'?v.deepseekQuote:(v.gptQuote||v.deepseekQuote||'');
+    return {dimension:v.dimension,known:true,judgment:map[fin]||'unclear',quote:fin==='missing'?'':quote,passage:fin==='missing'?'':passageFor(quote),
+      reason:v.gptReason||v.deepseekReason||'',gpt:map[v.gpt]||'unclear',deepseek:map[v.deepseek]||'unclear',jev:v.jev?map[v.jev]:'',
+      gptQuote:v.gptQuote||'',deepseekQuote:v.deepseekQuote||''};
+  });
+  const decision=a.destination==='include'?'include':a.destination==='exclude'?'exclude':'unclear';
+  const reasonDim=(a.reasonCriterion&&(rows.find(r=>r.id===a.reasonCriterion)||{}).dimension)||(criteria.find(c=>c.judgment==='not met'&&c.quote)||{}).dimension||'';
+  const gptInc=verdicts.length>0&&verdicts.every(v=>v.gpt==='met'),dsInc=verdicts.length>0&&verdicts.every(v=>v.deepseek==='met');
+  const m=ftEnsembleConfig?.models||{};
+  return {decision,path:a.path,destination:a.destination,confidence:a.confidence||'',reviewKind:a.destination==='human'&&gptInc!==dsInc?'conflict':'unclear',
+    primaryReason:decision==='exclude'?reasonDim:'',criteria,
+    models:{gpt:(raw.gpt&&raw.gpt.criteria)||[],deepseek:(raw.deepseek&&raw.deepseek.criteria)||[],jev:raw.jev||null},
+    jevDecision:(raw.jev&&raw.jev.independent)||'',jevConfirm:(raw.jev&&raw.jev.confirm)||'',modelsInvalid:a.invalid||[],
+    reason:'',note:'',model:[m.gpt,m.deepseek,m.jev].filter(Boolean).join(' + ')||'Ensemble'};
+}
 async function readReport(uid,round,signal,variant=1,calibration=null){
   const rec=recordById.get(uid),doc=await evidenceFor(uid,signal);
   if(!doc)throw new Error('No full text for this report.');
   calibration??=busy==='full'?workspace.pilot.approved?.calibration:workspace.pilot.rounds[round]?.calibration||currentCalibration(round);
   if(globalThis.AimstepStudyLinks)await updateStudyLinks();
-  const prompt=ftPrompt(rec,doc,round,variant,calibration),input=JSON.parse(prompt),selected=await resolvePilotModel(signal);
-  let result;
-  if(selected.provider==='typesafe')result=await typesafeRequest(selected.base,{action:'screen',...(typesafeKey?{apiKey:typesafeKey}:{}),model:workspace.screeningModel,input:{...input,record:input.report}},signal);
-  else result=await pilotModelJSON([{role:'system',content:ftSystem},{role:'user',content:prompt}],ftSchema,signal);
-  return {...ftDecision(result.value,{...doc,chunks:evidenceChunks(doc,variant)}),round,model:selected.provider==='typesafe'?selected.name:result.model,provider:screeningProvider(),resolvedModel:result.model,variant,prompt:FT_PROMPT+(variant===2?'-reading-2':''),promptHash:fingerprint([ftSystem,prompt]),criteriaSig:workspace.criteriaSig,screeningPromptHash:screeningPromptHash(),stageSig:screeningStageSig(),documentHash:workspace.docs[uid].hash,calibrationHash:input.reviewerCalibration.hash,calibrationLessonIds:input.reviewerCalibration.selectedLessonIds,evidenceMethod:doc.evidence.method,at:now()};
+  const selected=await resolvePilotModel(signal);
+  const base=selected.base||typesafeBackend||await findTypesafeBackend(signal);
+  const cfg=await fulltextEnsemble(base,signal);
+  const rows=ensembleCriteriaRows(),chunks=doc.chunks||[];
+  const markdown=chunks.map(c=>(c.section?c.section+'\n':'')+c.text).join('\n\n');
+  const passages=chunks.map(c=>({id:c.id,section:c.section||'',page:c.page||'',text:c.text}));
+  const cal=calibrationEngine.select(calibration,{...rec,abstract:markdown.slice(0,20000)});
+  const sp=modelScreeningPrompt(),notes=screeningNotesText().trim().slice(-8000);
+  const protocol={prompt:(sp&&sp.text)||ftSystem,criteria:rows,reviewerCalibration:cal,...(notes?{notes}:{}),...(sp?{screeningPrompt:sp}:{})};
+  const record={markdown,passages,preflight:doc.preflight||null};
+  const raw=await typesafeRequest(base,{action:'fulltext-ensemble-run',version:cfg.version,models:cfg.models,protocol,record},signal);
+  const assessed=AimstepFulltextEnsembleAssess.assess({preflight:raw.preflight,gpt:raw.gpt,deepseek:raw.deepseek,jev:raw.jev},markdown,rows);
+  return {...ftEnsembleReading(assessed,raw,doc,rows),round,provider:screeningProvider(),resolvedModel:cfg.models.jev,variant:1,
+    prompt:FT_PROMPT,promptHash:fingerprint([ftSystem,JSON.stringify({prompt:protocol.prompt,criteria:rows})]),
+    criteriaSig:workspace.criteriaSig,screeningPromptHash:screeningPromptHash(),stageSig:screeningStageSig(),
+    documentHash:workspace.docs[uid].hash,calibrationHash:cal.hash,calibrationLessonIds:cal.selectedLessonIds,
+    evidenceMethod:(doc.evidence&&doc.evidence.method)||'',at:now()};
 }
 
 /* ---------------- AI-first pilot assess ---------------- */
@@ -1595,21 +1646,27 @@ const pilotHumanOf=id=>{const h=workspace.pilot.human[id];return h&&validPilotRe
 const screenable=()=>workspace.records.filter(r=>hasDoc(r.uid)&&!pilotHumanOf(r.uid));
 // A conflict requires directly opposed judgments about an exclusion criterion.
 function supportedExclusions(a){return (a?.criteria||[]).filter(c=>c.known&&c.judgment==='not met'&&c.quote);}
+// The ensemble reading's 29-path destination is authoritative: include / exclude decide automatically;
+// a to-human destination becomes a reviewer "conflict" (the two screeners disagreed) or "unclear"
+// (missing information or a parsing/preflight failure).
 function aiPair(id){
-  const a=ftAI(workspace.full.ai,id),b=ftAI(workspace.full.ai2,id);if(!a||!b)return '';
-  const exclusions=[...supportedExclusions(a),...supportedExclusions(b)];
-  if(exclusions.length){
-    const unopposed=exclusions.some(c=>![...(a.criteria||[]),...(b.criteria||[])].some(x=>x.dimension===c.dimension&&x.judgment==='met'));
-    return unopposed?'exclude':'conflict';
-  }
-  return a.decision==='include'&&b.decision==='include'?'include':'unclear';
+  const a=ftAI(workspace.full.ai,id);if(!a)return '';
+  if(a.destination==='include')return 'include';
+  if(a.destination==='exclude')return 'exclude';
+  return a.reviewKind==='conflict'?'conflict':'unclear';
 }
 const isConflict=id=>!pilotHumanOf(id)&&aiPair(id)==='conflict';
-function sampledExclusions(){return screenable().filter(r=>aiPair(r.uid)==='exclude').sort((a,b)=>fingerprint(scope+'|'+a.uid).localeCompare(fingerprint(scope+'|'+b.uid))).slice(0,300).map(r=>r.uid);}
+// Spot-check a fixed 10% of automatic exclusions, stratified by adjudication path (plan §6).
+function sampledExclusions(){
+  const ex=screenable().filter(r=>aiPair(r.uid)==='exclude'),byPath=new Map();
+  for(const r of ex){const p=(ftAI(workspace.full.ai,r.uid)||{}).path||'?';if(!byPath.has(p))byPath.set(p,[]);byPath.get(p).push(r.uid);}
+  const out=[];for(const ids of byPath.values()){const s=ids.slice().sort((a,b)=>fingerprint(scope+'|'+a).localeCompare(fingerprint(scope+'|'+b)));out.push(...s.slice(0,Math.max(1,Math.ceil(s.length*0.1))));}
+  return out;
+}
 const needsCheck=id=>!pilotHumanOf(id)&&(['unclear','conflict'].includes(aiPair(id))||aiPair(id)==='exclude'&&(workspace.full.check==='all'||workspace.full.check==='sample'&&sampledExclusions().includes(id)));
 function exclusionReason(id){
-  const a=ftAI(workspace.full.ai,id),b=ftAI(workspace.full.ai2,id),all=[...(a?.criteria||[]),...(b?.criteria||[])];
-  return orderedCriteria().flatMap(r=>{const c=[...supportedExclusions(a),...supportedExclusions(b)].find(x=>x.dimension===r.title&&!all.some(y=>y.dimension===x.dimension&&y.judgment==='met'));return c?[r.title+': '+[r.condition,r.definition,r.uncertain].filter(Boolean).join(' / ')+' — '+c.quote+' ['+c.passage+']']:[]}).join('; ');
+  const a=ftAI(workspace.full.ai,id);if(!a)return '';
+  return orderedCriteria().flatMap(r=>{const c=supportedExclusions(a).find(x=>x.dimension===r.title);return c?[r.title+': '+[r.condition,r.definition,r.uncertain].filter(Boolean).join(' / ')+' — '+c.quote+' ['+c.passage+']']:[]}).join('; ');
 }
 function finalOf(id){
   if(!screeningStagesReady()||!hasDoc(id))return {decision:'',reason:'',source:''};
@@ -1618,7 +1675,7 @@ function finalOf(id){
   return {decision:'',reason:'',source:''};
 }
 
-const aiDone=()=>screenable().every(r=>ftAI(workspace.full.ai,r.uid)&&ftAI(workspace.full.ai2,r.uid));
+const aiDone=()=>screenable().every(r=>ftAI(workspace.full.ai,r.uid));
 function summary(){
   const recs=workspace.records,assessed=recs.filter(r=>hasDoc(r.uid));
   let include=0,exclude=0,unclear=0;const reasons=new Map();
@@ -1649,28 +1706,28 @@ function maybeComplete(){const s=summary(),done=s.assessed>0&&!s.pending&&aiDone
 async function runFull(){
   if(busy||fullReviewSaving||!approvalsValid())return;
   await resolvePilotModel();if(busy||fullReviewSaving||!approvalsValid())return;
-  const approved=workspace.pilot.approved,tasks=screenable().flatMap(r=>[1,2].filter(v=>!ftAI(v===1?workspace.full.ai:workspace.full.ai2,r.uid)).map(v=>[r.uid,v]));
+  const approved=workspace.pilot.approved,tasks=screenable().filter(r=>!ftAI(workspace.full.ai,r.uid)).map(r=>r.uid);
   if(!tasks.length){maybeComplete();await save();render();return}
   busy='full';screeningStartedAt=Date.now();controller=new AbortController();render();
   try{
     const model=await resolvePilotModel(controller.signal);
     if(approved.model&&model.name!==approved.model&&!/^local/.test(model.name))throw new Error('The pilot was approved with '+approved.model+', but the local server now runs '+model.name+'. Approve a pilot round with this model first.');
     if(!workspace.full.startedAt)workspace.full.startedAt=now();
-    log('full-run-started',{readings:tasks.length,model:approved.model,pilotRound:approved.round+1});
+    log('full-run-started',{assessments:tasks.length,model:approved.model,pilotRound:approved.round+1});
     fullDone.length=0;
-    const failed=await runPool(tasks,aiWorkers(),async([id,v])=>{
-      const rec=recordById.get(id),key=id+'|'+v;fullNow.set(key,'Reading '+v+' of 2: '+(rec.title||'(untitled report)'));safely(renderFull);
+    const failed=await runPool(tasks,aiWorkers(),async id=>{
+      const rec=recordById.get(id);fullNow.set(id,'Assessing: '+(rec.title||'(untitled report)'));safely(renderFull);
       try{
-        const t0=performance.now(),r=await readReport(id,approved.round+1,controller.signal,v);
-        (v===1?workspace.full.ai:workspace.full.ai2)[id]=r;
+        const t0=performance.now(),r=await readReport(id,approved.round+1,controller.signal);
+        workspace.full.ai[id]=r;
         workspace.full.times=[...(workspace.full.times||[]),Math.round(performance.now()-t0)].slice(-20);fullDone.push(Date.now());if(fullDone.length>40)fullDone.shift();
-        log('full-ai',{recordId:id,reading:v,decision:r.decision,primaryReason:r.primaryReason,model:r.model,evidence:r.evidenceMethod,promptHash:r.promptHash});
+        log('full-ai',{recordId:id,decision:r.decision,path:r.path,confidence:r.confidence,primaryReason:r.primaryReason,model:r.model,evidence:r.evidenceMethod,promptHash:r.promptHash});
         if(aiPair(id)==='conflict')log('full-conflict',{recordId:id});
         maybeComplete();await save();
-      }catch(e){if(e.name!=='AbortError')log('full-ai-failed',{recordId:id,reading:v,message:text(e.message,300)});throw e}
-      finally{fullNow.delete(key);safely(renderFull)}
+      }catch(e){if(e.name!=='AbortError')log('full-ai-failed',{recordId:id,message:text(e.message,300)});throw e}
+      finally{fullNow.delete(id);safely(renderFull)}
     },controller);
-    if(failed.length)showNotice('full-message',failed.length+' AI reading'+(failed.length===1?' was':'s were')+' skipped ('+failed[0].message+'). Every other report was read. Click Resume to try again.','warning');
+    if(failed.length)showNotice('full-message',failed.length+' report'+(failed.length===1?' was':'s were')+' skipped ('+failed[0].message+'). Every other report was assessed. Click Resume to try again.','warning');
     else if(!controller.signal.aborted)showNotice('full-message',endMessage(summary()),'success');
   }catch(e){showNotice('full-message',e.name==='AbortError'?'Stopped. Every finished reading is saved; click Resume to continue.':e.message,e.name==='AbortError'?'warning':'error');if(e.name!=='AbortError')log('model-error',{stage:'full',message:text(e.message,500)})}
   finally{
@@ -1678,7 +1735,7 @@ async function runFull(){
     screeningStartedAt=null;busy='';controller=null;fullNow.clear();await save().catch(()=>{});render();
   }
 }
-function endMessage(s){const open=s.humanCheck-s.humanChecked+s.conflicts-s.conflictsResolved;return open?'The AI has read every report twice. Select Check or Conflicts above to review '+open+' report'+(open===1?'':'s')+' (unclear reports, conflicts and selected exclusions).':'Full-text assess is complete. Export the included reports, or the excluded ones with reasons.'}
+function endMessage(s){const open=s.humanCheck-s.humanChecked+s.conflicts-s.conflictsResolved;return open?'The three models have assessed every report. Select Check or Conflicts above to review '+open+' report'+(open===1?'':'s')+' (unclear reports, screener conflicts and the 10% exclusion spot-check).':'Full-text assess is complete. Export the included reports, or the excluded ones with reasons.'}
 async function fullDecide(id,decision){
   if(busy||fullReviewSaving||pilotReviewSaving||!recordById.has(id)||!hasDoc(id)||!['include','exclude'].includes(decision))return;
   const prev=workspace.full.human[id],prior=prev?structuredClone(prev):null,completion=workspace.full.completedAt;
@@ -1702,9 +1759,14 @@ function decisionControls(id,h,attr){
 }
 
 function aiBlock(a,label){
-  const judge=c=>'<li><b>'+esc(c.dimension)+'</b> · <span class="judg '+c.judgment.replace(' ','-')+'">'+esc(c.judgment)+'</span>'+(c.passage?' <span class="hint">['+esc(c.passage)+']</span>':'')+(c.reason?' — '+esc(c.reason):'')+(c.quote?'<br><span class="hint">“'+esc(c.quote)+'”</span>':'')+'</li>';
-  return '<div class="audit"><div class="toolbar"><strong>'+esc(label)+'</strong>'+ftBadge(a.decision)+(a.primaryReason?'<span class="hint">Reason: '+esc(a.primaryReason)+'</span>':'')+'<span class="hint">'+esc(a.model)+'</span></div>'+
-    (a.criteria.length?'<ul class="evidence-list">'+a.criteria.map(judge).join('')+'</ul>':'')+(a.note?'<p class="hint">'+esc(a.note)+'</p>':'')+'</div>';
+  const tag=(name,v)=>v?'<span class="judg '+esc(String(v).replace(' ','-'))+'">'+esc(name)+': '+esc(v)+'</span>':'';
+  const judge=c=>'<li><b>'+esc(c.dimension)+'</b> · <span class="judg '+c.judgment.replace(' ','-')+'">'+esc(c.judgment)+'</span>'+(c.passage?' <span class="hint">['+esc(c.passage)+']</span>':'')+(c.reason?' — '+esc(c.reason):'')+
+    (c.gpt||c.deepseek?'<br><span class="hint model-verdicts">'+[tag('GPT',c.gpt),tag('DeepSeek',c.deepseek),tag('JEV',c.jev)].filter(Boolean).join(' · ')+'</span>':'')+
+    (c.quote?'<br><span class="hint">“'+esc(c.quote)+'”</span>':'')+'</li>';
+  const jev=a.jevDecision?'<span class="hint">JEV: '+esc(a.jevDecision)+(a.jevConfirm?' ('+esc(a.jevConfirm)+')':'')+'</span>':'';
+  const path=a.path?'<span class="hint">Path '+esc(a.path)+(a.confidence?' · '+esc(a.confidence)+' confidence':'')+'</span>':'';
+  return '<div class="audit"><div class="toolbar"><strong>'+esc(label)+'</strong>'+ftBadge(a.decision)+(a.primaryReason?'<span class="hint">Reason: '+esc(a.primaryReason)+'</span>':'')+path+jev+'<span class="hint">'+esc(a.model||'')+'</span></div>'+
+    (a.criteria&&a.criteria.length?'<ul class="evidence-list">'+a.criteria.map(judge).join('')+'</ul>':'')+(a.note?'<p class="hint">'+esc(a.note)+'</p>':'')+'</div>';
 }
 function evidenceHtml(doc,quotes){
   if(!doc?.evidence)return '<p class="hint" data-ui-localize>Evidence passages appear once the report has been read.</p>';
@@ -1715,13 +1777,13 @@ function reportCard(id,opts){
   const rec=recordById.get(id),doc=docCache.get(id),meta=workspace.docs[id];if(!rec)return '';
   const pilot=opts.attr==='pvote',a=workspace.pilot.ai[id],st=pilot?roundState(pilotView):null,available=pilot?validPilotAI(id,pilotView):true;
   const h=pilot?workspace.pilot.human[id]:workspace.full.human[id]||pilotHumanOf(id),saved=pilot?validPilotReview(id,pilotView):!!h,draft=pilot?pilotReviewDrafts.get(id):null;
-  const readings=pilot?(available?[a]:[]):[ftAI(workspace.full.ai,id),ftAI(workspace.full.ai2,id)].filter(Boolean);
+  const readings=pilot?(available?[a]:[]):[ftAI(workspace.full.ai,id)].filter(Boolean);
   if(!pilot&&!readings.length&&a)readings.push(a);
   const quotes=readings.flatMap(x=>(x.criteria||[]).map(c=>c.quote).filter(Boolean));
   const collapsed=pilot?saved&&!expandedPilotAssessments.has(id)&&!draft&&!pilotReviewErrors.has(id):collapsedFullAssessments.has(id)||(saved&&!expandedFullAssessments.has(id));
   const assessmentId=(pilot?'pilot':'full')+'-assessment-'+encodeURIComponent(id),outcome=pilot?pilotAIOutcome(a):pilotHumanOf(id)?pilotAIOutcome(a):aiPair(id);
   const toggle=(pilot?saved:true)?'<button class="badge pilot-review-toggle" type="button" data-toggle-assessment="'+esc(id)+'" aria-expanded="'+!collapsed+'" aria-controls="'+esc(assessmentId)+'">'+(pilot?(h.review==='agree'?'Agreed':'Corrected'):saved?'Assessed: '+(h.decision==='include'?'Yes':h.decision==='exclude'?'No':'Maybe'):'AI assessed')+'<span class="review-chevron" aria-hidden="true">⌄</span></button>':'';
-  const ai=readings.length?'<div class="audit"><strong>AI decision: '+esc(({include:'Include',exclude:'Exclude',unclear:'Unclear',conflict:'Conflicting assessments'})[outcome]||'Pending')+'</strong>'+(pilot&&a.originalDecision==='unclear'?'<p class="hint" data-ui-localize>Retained because the available evidence does not establish an exclusion. Review the full text before agreeing.</p>':'')+readings.map((x,i)=>aiBlock(x,readings.length>1?'AI reading '+(i+1):'AI assessment')).join('')+'</div>':'<p class="hint" data-ui-localize>Waiting for the AI assessment.</p>';
+  const ai=readings.length?'<div class="audit"><strong>AI decision: '+esc(({include:'Include',exclude:'Exclude',unclear:'Unclear',conflict:'Conflicting assessments'})[outcome]||'Pending')+'</strong>'+(pilot&&a.originalDecision==='unclear'?'<p class="hint" data-ui-localize>Retained because the available evidence does not establish an exclusion. Review the full text before agreeing.</p>':'')+readings.map(x=>aiBlock(x,'Three-model assessment')).join('')+'</div>':'<p class="hint" data-ui-localize>Waiting for the AI assessment.</p>';
   const canReview=available&&st?.aiDone&&pilotView===workspace.pilot.rounds.length-1&&!busy&&!pilotReviewSaving;
   const buttons=pilot&&available?'<div class="decision-buttons" role="group" aria-label="Review AI decision">'+['agree','mistake'].map(choice=>'<button type="button" class="vote ft-'+(choice==='agree'?'include':'exclude')+((draft?choice==='mistake':saved&&h.review===choice)?' selected':'')+'" data-review="'+choice+'" data-id="'+esc(id)+'"'+(canReview?'':' disabled')+'>'+(choice==='agree'?'Agree':'Mistake')+'</button>').join('')+'</div>':'';
   const correction=pilot&&draft?'<p class="hint">Your corrected decision: '+ftLabel(pilotAIOutcome(a)==='include'?'exclude':'include')+'</p><label class="pilot-note">Reason<textarea class="textarea" data-review-reason="'+esc(id)+'" maxlength="1200"'+(canReview?'':' disabled')+'>'+esc(draft.note)+'</textarea></label><button class="btn primary small" type="button" data-review-save="'+esc(id)+'"'+(canReview?'':' disabled')+'>Save</button>':pilot&&saved&&h.review==='mistake'?'<p class="hint">Your corrected decision: '+ftLabel(h.decision)+' · '+esc(h.note)+'</p>':'';
@@ -1752,7 +1814,7 @@ async function openReader(id,originalOnly=false){
     $('reader-pdf').href=readerObjectUrl;$('reader-pdf').hidden=false;
     $('reader-meta').textContent='Original PDF · '+(workspace.docs[id]?.filename||doc.source||'Saved full text');
   }else{
-    const quotes=[workspace.pilot.ai[id],ftAI(workspace.full.ai,id),ftAI(workspace.full.ai2,id)].flatMap(a=>a?(a.criteria||[]).map(c=>c.quote).filter(Boolean):[]);
+    const quotes=[workspace.pilot.ai[id],ftAI(workspace.full.ai,id)].flatMap(a=>a?(a.criteria||[]).map(c=>c.quote).filter(Boolean):[]);
     const hi=new Set(Object.values(doc.evidence?.byCriterion||{}).flat().map(e=>e.id));
     $('reader-meta').textContent=(doc.kind==='xml'?'Only XML full text is saved.':'The original PDF is not saved.')+' To view the original page layout, upload the PDF in Manage full text. The text below is extracted content.';
     let section='';
@@ -1858,17 +1920,17 @@ function renderPilot(){
   gate.title=approved?'Approved. Click to withdraw.':canApprove?'Approve this round to start formal assessment.':'Complete at least one round and save all reviews first.';
 }
 function renderFull(){
-  const s=summary(),valid=approvalsValid(),calls=screenable().reduce((n,r)=>n+(ftAI(workspace.full.ai,r.uid)?0:1)+(ftAI(workspace.full.ai2,r.uid)?0:1),0);
+  const s=summary(),valid=approvalsValid(),calls=screenable().reduce((n,r)=>n+(ftAI(workspace.full.ai,r.uid)?0:1),0);
   $('full-decided').textContent=s.decided+' / '+s.assessed;$('full-include').textContent=s.include;$('full-exclude').textContent=s.exclude;$('full-unclear').textContent=s.unclear;
   $('full-conflicts').textContent=s.conflicts;$('full-conflicts').parentElement.classList.toggle('alert',s.conflicts>s.conflictsResolved);$('full-check').textContent=s.humanCheck;
   globalThis.AimstepWorkflowTiming?.render($('screening-timing'),screeningStartedAt,workspace.full.elapsedMs);
   const times=workspace.full.times||[],avg=fullDone.length>=4?(fullDone.at(-1)-fullDone[0])/(fullDone.length-1):times.length?times.reduce((a,b)=>a+b,0)/times.length/AI_WORKERS:0;
-  $('full-progress').textContent=s.decided+' of '+s.assessed+' reports decided'+(calls&&avg?' · '+(avg*calls<60000?'under a minute':'about '+fmtDuration(avg*calls))+' of AI reading left':'')+(s.reasons.length?' · Excluded by reason: '+s.reasons.sort((a,b)=>b[1]-a[1]).map(([r,n])=>r+' '+n).join(', '):'');
+  $('full-progress').textContent=s.decided+' of '+s.assessed+' reports decided'+(calls&&avg?' · '+(avg*calls<60000?'under a minute':'about '+fmtDuration(avg*calls))+' of assessment left':'')+(s.reasons.length?' · Excluded by reason: '+s.reasons.sort((a,b)=>b[1]-a[1]).map(([r,n])=>r+' '+n).join(', '):'');
   const inFlight=[...fullNow.values()];$('full-now').hidden=true;$('full-now').innerHTML=inFlight.map(t=>'<span class="now-item"><span class="pulse" aria-hidden="true"></span>'+esc(t)+'</span>').join('');
-  const start=$('start-full');start.textContent=workspace.full.startedAt&&calls?'Resume':'Start';start.disabled=!valid||!!busy||!calls;start.title=!valid?'Approve the pilot first.':calls?calls+' AI readings left (two per report).':'Both AI readings are complete.';
+  const start=$('start-full');start.textContent=workspace.full.startedAt&&calls?'Resume':'Start';start.disabled=!valid||!!busy||!calls;start.title=!valid?'Approve the pilot first.':calls?calls+' report'+(calls===1?'':'s')+' left to assess.':'Every report has been assessed.';
   $('stop-full').hidden=busy!=='full';
-  const latestR=[...Object.entries(workspace.full.ai),...Object.entries(workspace.full.ai2)].filter(([id,a])=>recordById.has(id)&&a.criteriaSig===workspace.criteriaSig).sort((x,y)=>String(y[1].at).localeCompare(String(x[1].at))).slice(0,8);
-  $('full-feed').innerHTML=latestR.map(([id,a])=>'<li><span class="feed-pass">Reading '+(a.variant||1)+'</span>'+ftBadge(a.decision)+((a.variant===2)&&aiPair(id)==='conflict'?'<span class="badge differ" data-ui-localize>Conflict</span>':'')+'<span class="feed-title" title="'+esc(recordById.get(id).title)+'">'+esc(recordById.get(id).title||'(untitled report)')+'</span><span class="feed-why">'+esc(a.primaryReason?'Not met: '+a.primaryReason:a.decision==='include'?'All criteria met':'Unclear')+'</span></li>').join('');
+  const latestR=Object.entries(workspace.full.ai).filter(([id,a])=>recordById.has(id)&&a.criteriaSig===workspace.criteriaSig).sort((x,y)=>String(y[1].at).localeCompare(String(x[1].at))).slice(0,8);
+  $('full-feed').innerHTML=latestR.map(([id,a])=>'<li><span class="feed-pass">'+esc(a.path?'Path '+a.path:'')+'</span>'+ftBadge(a.decision)+(aiPair(id)==='conflict'?'<span class="badge differ" data-ui-localize>Conflict</span>':'')+'<span class="feed-title" title="'+esc(recordById.get(id).title)+'">'+esc(recordById.get(id).title||'(untitled report)')+'</span><span class="feed-why">'+esc(a.primaryReason?'Not met: '+a.primaryReason:a.decision==='include'?'All criteria met':'Unclear')+'</span></li>').join('');
   $('full-feed-wrap').hidden=true;
   const ids=fullCategoryIds(fullFilter),list=ids.slice(0,fullShown);
   $('full-categories').querySelectorAll('[data-full-category]').forEach(button=>{const selected=button.dataset.fullCategory===fullFilter;button.setAttribute('aria-pressed',String(selected));button.setAttribute('aria-expanded',String(selected));});
@@ -1895,13 +1957,13 @@ function updateExportCount(){}
 function exportResults(opt,fmt){
   opt=opt||'include';fmt=fmt||'csv';const recs=exportRecords(opt);if(!recs.length)return;
   const name='full-text-'+opt+'-'+stamp();
-  const row=r=>{const f=finalOf(r.uid),a=ftAI(workspace.full.ai,r.uid)||workspace.pilot.ai[r.uid],b=ftAI(workspace.full.ai2,r.uid),h=workspace.full.human[r.uid]||pilotHumanOf(r.uid);return {r,f,a,b,h}};
+  const row=r=>{const f=finalOf(r.uid),a=ftAI(workspace.full.ai,r.uid)||workspace.pilot.ai[r.uid],h=workspace.full.human[r.uid]||pilotHumanOf(r.uid);return {r,f,a,h}};
   if(fmt==='csv'){
-    const head=['Record ID','Title','Authors','Year','Journal','DOI','PMID','Full text source','Final decision','Reason for exclusion','Decision source','Reviewer note','AI reading 1','AI reading 1 reason','AI reading 2','AI reading 2 reason','Evidence method','AI model','Criteria fingerprint','Calibration version','Document fingerprint'];
-    const judged=x=>(x?.criteria||[]).map(c=>c.dimension+': '+c.judgment+(c.quote?' ("'+c.quote+'")':'')).join(' | ');
-    download(name+'.csv','text/csv;charset=utf-8','\uFEFF'+[head,...recs.map(x=>{const {r,f,a,b,h}=row(x);return [r.uid,r.title,(r.authors||[]).join('; '),r.year,r.journal,r.doi,r.pmid,workspace.docs[r.uid]?.source||'Not retrieved',ftLabel(f.decision),f.reason,f.source,h?.note||'',a?ftLabel(a.decision)+' — '+judged(a):'',a?.primaryReason||'',b?ftLabel(b.decision)+' — '+judged(b):'',b?.primaryReason||'',a?.evidenceMethod||'',a?.model||'',workspace.criteriaSig,a?.calibrationHash||'',workspace.docs[r.uid]?.hash||'']})].map(x=>x.map(csvCell).join(',')).join('\r\n'));
+    const head=['Record ID','Title','Authors','Year','Journal','DOI','PMID','Full text source','Final decision','Reason for exclusion','Decision source','Reviewer note','AI decision','Adjudication path','Confidence','GPT verdicts','DeepSeek verdicts','JEV decision','Primary reason not met','Evidence method','AI models','Criteria fingerprint','Calibration version','Document fingerprint'];
+    const judged=list=>(list||[]).map(c=>c.dimension+': '+(c.judgment||c.verdict)+(c.quote?' ("'+c.quote+'")':'')).join(' | ');
+    download(name+'.csv','text/csv;charset=utf-8','\uFEFF'+[head,...recs.map(x=>{const {r,f,a,h}=row(x);return [r.uid,r.title,(r.authors||[]).join('; '),r.year,r.journal,r.doi,r.pmid,workspace.docs[r.uid]?.source||'Not retrieved',ftLabel(f.decision),f.reason,f.source,h?.note||'',a?ftLabel(a.decision):'',a?.path||'',a?.confidence||'',judged(a?.models?.gpt),judged(a?.models?.deepseek),a?.jevDecision||'',a?.primaryReason||'',a?.evidenceMethod||'',a?.model||'',workspace.criteriaSig,a?.calibrationHash||'',workspace.docs[r.uid]?.hash||'']})].map(x=>x.map(csvCell).join(',')).join('\r\n'));
   }else if(fmt==='bib')download(name+'.bib','application/x-bibtex;charset=utf-8',bibtex(recs));
-  else if(fmt==='json')download(name+'.json','application/json;charset=utf-8',JSON.stringify({format:'aimstep-full-text-results/v1',project:projectId,option:opt,exportedAt:now(),criteria:workspace.criteria,screeningCriteria:workspace.screeningStages||null,prisma:summary(),calibration:workspace.pilot.approved?.calibration||null,reports:recs.map(x=>{const {r,f,a,b,h}=row(x);return {...r,fullText:workspace.docs[r.uid]||null,final:f,human:h||null,aiReading1:a||null,aiReading2:b||null}})},null,2));
+  else if(fmt==='json')download(name+'.json','application/json;charset=utf-8',JSON.stringify({format:'aimstep-full-text-results/v1',project:projectId,option:opt,exportedAt:now(),criteria:workspace.criteria,screeningCriteria:workspace.screeningStages||null,prisma:summary(),calibration:workspace.pilot.approved?.calibration||null,reports:recs.map(x=>{const {r,f,a,h}=row(x);return {...r,fullText:workspace.docs[r.uid]||null,final:f,human:h||null,aiAssessment:a||null}})},null,2));
   else download(name+'.ris','application/x-research-info-systems;charset=utf-8',recs.map(r=>{const f=finalOf(r.uid);return [['TY','JOUR'],['TI',r.title],...(r.authors||[]).map(a=>['AU',a]),['PY',r.year],['T2',r.journal],['DO',r.doi],['AN',r.pmid],['AB',r.abstract],['N1','Full text: '+(f.decision?ftLabel(f.decision)+(f.reason?' — '+f.reason:'')+' ('+f.source+')':opt==='missing'?'Not retrieved':'Not decided')],['ID',r.uid]].filter(([,v])=>String(v||'').trim()).map(([t,v])=>t+'  - '+risSafe(v)).join('\r\n')+'\r\nER  - '}).join('\r\n\r\n')+'\r\n');
   log('results-exported',{option:opt,format:fmt,reports:recs.length});save().catch(()=>{});toast(recs.length+' reports exported.');
 }

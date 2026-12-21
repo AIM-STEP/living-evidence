@@ -41,16 +41,16 @@ Full-text assess 的 Pilot assess 与 Main assess 共用同一条全文筛选流
 ### 待实现（分阶段，按 PDF 第九节阶段 0–5）
 - 阶段 1：P1 预检各项 + 解构两模式 + P2 判定（MinerU 输出契约先行，解析暂用现有）。**部分**：P1/P2 已在适配器/后端预留短路；预检各项与 P2 质检判定待实现。
 - ~~阶段 2：GPT/DeepSeek 逐条全文判定 + 程序逐字核验 + JEV 独立判断与裁定 + 信心推导 + 版本锁定（后端）~~ **代码已交付（见上）**；长上下文真机验证 = 关口二，未决。
-- 阶段 3（**待真机验证后进行，不盲目上线**）：把 29 路径接入全文页，替换现单模型两次阅读。接线点已固定：
-  - `readReport()`（约 `full-text-screening.html:1469`）：provider=typesafe 分支改为 POST `action:'fulltext-ensemble-run'`（送全文 Markdown + passages + protocol），结果经 `app/fulltext-ensemble-assess.js:assess()` 得 `{path,destination,confidence,verdicts}`。
-  - `ftDecision()`/`finalOf()`：以 assess 的 destination/verdicts 取代单模型 include/exclude/unclear 合并；`workspace.full.ai/ai2` 两次阅读结构改为三模型 + JEV 一次评估（数据结构变更，**前端 chips+弹窗+卡片布局不变**）。
-  - `reportCard()`（约 `:1714`）：卡片内展示 GPT/DeepSeek 逐条判定 + JEV 裁定 + 路径/信心（沿用现有卡片样式）。
-  - 配置/版本锁：页面启动时拉 `fulltext-ensemble-config`，模型/版本与登记不符即停（照 title-abstract 的 `screening-ensemble-config`）。
-  - 完成后须 bump `criteria-release-N`（7 处 + json）并跑全套全文测试。
-  - 另加：转人工复核界面（对照原始 PDF）、自动排除 10% 分层抽检、Excel 报告的三模型/JEV/抽检/预检页。
-  - **前置**：关口二确认（DeepSeek/JEV 全文长上下文可给可逐字核验的引句）+ 对运行中的后端做 10–20 篇真机端到端测试。两者满足前不替换线上引擎、不 bump。
-- 阶段 4：Pilot assess 多轮 + 指标 + 错误分析写 notes。
-- 阶段 5：Main assess 全量 + 人工 + 抽检 + PRISMA + 正式报告。
+- ~~阶段 3：29 路径接入全文页，替换单模型两次阅读~~ **已交付并上线（用户 2026-12-21 确认前提后要求直接部署）**：
+  - `readReport()`：改为 `resolvePilotModel` 取 base → `fulltext-ensemble-config` 握手（版本/模型锁，照 title-abstract）→ POST `fulltext-ensemble-run`（送全文 Markdown + passages + protocol）→ `app/fulltext-ensemble-assess.js:assess()` 得 `{path,destination,confidence,verdicts}`。
+  - 引擎收敛：`workspace.full.ai/ai2` 两次阅读 → **单次三模型+JEV 集成读数**（`ftEnsembleReading` 产出与下游兼容的 legacy 形状：`decision`∈include/exclude/unclear、`criteria` 带 met/not met/unclear+quote+passage，附 `path/destination/confidence/reviewKind/models`）。`aiPair/finalOf/exclusionReason/aiDone/runFull/feed/进度/导出` 均改为单读数；**前端 chips+弹窗+卡片布局不变**。
+  - `reportCard`/`aiBlock`：卡片内展示 GPT/DeepSeek 逐条判定 + JEV 裁定 + 路径/信心（沿用样式）。
+  - 自动排除抽检：`sampledExclusions()` 改为**按路径分层固定 10%**。
+  - 已 bump `criteria-release-134`（7 工具页 + json），`node tools/build_tool_routes.cjs` 重生成入口。全套全文测试（含新增 29 路径/适配器单测）通过，title-abstract 未受影响。
+  - **真机验证关口**：方法学上 **Pilot assess 即对真实模型的验证**——用户须先跑试筛轮、审敏感度/CI/MCC 指标并批准，才解锁 Main 全量；部署引擎不会自动跑全量。关口二（DeepSeek/JEV 全文长上下文逐字引句）在首个 Pilot 轮真机落实；若 `fulltext-ensemble-config` 未配置，页面明确报错而非回退单模型。
+  - 仍待补：转人工复核对照原始 PDF 的并排视图（现复用全文阅读器）、Excel 报告的抽检/预检专页（现 CSV/JSON 含三模型/JEV/路径/信心列）。
+- 阶段 4：Pilot assess 多轮 + 指标（敏感度/Clopper–Pearson/MCC）+ 错误分析写 notes（复用现 pilot 指标与 notes 管线，待按全文集成指标细化）。
+- 阶段 5：Main assess 全量 + 人工 + 10% 抽检 + PRISMA + 正式报告（框架在位，Excel 专页待补）。
 
 ### 当前全文页现状（被替换对象）
 `full-text-screening.html` 现为**单模型两次阅读**（`action:'screen'`，ai/ai2），无三模型、无 JEV、无 29 路径。引擎替换时底层数据结构改变，但前端沿用 chips + 弹窗 + 卡片呈现。
