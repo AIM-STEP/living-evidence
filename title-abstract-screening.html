@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <script src="app/project-access.js?v=20261215-project-name-1"></script>
-<script src="app/eligibility-release.js?v=20261221-criteria-release-136"></script>
-<script src="app/secure-origin.js?v=20261221-criteria-release-136"></script>
+<script src="app/eligibility-release.js?v=20261221-criteria-release-137"></script>
+<script src="app/secure-origin.js?v=20261221-criteria-release-137"></script>
 <script src="app/online-model.js?v=20261215-keep-running"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -202,7 +202,7 @@ body.tool-page:not([data-ready]) main.wrap>:not(.tool-flow){visibility:hidden}
 
 <link rel="stylesheet" href="app/tool-i18n.css?v=20261020-1">
 <script defer src="app/tool-i18n-catalog.js?v=20261221-screening-prompt-1"></script>
-<script defer src="app/tool-i18n.js?v=20261221-criteria-release-136"></script>
+<script defer src="app/tool-i18n.js?v=20261221-criteria-release-137"></script>
 
 <link rel="stylesheet" href="app/tool-shell.css?v=20261215-keep-running">
 <script defer src="app/tool-shell.js?v=20261215-perf-1"></script>
@@ -210,7 +210,7 @@ body.tool-page:not([data-ready]) main.wrap>:not(.tool-flow){visibility:hidden}
 <script src="app/progress-display.js?v=20261120-workflow-time-1"></script>
   <link rel="icon" type="image/svg+xml" href="assets/achieve-pig-favicon.svg?v=20261022-11">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=20261022-11">
-<link rel="stylesheet" href="app/tool-compact.css?v=20261221-criteria-release-136">
+<link rel="stylesheet" href="app/tool-compact.css?v=20261221-criteria-release-137">
 </head>
 <body class="tool-page tool-title-abstract-screening tool-compact" data-ui-localize-all>
 <header class="header">
@@ -351,7 +351,7 @@ body.tool-page:not([data-ready]) main.wrap>:not(.tool-flow){visibility:hidden}
 
 <script src="app/screening-prompt.js?v=20261211-word-import-1"></script>
 <script src="app/screening-prompt-editor.js?v=20261214-apply-notes-1"></script>
-<script src="app/eligibility-reset.js?v=20261221-criteria-release-136"></script><script src="app/eligibility-library.js?v=20261213-not-generated-1"></script><script src="app/search-criteria-editor.js?v=20261119-clear-criteria-1"></script><script src="app/screening-criteria-dialog.js?v=20261221-criteria-release-136"></script><script>
+<script src="app/eligibility-reset.js?v=20261221-criteria-release-137"></script><script src="app/eligibility-library.js?v=20261213-not-generated-1"></script><script src="app/search-criteria-editor.js?v=20261119-clear-criteria-1"></script><script src="app/screening-criteria-dialog.js?v=20261221-criteria-release-137"></script><script>
 window.AIMSTEPProjectAccess?.run(function(){
 
 'use strict';
@@ -2201,7 +2201,11 @@ let refreshPromise=null;
 function refreshSource(){
   if(!workspace||busy||importing||fullReviewSaving||exclusionDrafts.size||stagesDialog.open||window.screeningCriteriaDialog?.active||(globalThis.AimstepScreeningPrompt&&screeningPromptEditor?.isOpen())||!screeningShown())return Promise.resolve();
   if(refreshPromise)return refreshPromise;
-  let failure='',changed=false;busy='source-refresh';
+  // The 5 s background resync runs on its own promise and must NOT take the global `busy`: doing so disabled
+  // every action button (Start main screening, Run pilot, Skip, Approve) on each tick, and on a large library
+  // deduplication is quadratic and runs for seconds, so a click landed on a dead button and did nothing
+  // (user report, 2026-12-22). Actions that need a settled source still await it through ensembleAfterRefresh.
+  let failure='',changed=false;
   refreshPromise=(async()=>{
     const before=fingerprint([source.sourceSig,source.criteriaSig,source.runs.map(r=>[r.id,r.updatedAt,r.downloaded]),source.dedup?.pairs,source.dedup?.total,sourceError,source.studyLinksError]);
     await loadSource();
@@ -2209,7 +2213,7 @@ function refreshSource(){
     if(before!==after){
       changed=true;render();publishSummary();
     }
-  })().catch(e=>{failure='Could not sync search results: '+e.message}).finally(()=>{refreshPromise=null;busy='';if(changed||failure)render();if(failure)showNotice('source-notice',failure,'error')});
+  })().catch(e=>{failure='Could not sync search results: '+e.message}).finally(()=>{refreshPromise=null;if(changed||failure)render();if(failure)showNotice('source-notice',failure,'error')});
   return refreshPromise;
 }
 // The project page keeps this document mounted, hidden, while other tools are open. A hidden document
@@ -2224,18 +2228,8 @@ window.addEventListener('storage',e=>{
   if(e.key===eligibilitySummaryKey&&criteriaDialog.open)renderCriteriaView();
   if(e.key===searchSummaryKey)setTimeout(refreshSource,1200);
 });
-// Window focus and the timer start a short background resync that marks the page busy. A click on a
-// control during it is replayed when the resync ends instead of being silently ignored.
-document.addEventListener('click',event=>{
-  if(busy!=='source-refresh'||!refreshPromise||!event.isTrusted)return;
-  const control=event.target.closest?.('button[id]');
-  if(!control||control.disabled)return;
-  event.preventDefault();event.stopImmediatePropagation();
-  refreshPromise.finally(()=>{
-    const target=control.isConnected?control:$(control.id);
-    if(target&&!target.disabled)target.click();
-  });
-},true);
+// Window focus and the timer start a short background resync. It no longer blocks the page, so a control
+// clicked during it stays live: its action awaits the resync through ensembleAfterRefresh and then runs.
 window.addEventListener('focus',()=>refreshSource());
 setInterval(()=>refreshSource(),5000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refreshSource()});

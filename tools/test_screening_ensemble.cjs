@@ -85,8 +85,9 @@ vm.runInNewContext(code.replace(/\ninit\(\);/, `
     typesafeRequest=api;ensembleRetryMs=1;
     this.allowModels=allowed=>{modelReady=allowed;};
     this.useRecords=available=>{source.records=available?records:[];};
-    this.startRefresh=()=>{busy='source-refresh';refreshPromise=Promise.resolve().then(()=>{busy='';refreshPromise=null;});};
+    this.startRefresh=()=>{refreshPromise=Promise.resolve().then(()=>{refreshPromise=null;});};
     this.setBusy=value=>{busy=value;};
+    this.currentBusy=()=>busy;
     this.synthesis=()=>workspace.screeningSynthesis;
     this.ensembleUnclearCursor=()=>ensembleUnclearCursor;
     this.setNotes=text=>{workspace.screeningNotes={text,updatedAt:new Date().toISOString()};};
@@ -643,12 +644,13 @@ el('ensemble-size-prevalence').value='100';
     });
     w.renderEnsemble();
     assert.equal(el('ensemble-skip-pilot').hidden,false,'Skip is offered before a pilot passes');
-    // Regression (user report, 2026-12-22: Skip did nothing): a disabled button swallows the click silently,
-    // and the background source resync sets busy='source-refresh' on nearly every interaction. Skip and Approve
-    // must stay clickable so the click always reaches the handler, which waits out the refresh.
-    w.setBusy('source-refresh');w.renderEnsemble();
-    assert.equal(el('ensemble-skip-pilot').disabled,false,'Skip stays clickable during the background source resync');
-    w.setBusy('');w.renderEnsemble();
+    // Regression (user report, 2026-12-22: Start main screening / Skip did nothing). The 5 s background resync
+    // runs on every tick and deduplication is quadratic; it must NOT take the global busy, or it disables the
+    // action buttons (Start main, Run pilot, Skip, Approve) while it churns and clicks land on a dead button.
+    w.startRefresh();
+    assert.equal(w.currentBusy(),'','The background source resync never takes the global busy');
+    w.renderEnsemble();
+    assert.equal(el('ensemble-skip-pilot').disabled,false,'Skip stays clickable during a background source resync');
     assert.doesNotMatch(el('ensemble-main').innerHTML,/Start main screening/);
     await w.ensembleAction('skip-pilot');
     assert(w.ensembleState().test.skipped);w.renderEnsemble();

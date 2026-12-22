@@ -43,7 +43,7 @@ function setup(){
  c.exclusionDrafts.set('r','draft');await c.refreshSource();assert.equal(reads,0);c.exclusionDrafts.clear();
  c.exclusionDrafts.set('r','draft');await c.refreshSource();assert.equal(reads,0);c.exclusionDrafts.clear();
  c.window.screeningCriteriaDialog={active:true};await c.refreshSource();assert.equal(reads,0,'Eligibility popup pauses background source reads and deduplication');c.window.screeningCriteriaDialog.active=false;
- const pending=c.refreshSource();assert.equal(reads,1);assert.equal(c.busy,'source-refresh');await c.refreshSource();assert.equal(reads,1);release();await pending;assert.equal(c.busy,'');assert.equal(c.refreshPromise,null);
+ const pending=c.refreshSource();assert.equal(reads,1);assert.equal(c.busy,'','The background resync runs on its own promise and never takes the global busy (or it would disable the action buttons on every tick)');await c.refreshSource();assert.equal(reads,1);release();await pending;assert.equal(c.busy,'');assert.equal(c.refreshPromise,null);
  c.loadSource=async()=>{throw Error('storage failed')};c.render=()=>{c.notice=['render replaced notice']};await c.refreshSource();assert(c.notice[1].includes('storage failed'));assert.equal(c.notice[2],'error');
  assert(!html.includes('id="sync-source"'));assert(!html.includes('Use latest source'));assert(!html.includes("$('sync-source')"));
  console.log('PASS: refresh pauses during screening/edits, prevents overlapping work, unlocks on failure and keeps the error visible');
