@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <script src="app/project-access.js?v=20261215-project-name-1"></script>
-<script src="app/eligibility-release.js?v=20261221-criteria-release-135"></script>
-<script src="app/secure-origin.js?v=20261221-criteria-release-135"></script>
+<script src="app/eligibility-release.js?v=20261221-criteria-release-136"></script>
+<script src="app/secure-origin.js?v=20261221-criteria-release-136"></script>
 <script src="app/online-model.js?v=20261215-keep-running"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -202,7 +202,7 @@ body.tool-page:not([data-ready]) main.wrap>:not(.tool-flow){visibility:hidden}
 
 <link rel="stylesheet" href="app/tool-i18n.css?v=20261020-1">
 <script defer src="app/tool-i18n-catalog.js?v=20261221-screening-prompt-1"></script>
-<script defer src="app/tool-i18n.js?v=20261221-criteria-release-135"></script>
+<script defer src="app/tool-i18n.js?v=20261221-criteria-release-136"></script>
 
 <link rel="stylesheet" href="app/tool-shell.css?v=20261215-keep-running">
 <script defer src="app/tool-shell.js?v=20261215-perf-1"></script>
@@ -210,7 +210,7 @@ body.tool-page:not([data-ready]) main.wrap>:not(.tool-flow){visibility:hidden}
 <script src="app/progress-display.js?v=20261120-workflow-time-1"></script>
   <link rel="icon" type="image/svg+xml" href="assets/achieve-pig-favicon.svg?v=20261022-11">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=20261022-11">
-<link rel="stylesheet" href="app/tool-compact.css?v=20261221-criteria-release-135">
+<link rel="stylesheet" href="app/tool-compact.css?v=20261221-criteria-release-136">
 </head>
 <body class="tool-page tool-title-abstract-screening tool-compact" data-ui-localize-all>
 <header class="header">
@@ -351,7 +351,7 @@ body.tool-page:not([data-ready]) main.wrap>:not(.tool-flow){visibility:hidden}
 
 <script src="app/screening-prompt.js?v=20261211-word-import-1"></script>
 <script src="app/screening-prompt-editor.js?v=20261214-apply-notes-1"></script>
-<script src="app/eligibility-reset.js?v=20261221-criteria-release-135"></script><script src="app/eligibility-library.js?v=20261213-not-generated-1"></script><script src="app/search-criteria-editor.js?v=20261119-clear-criteria-1"></script><script src="app/screening-criteria-dialog.js?v=20261221-criteria-release-135"></script><script>
+<script src="app/eligibility-reset.js?v=20261221-criteria-release-136"></script><script src="app/eligibility-library.js?v=20261213-not-generated-1"></script><script src="app/search-criteria-editor.js?v=20261119-clear-criteria-1"></script><script src="app/screening-criteria-dialog.js?v=20261221-criteria-release-136"></script><script>
 window.AIMSTEPProjectAccess?.run(function(){
 
 'use strict';
@@ -2603,9 +2603,12 @@ function renderEnsemblePilot(test){
   // until Main screening starts (user decision, 2026-12-14).
   $('ensemble-skip-status').hidden=!skipped||mainStarted;
   $('ensemble-skip-status').innerHTML=skipped&&!mainStarted?ensembleButton('unskip-pilot','Undo skip',!!busy):'';
-  $('ensemble-skip-pilot').hidden=skipped||ensembleMainOpen(test);$('ensemble-skip-pilot').disabled=!!busy||!ensembleCanDraw();
+  // Skip and Approve stay clickable whenever shown: a disabled button swallows the click silently (notably
+  // during the background source resync, busy='source-refresh'), so any block is reported on click instead
+  // (user report, 2026-12-22: Skip did nothing). The handler waits out a refresh and says why it cannot run.
+  $('ensemble-skip-pilot').hidden=skipped||ensembleMainOpen(test);$('ensemble-skip-pilot').disabled=false;
   const pilotReport=!skipped&&ensembleCurrent()?ensembleTestReport(test):null;
-  $('ensemble-approve-pilot').hidden=!pilotReport||pilotReport.passed||!!test.approved;$('ensemble-approve-pilot').disabled=!!busy;
+  $('ensemble-approve-pilot').hidden=!pilotReport||pilotReport.passed||!!test.approved;$('ensemble-approve-pilot').disabled=false;
   if(skipped)return;
   const button=$('ensemble-run-pilot'),running=!!test&&busy==='ensemble-pilot';
   button.disabled=!test||!!busy&&!running||!running&&ensemblePilotAssessed(test);
@@ -4549,11 +4552,16 @@ function bindEnsemble(){
   });
   $('ensemble-approve-pilot').addEventListener('click',async()=>{
     ensembleStatus.pilot='';
-    try{await ensembleAction('approve-pilot');}catch(error){ensembleStatus.pilot=error.message;ensemblePilotNotice(error.message);}
+    if(refreshPromise)ensemblePilotNotice('Finishing a background sync…');
+    try{await ensembleAction('approve-pilot');ensembleStatus.pilot='';}catch(error){ensembleStatus.pilot=error.message;ensemblePilotNotice(error.message);}
   });
   $('ensemble-skip-pilot').addEventListener('click',async()=>{
     ensembleStatus.pilot='';
-    try{await ensembleAction('skip-pilot');}catch(error){ensembleStatus.pilot=error.message;ensemblePilotNotice(error.message);}
+    if(refreshPromise)ensemblePilotNotice('Finishing a background sync…');
+    try{
+      if(!ensembleCanDraw())throw new Error('Import screening records in Screening source first.');
+      await ensembleAction('skip-pilot');ensembleStatus.pilot='';
+    }catch(error){ensembleStatus.pilot=error.message;ensemblePilotNotice(error.message);}
   });
   $('ensemble-pilot-results').addEventListener('input',event=>{
     if(event.target.matches?.('[data-next-custom]'))ensembleNextSize.custom=event.target.value.trim();

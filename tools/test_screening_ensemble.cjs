@@ -643,6 +643,12 @@ el('ensemble-size-prevalence').value='100';
     });
     w.renderEnsemble();
     assert.equal(el('ensemble-skip-pilot').hidden,false,'Skip is offered before a pilot passes');
+    // Regression (user report, 2026-12-22: Skip did nothing): a disabled button swallows the click silently,
+    // and the background source resync sets busy='source-refresh' on nearly every interaction. Skip and Approve
+    // must stay clickable so the click always reaches the handler, which waits out the refresh.
+    w.setBusy('source-refresh');w.renderEnsemble();
+    assert.equal(el('ensemble-skip-pilot').disabled,false,'Skip stays clickable during the background source resync');
+    w.setBusy('');w.renderEnsemble();
     assert.doesNotMatch(el('ensemble-main').innerHTML,/Start main screening/);
     await w.ensembleAction('skip-pilot');
     assert(w.ensembleState().test.skipped);w.renderEnsemble();
