@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <script src="app/project-access.js?v=20261215-project-name-1"></script>
-<script src="app/eligibility-release.js?v=20261221-criteria-release-137"></script>
-<script src="app/secure-origin.js?v=20261221-criteria-release-137"></script>
+<script src="app/eligibility-release.js?v=20261221-criteria-release-138"></script>
+<script src="app/secure-origin.js?v=20261221-criteria-release-138"></script>
 <script src="app/online-model.js?v=20261215-keep-running"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -202,7 +202,7 @@ body.tool-page:not([data-ready]) main.wrap>:not(.tool-flow){visibility:hidden}
 
 <link rel="stylesheet" href="app/tool-i18n.css?v=20261020-1">
 <script defer src="app/tool-i18n-catalog.js?v=20261221-screening-prompt-1"></script>
-<script defer src="app/tool-i18n.js?v=20261221-criteria-release-137"></script>
+<script defer src="app/tool-i18n.js?v=20261221-criteria-release-138"></script>
 
 <link rel="stylesheet" href="app/tool-shell.css?v=20261215-keep-running">
 <script defer src="app/tool-shell.js?v=20261215-perf-1"></script>
@@ -210,7 +210,7 @@ body.tool-page:not([data-ready]) main.wrap>:not(.tool-flow){visibility:hidden}
 <script src="app/progress-display.js?v=20261120-workflow-time-1"></script>
   <link rel="icon" type="image/svg+xml" href="assets/achieve-pig-favicon.svg?v=20261022-11">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=20261022-11">
-<link rel="stylesheet" href="app/tool-compact.css?v=20261221-criteria-release-137">
+<link rel="stylesheet" href="app/tool-compact.css?v=20261221-criteria-release-138">
 </head>
 <body class="tool-page tool-title-abstract-screening tool-compact" data-ui-localize-all>
 <header class="header">
@@ -351,7 +351,7 @@ body.tool-page:not([data-ready]) main.wrap>:not(.tool-flow){visibility:hidden}
 
 <script src="app/screening-prompt.js?v=20261211-word-import-1"></script>
 <script src="app/screening-prompt-editor.js?v=20261214-apply-notes-1"></script>
-<script src="app/eligibility-reset.js?v=20261221-criteria-release-137"></script><script src="app/eligibility-library.js?v=20261213-not-generated-1"></script><script src="app/search-criteria-editor.js?v=20261119-clear-criteria-1"></script><script src="app/screening-criteria-dialog.js?v=20261221-criteria-release-137"></script><script>
+<script src="app/eligibility-reset.js?v=20261221-criteria-release-138"></script><script src="app/eligibility-library.js?v=20261213-not-generated-1"></script><script src="app/search-criteria-editor.js?v=20261119-clear-criteria-1"></script><script src="app/screening-criteria-dialog.js?v=20261221-criteria-release-138"></script><script>
 window.AIMSTEPProjectAccess?.run(function(){
 
 'use strict';
@@ -3307,7 +3307,10 @@ function renderEnsemble(){
 // Clicking into the page starts a short background resync of the records (busy='source-refresh').
 // Test-set actions wait for it instead of silently doing nothing, and say so when other work is running.
 async function ensembleAfterRefresh(){
-  if(refreshPromise)await refreshPromise;
+  // Wait briefly for an in-flight background resync so a just-imported source is picked up, but never block on
+  // it: a slow or stuck resync must not freeze an explicit action, so after a short wait the action proceeds
+  // on the current source (user report, 2026-12-22: actions hung on "Finishing a background sync").
+  if(refreshPromise)await Promise.race([refreshPromise.catch(()=>{}),new Promise(resolve=>setTimeout(resolve,1500))]);
   if(busy||ensembleSaving)throw new Error('Another task is still running. Try again when it finishes.');
 }
 async function ensembleCommit(apply,undo){
@@ -4202,7 +4205,12 @@ async function ensembleAction(action,id){
   if(action==='stop'){controller?.abort();return;}
   // Reviewing finished records does not wait for Main screening or for the models' saves (user request, 2026-12-16).
   const review=action.startsWith('unclear-')||action==='included-open'||action==='excluded-open';
-  if(review&&!ensembleReviewBlocked()){if(refreshPromise)await refreshPromise;}
+  // Skipping or approving the pilot (and undoing either) only flips local pilot state so Main screening opens;
+  // it reads nothing the background source resync provides, so it runs at once and never waits on that resync
+  // (user rule: no pilot → Skip → run Main directly; user report, 2026-12-22: Skip hung on "Finishing a sync").
+  const instant=action==='skip-pilot'||action==='unskip-pilot'||action==='approve-pilot'||action==='unapprove-pilot';
+  if(instant){/* no wait */}
+  else if(review&&!ensembleReviewBlocked()){if(refreshPromise)await refreshPromise;}
   else await ensembleAfterRefresh();
   const state=ensembleState(),test=state?.test,main=state?.main;
   if(action==='next-round'){
@@ -4546,12 +4554,10 @@ function bindEnsemble(){
   });
   $('ensemble-approve-pilot').addEventListener('click',async()=>{
     ensembleStatus.pilot='';
-    if(refreshPromise)ensemblePilotNotice('Finishing a background sync…');
     try{await ensembleAction('approve-pilot');ensembleStatus.pilot='';}catch(error){ensembleStatus.pilot=error.message;ensemblePilotNotice(error.message);}
   });
   $('ensemble-skip-pilot').addEventListener('click',async()=>{
     ensembleStatus.pilot='';
-    if(refreshPromise)ensemblePilotNotice('Finishing a background sync…');
     try{
       if(!ensembleCanDraw())throw new Error('Import screening records in Screening source first.');
       await ensembleAction('skip-pilot');ensembleStatus.pilot='';

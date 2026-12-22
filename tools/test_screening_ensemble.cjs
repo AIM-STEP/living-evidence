@@ -86,6 +86,7 @@ vm.runInNewContext(code.replace(/\ninit\(\);/, `
     this.allowModels=allowed=>{modelReady=allowed;};
     this.useRecords=available=>{source.records=available?records:[];};
     this.startRefresh=()=>{refreshPromise=Promise.resolve().then(()=>{refreshPromise=null;});};
+    this.stallRefresh=()=>{refreshPromise=new Promise(()=>{});};// a background resync that never settles
     this.setBusy=value=>{busy=value;};
     this.currentBusy=()=>busy;
     this.synthesis=()=>workspace.screeningSynthesis;
@@ -652,9 +653,13 @@ el('ensemble-size-prevalence').value='100';
     w.renderEnsemble();
     assert.equal(el('ensemble-skip-pilot').disabled,false,'Skip stays clickable during a background source resync');
     assert.doesNotMatch(el('ensemble-main').innerHTML,/Start main screening/);
+    // User rule: no pilot wanted → Skip goes straight to Main. Skip only flips local pilot state, so it must
+    // complete even while a background resync is stuck and never settles (it must not await that resync).
+    w.stallRefresh();
     await w.ensembleAction('skip-pilot');
-    assert(w.ensembleState().test.skipped);w.renderEnsemble();
+    assert(w.ensembleState().test.skipped,'Skip completes without waiting on a stuck background resync');w.renderEnsemble();
     assert.match(el('ensemble-main').innerHTML,/Start main screening/,'Main screening opens after skipping');
+    w.startRefresh();// restore a normal, settling resync for the rest of the flow
     assert.doesNotMatch(el('ensemble-skip-status').innerHTML,/Pilot screening skipped on/,'The skip note is not shown');assert.match(el('ensemble-skip-status').innerHTML,/Undo skip/);
     await w.ensembleAction('unskip-pilot');
     assert.equal(w.ensembleState().test,null,'Undo returns to the pilot');w.renderEnsemble();
